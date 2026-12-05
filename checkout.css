@@ -17,3 +17,5 @@ body:has(.gold-checkout[open]){overflow:hidden}
 .gold-checkout img{background:white;display:block;width:min(100%,265px);height:auto;margin:16px auto;border-radius:16px;image-rendering:pixelated}
 .gold-rows>div{padding:10px 0;flex-wrap:wrap;border-bottom:1px solid #e8e5de}.gold-rows>div:last-child{border:0}.gold-rows span{margin-right:auto}.gold-copy{border-radius:15px;background:#eeeae4;text-decoration:none}
 .verified-profile .profile-avatar{position:relative;flex:0 0 44px;height:44px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#fff0c6;font-weight:800}.verified-profile .profile-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;margin:0;border-radius:50%;image-rendering:auto}.verified-profile .profile-name{flex:1;min-width:0;overflow-wrap:anywhere}.profile-tier{font-size:.8rem;padding:5px 9px;border-radius:12px;background:#fff0c6;font-weight:700}
+
+.gold-checkout a.gold-contact{box-sizing:border-box;text-decoration:none;text-align:center}

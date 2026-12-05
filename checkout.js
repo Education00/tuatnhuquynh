@@ -37,12 +37,19 @@ function openCheckout(plan, title, price, duration) {
     card.append(left,node('b',end))
     modal.append(card)
   }
+  function zaloContact(message) {
+    const link = node('a','Liên hệ admin qua Zalo','gold-primary gold-contact')
+    link.href = document.querySelector('a.zalo-fab').href
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    modal.append(node('p',message),link)
+  }
   function entry() {
-    page('Nâng cấp Locket Gold','Dán link Locket của bạn')
+    page('Nâng cấp Locket Gold','Nhập username hoặc link Locket')
     modal.append(node('p','Mở Locket → Trang cá nhân → Chia sẻ liên kết, rồi dán vào đây.'))
     const input = node('input')
     input.setAttribute('aria-label','Link hoặc tên Locket')
-    input.placeholder = 'locket.cam/ten-cua-ban'
+    input.placeholder = '@username hoặc locket.cam/username'
     input.value = handle
     input.autocapitalize = 'none'
     modal.append(input)
@@ -89,6 +96,10 @@ function openCheckout(plan, title, price, duration) {
     modal.append(card)
     summary(title,duration,price)
     modal.append(button('Đổi tài khoản',entry,'gold-link'))
+    if (plan === 'trial') {
+      zaloContact('Nhắn riêng cho admin trong nhóm Zalo và gửi @'+handle+' để được hỗ trợ dùng thử 3 ngày.')
+      return
+    }
     modal.append(button('Tiếp tục thanh toán ('+price+')',pay))
   }
   async function api(action) {
@@ -108,8 +119,9 @@ function openCheckout(plan, title, price, duration) {
   function paid(order) {
     page('VietQR','Đã nhận thanh toán')
     summary('@'+handle,'Đơn '+order.orderCode,price)
+    zaloContact('Nhắn riêng cho admin trong nhóm Zalo và gửi mã đơn '+order.orderCode+' cùng @'+handle+' để được hỗ trợ gói đã mua.')
     sessionStorage.removeItem(storageKey)
-    modal.append(button('Đóng',()=>modal.close()))
+    modal.append(button('Đóng',()=>modal.close(),'gold-link'))
   }
   function expired() {
     page('VietQR','Mã QR đã hết hạn')
