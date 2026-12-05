@@ -100,6 +100,7 @@ function openCheckout(plan, title, price, duration) {
     if (!response.ok) {
       const error = new Error('checkout')
       error.providerCode = order.code
+      error.retryNew = order.retryNew === true
       throw error
     }
     return order
@@ -187,7 +188,10 @@ function openCheckout(plan, title, price, duration) {
       state.textContent = error.providerCode === '423'
         ? 'Kênh VietQR Pro chưa tạo được QR cho đơn này (payOS 423). Vui lòng quay lại sau.'
         : 'Chưa lấy được mã QR. Vui lòng thử lại.'
-      modal.append(button('Thử lấy mã QR lại',pay),button('Quay lại',confirmAccount,'gold-link'))
+      modal.append(button('Thử lấy mã QR lại',()=>{
+        if(error.retryNew) { requestId=null; sessionStorage.removeItem(storageKey) }
+        pay()
+      }),button('Quay lại',confirmAccount,'gold-link'))
     }
   }
   modal.addEventListener('close',()=>{++epoch;clearInterval(timer);clearInterval(poll);modal.remove()},{once:true})
