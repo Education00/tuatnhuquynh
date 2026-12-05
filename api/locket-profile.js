@@ -15,13 +15,30 @@ function lookupKey(raw) {
   return null
 }
 
+// Read the public invite page when the lookup provider is unavailable.
+async function publicProfile(handle) {
+  const response = await fetch('https://locket.cam/' + encodeURIComponent(handle), {
+    signal: AbortSignal.timeout(5000), redirect:'error'
+  })
+  if (response.status === 404) return null
+  if (!response.ok) throw Error('unavailable')
+  const html = await response.text()
+  if (!html.includes('openDynamicLink()') || !html.includes('locket.page.link/')) throw Error('unrecognized')
+  const photo = html.match(/<img\b[^>]*class=["']profile-pic-img["'][^>]*src=["'](https:[^"']+)["']/i)
+  const name = html.match(/<h[12] class="title[^"]*">([^<>]+)<\/h[12]>/i)?.[1]?.trim()
+  return {
+    username:handle,displayName:name && !/^(add me on locket|locket)$/i.test(name) ? name.replace(/&amp;/g,'&') : null,
+    avatar:photo ? photo[1].replace(/&amp;/g,'&') : null,membership:null
+  }
+}
+
 module.exports = async (req,res) => {
   if (req.method !== 'GET') return res.status(405).end()
   const key = lookupKey(req.query.q)
   if (!key) return res.status(400).json({error:'Nhập username hoặc link chia sẻ Locket hợp lệ.'})
   try {
     const upstream = await fetch('https://locket.mxh1s.vn/api/v1/locket/lookup?q='+encodeURIComponent(key),{signal:AbortSignal.timeout(8500)})
-    res.setHeader('X-Profile-Upstream', String(upstream.status))
+    if (!upstream.ok && upstream.status !== 404) throw Error('upstream')
     if (!upstream.headers.get('content-type')?.includes('json')) throw Error('format')
     const result = await upstream.json()
     const p = result.data
@@ -32,6 +49,14 @@ module.exports = async (req,res) => {
     res.setHeader('Cache-Control','no-store')
     return res.json({username:p.username,displayName:p.display_name || p.displayName || null,avatar,membership:typeof p.is_gold === 'boolean' ? (p.is_gold ? 'Gold' : 'Free') : null})
   } catch (e) {
+    if (username.test(key)) {
+      try {
+        const profile = await publicProfile(key)
+        if (!profile) return res.status(404).json({error:'Không tìm thấy tài khoản Locket.'})
+        res.setHeader('Cache-Control','no-store')
+        return res.json(profile)
+      } catch {}
+    }
     res.setHeader('X-Profile-Error', e.name === 'TimeoutError' ? 'timeout' : e.message === 'format' ? 'format' : e.cause?.code || 'lookup')
     return res.status(503).json({error:'Chưa kết nối được dịch vụ tra cứu. Vui lòng thử lại.'})
   }
