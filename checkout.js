@@ -69,7 +69,7 @@ function openCheckout(plan, title, price, duration) {
         if (!modal.open || current !== epoch) return
         profile = result
         handle = profile.username
-        storageKey = 'locket-checkout:'+plan+':'+handle.toLowerCase()
+        storageKey = 'locket-checkout:'+plan+':'+price+':'+handle.toLowerCase()
         requestId = sessionStorage.getItem(storageKey)
         confirmAccount()
       } catch (error) {
@@ -97,7 +97,7 @@ function openCheckout(plan, title, price, duration) {
     summary(title,duration,price)
     modal.append(button('Đổi tài khoản',entry,'gold-link'))
     if (plan === 'trial') {
-      zaloContact('Nhắn riêng cho admin trong nhóm Zalo và gửi @'+handle+' để được hỗ trợ dùng thử 3 ngày.')
+      zaloContact('Nhắn cho admin qua Zalo và gửi @'+handle+' để được hỗ trợ dùng thử 3 ngày.')
       return
     }
     modal.append(button('Tiếp tục thanh toán ('+price+')',pay))
@@ -119,7 +119,7 @@ function openCheckout(plan, title, price, duration) {
   function paid(order) {
     page('VietQR','Đã nhận thanh toán')
     summary('@'+handle,'Đơn '+order.orderCode,price)
-    zaloContact('Nhắn riêng cho admin trong nhóm Zalo và gửi mã đơn '+order.orderCode+' cùng @'+handle+' để được hỗ trợ gói đã mua.')
+    zaloContact('Nhắn cho admin qua Zalo và gửi mã đơn '+order.orderCode+' cùng @'+handle+' để được hỗ trợ gói đã mua.')
     sessionStorage.removeItem(storageKey)
     modal.append(button('Đóng',()=>modal.close(),'gold-link'))
   }
@@ -163,7 +163,7 @@ function openCheckout(plan, title, price, duration) {
       ]) {
         if (!value) continue
         const row=node('div')
-        row.append(node('span',label),node('strong',label==='Số tiền'?price:String(value)))
+        row.append(node('span',label),node('strong',label==='Số tiền'?Number(value).toLocaleString('vi-VN')+'đ':String(value)))
         if(copy) row.append(button('Sao chép',async e=>{
           const b=e.currentTarget
           try {await navigator.clipboard.writeText(String(value));b.textContent='Đã chép'} catch {b.textContent='Chép thủ công'}
