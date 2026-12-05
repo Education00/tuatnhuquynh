@@ -5,6 +5,7 @@ function openCheckout(plan, title, price, duration) {
   modal.setAttribute('aria-labelledby','gold-heading')
   document.body.append(modal)
   let handle = '', requestId, storageKey, epoch = 0, timer, poll
+  let profile
   const node = (tag, text, cls) => {
     const el = document.createElement(tag)
     if (text) el.textContent = text
@@ -46,22 +47,47 @@ function openCheckout(plan, title, price, duration) {
     input.autocapitalize = 'none'
     modal.append(input)
     summary(title,duration,price)
-    function next() {
-      const raw=input.value.trim()
-      const match = raw.match(/^(?:(?:https?:\/\/)?(?:www\.)?locket\.cam\/(?:share\/)?)?@?([a-z0-9_.-]{1,64})\/?(?:[?#].*)?$/i)
-      if (!match) { input.setCustomValidity('Nhập tên Locket hoặc link locket.cam hợp lệ.');input.reportValidity();return }
-      handle=match[1]
-      storageKey='locket-checkout:'+plan+':'+handle.toLowerCase()
-      requestId=sessionStorage.getItem(storageKey)
-      confirmAccount()
+    const status = node('p')
+    status.setAttribute('role','status')
+    const submit = button('Kiểm tra link Locket',next)
+    async function next() {
+      if (submit.disabled) return
+      const current = epoch
+      submit.disabled = input.disabled = true
+      status.textContent = 'Đang tra cứu hồ sơ Locket…'
+      try {
+        const res = await fetch('/api/locket-profile?q='+encodeURIComponent(input.value.trim()))
+        const result = await res.json()
+        if (!res.ok) throw new Error(result.error)
+        if (!modal.open || current !== epoch) return
+        profile = result
+        handle = profile.username
+        storageKey = 'locket-checkout:'+plan+':'+handle.toLowerCase()
+        requestId = sessionStorage.getItem(storageKey)
+        confirmAccount()
+      } catch (error) {
+        status.textContent = error.message || 'Chưa tra cứu được tài khoản.'
+      } finally { submit.disabled = input.disabled = false }
     }
-    input.oninput=()=>input.setCustomValidity('')
     input.onkeydown=e=>{if(e.key==='Enter')next()}
-    modal.append(button('Kiểm tra link Locket',next))
+    modal.append(status,submit)
   }
   function confirmAccount() {
     page('Nâng cấp Locket Gold','Xác nhận tài khoản')
-    summary('@'+handle,'Tài khoản bạn đã nhập',title)
+    const card = node('div','','gold-card verified-profile')
+    const avatar = node('span',handle.charAt(0).toUpperCase(),'profile-avatar')
+    if (profile.avatar) {
+      const img = node('img')
+      img.alt = ''
+      img.src = profile.avatar
+      img.onerror = () => img.remove()
+      avatar.append(img)
+    }
+    const identity = node('div','','profile-name')
+    identity.append(node('strong',profile.displayName || handle),node('small','@'+handle))
+    card.append(avatar,identity,node('span',profile.membership || 'Chưa rõ Free/Gold','profile-tier'))
+    modal.append(card)
+    summary(title,duration,price)
     modal.append(button('Đổi tài khoản',entry,'gold-link'))
     modal.append(button('Tiếp tục thanh toán ('+price+')',pay))
   }
