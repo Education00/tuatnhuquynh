@@ -1,6 +1,4 @@
-dialog.gold-checkout{box-sizing:border-box;width:min(calc(100% - 28px),440px);max-width:none;max-height:85dvh;overflow:auto;overscroll-behavior:contain;margin:auto;padding:24px;border:1px solid #fff9;border-radius:30px;background:#f6f5f3;color:#201b14;text-align:center;box-shadow:0 16px 60px #231b1530;font:inherit}
-.gold-checkout::backdrop{background:#17140fb0;backdrop-filter:blur(5px)}
-body:has(.gold-checkout[open]){overflow:hidden}
+.gold-checkout{box-sizing:border-box;width:min(calc(100% - 28px),440px);max-width:none;position:relative;scroll-margin-top:100px;margin:20px auto;padding:24px;border:1px solid #fff9;border-radius:30px;background:#f6f5f3;color:#201b14;text-align:center;box-shadow:0 16px 60px #231b1530;font:inherit}
 .gold-checkout h2{font-size:clamp(22px,5vw,28px);line-height:1.15;margin:22px 0 12px}
 .gold-checkout p,.gold-checkout small{color:#655f58;line-height:1.5}
 .gold-checkout p{margin:12px 0 16px}
@@ -19,3 +17,43 @@ body:has(.gold-checkout[open]){overflow:hidden}
 .verified-profile .profile-avatar{position:relative;flex:0 0 44px;height:44px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#fff0c6;font-weight:800}.verified-profile .profile-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;margin:0;border-radius:50%;image-rendering:auto}.verified-profile .profile-name{flex:1;min-width:0;overflow-wrap:anywhere}.profile-tier{font-size:.8rem;padding:5px 9px;border-radius:12px;background:#fff0c6;font-weight:700}
 
 .gold-checkout a.gold-contact{box-sizing:border-box;text-decoration:none;text-align:center}
+
+.lookup-panel {
+  width: min(680px, calc(100% - 32px));
+  box-sizing: border-box;
+  margin: 24px auto 40px;
+  padding: clamp(16px, 4vw, 34px);
+  border: 2px solid #efb318;
+  border-radius: 23px;
+  background: linear-gradient(135deg, #fff 15%, #fffcf2 65%, #eef8ff);
+  color: #172033;
+  box-shadow: 0 10px 32px #ba902015;
+}
+.lookup-icon { display: block; object-fit: contain; margin-bottom: 14px; }
+.lookup-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+.lookup-tags span { border: 1px solid; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+.lookup-tags span { color: #855506; background: #fff4d5; border-color: #f6d370; text-transform: uppercase; }
+.lookup-tags span + span { color: #196637; background: #def9e8; border-color: #9cdeb2; }
+.lookup-panel h2 { margin: 12px 0 6px; font-size: clamp(21px, 3vw, 29px); line-height: 1.2; font-weight: 800; }
+.lookup-panel p { color: #505f72; line-height: 1.55; margin: 0; }
+#profile-lookup { display: grid; gap: 10px; margin: 20px 0 12px; }
+#profile-lookup input { min-width: 0; padding: 15px; border: 1px solid #bac3ce; border-radius: 15px; background: white; color: #172033; font-size: 16px; }
+#profile-lookup button { background: linear-gradient(105deg,#ffbf00,#f5a307); border-radius: 30px; color: #211c16; padding: 12px; font-weight: 800; cursor: pointer; }
+#profile-lookup button:disabled { opacity: .7; cursor: wait; }
+#lookup-response:not(:empty) { display: flex; gap: 12px; margin-top: 16px; border-top: 1px solid #ded8c5; padding-top: 15px; overflow-wrap: anywhere; }
+#lookup-response img { width: 48px; height: 48px; object-fit: cover; border-radius: 50%; }
+.lookup-details { min-width: 0; }
+.lookup-details a { display: inline-block; margin-top: 6px; color: #795000; text-decoration: underline; }
+
+.product-switch { display: flex; justify-content: center; gap: 6px; margin-top: 16px; }
+.product-switch button { padding: 9px 18px; border-radius: 22px; border: 1px solid #d4b45f; cursor: pointer; }
+.product-switch button[aria-pressed="true"] { background: #ffc425; color: #231c0d; }
+#pricing [hidden] { display: none; }
+#original-plan h3 { font-weight: 800; font-size: 24px; }
+#original-plan label { display: grid; gap: 5px; margin: 14px 0; font-weight: 650; }
+#original-plan input, #original-plan select { box-sizing: border-box; min-width: 0; width: 100%; padding: 12px; background: white; border: 1px solid #c7cbd0; border-radius: 12px; }
+#original-status:not(:empty) { margin-top: 14px; }
+
+#payment-page { max-width: 600px; margin: 32px auto; padding: 0 16px; font: 16px/1.5 system-ui, sans-serif; color: #241d13; }
+#payment-page a { color: #795000; }
+#payment-page .gold-checkout { width: 100%; }

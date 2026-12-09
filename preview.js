@@ -9,31 +9,83 @@ function showInfo(title, description) {
 dialog.addEventListener('click', event => {
   if (event.target === dialog) dialog.close()
 })
-const toggle = one('header button[aria-expanded]')
-const nav = one('#mobile-nav')
-function setMenuOpen(open) {
-  nav.hidden = !open
-  toggle.setAttribute('aria-expanded', String(open))
-  toggle.setAttribute('aria-label', open ? 'Đóng menu' : 'Mở menu')
-  for (const area of all('main, footer')) area.inert = open
-  if (open) nav.querySelector('a').focus()
+const shopHeader = one('.shop-header')
+function positionShopBar() {
+  shopHeader.classList.toggle('shop-floating', window.scrollY > 24)
 }
-function closeMenu() {
-  setMenuOpen(false)
-}
-toggle.setAttribute('aria-controls', nav.id)
-toggle.setAttribute('aria-label', 'Mở menu')
-toggle.addEventListener('click', () => setMenuOpen(nav.hidden))
-window.addEventListener('resize', () => {
-  if (!nav.hidden && !toggle.offsetWidth) closeMenu()
+window.addEventListener('scroll', positionShopBar, {passive:true})
+positionShopBar()
+const toggle = one('#shop-toggle')
+const menu = one('#shop-menu')
+menu.querySelectorAll('nav a').forEach((link, index) => {
+  link.style.setProperty('--reveal-delay', (45 + index * 15) + 'ms')
 })
-nav.addEventListener('click', closeMenu)
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !nav.hidden) {
-    closeMenu()
-    toggle.focus()
+toggle.onclick = () => {
+  const section = location.pathname + location.hash
+  for (const link of menu.querySelectorAll('nav a')) {
+    if (link.getAttribute('href') === section) {
+      link.setAttribute('aria-current', location.hash ? 'location' : 'page')
+    } else {
+      link.removeAttribute('aria-current')
+    }
+  }
+  menu.showModal()
+  // Establish the offscreen position before starting the entrance transition.
+  menu.getBoundingClientRect()
+  menu.classList.add('is-visible')
+  toggle.setAttribute('aria-expanded','true')
+}
+async function closeShopMenu(destination) {
+  if (!menu.classList.contains('is-visible')) return
+  menu.classList.remove('is-visible')
+  const slide = menu.getAnimations().find(animation => animation.transitionProperty === 'transform')
+  if (slide) await slide.finished.catch(() => {})
+  menu.close()
+  if (destination) location.assign(destination)
+}
+menu.onclose = () => toggle.setAttribute('aria-expanded', String(menu.open))
+menu.addEventListener('cancel', event => {
+  event.preventDefault()
+  closeShopMenu()
+})
+menu.addEventListener('click', event => {
+  const link = event.target.closest('a')
+  if (link) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target) return
+    if (link.origin !== location.origin) {
+      closeShopMenu()
+      return
+    }
+    event.preventDefault()
+    closeShopMenu(link.href)
+  } else if (event.target.closest('[data-dismiss]')) {
+    closeShopMenu()
+  } else if (event.target === menu) {
+    const rect = menu.getBoundingClientRect()
+    if (event.clientX < rect.left || event.clientX >= rect.right ||
+        event.clientY < rect.top || event.clientY >= rect.bottom) closeShopMenu()
   }
 })
+function setShopTheme(dark) {
+  document.documentElement.classList.toggle('shop-night',dark)
+  for (const control of all('[data-mode]')) control.setAttribute('aria-pressed', String((control.dataset.mode === 'dark') === dark))
+  for (const control of all('[data-theme-switch]')) {
+    control.querySelector('use').setAttribute('href','/assets/menu-icons.svg#'+(dark ? 'sun' : 'moon'))
+    control.setAttribute('aria-label',dark ? 'Bật giao diện sáng' : 'Bật giao diện tối')
+    control.setAttribute('aria-pressed',String(dark))
+  }
+}
+setShopTheme(localStorage.getItem('shop-theme') === 'dark')
+for (const control of all('[data-theme-switch],[data-mode]')) control.onclick = () => {
+  const dark = control.dataset.mode ? control.dataset.mode === 'dark' : !document.documentElement.classList.contains('shop-night')
+  setShopTheme(dark)
+  localStorage.setItem('shop-theme',dark ? 'dark' : 'light')
+}
+if (one('#mod-plans') && new URLSearchParams(location.search).get('plan') === 'trial') {
+  one('[aria-controls="mod-plans"]').click()
+  const trial = one('[data-plan="trial"]').closest('.plan')
+  trial.scrollIntoView({block:'center',inline:'center'})
+}
 one('[aria-label="Scroll down"]')?.addEventListener('click', () => one('#shortcuts').scrollIntoView())
 all('.plan button').forEach(button => {
   const plan = button.closest('.plan')
@@ -44,7 +96,18 @@ all('.plan button').forEach(button => {
       showInfo(title.textContent, plan.querySelector('.pdesc').textContent)
       return
     }
-    openCheckout(product, title.textContent, plan.querySelector('.price').textContent, plan.querySelector('.pdesc').textContent)
+    if (!lastLookupHandle) {
+      const input = one('#lookup-input')
+      input.focus()
+      one('#lookup-response').textContent = 'Tra cứu tài khoản nhận gói trước khi thanh toán.'
+      return
+    }
+    const preview = location.hostname.endsWith('.chatgpt.site') || location.hostname === 'localhost'
+    const destination = preview ? new URL('/payment.html', location.origin) : new URL('https://payment.huuanh.shop/')
+    destination.searchParams.set('plan', product)
+    if (lastLookupHandle) destination.hash = new URLSearchParams({handle:lastLookupHandle})
+    location.assign(destination)
+
   })
 })
 all('button[data-tour]').forEach(button => button.addEventListener('click', () => { location.href = '/install-guide/' }))
@@ -113,16 +176,74 @@ if (cards.length) {
 }
 const widget = one('.phone-widget')
 if (widget && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const tile = widget.parentElement
+  const grid = tile.parentElement
   const avatars = ['michid', 'ava', 'laurel', 'karima', 'matt', 'ava', 'mika', 'kyle']
   const captions = ['good-morning', 'sunset-time', '', 'austin-tx']
+  const reactions = [
+    ['☀️','🤎','😎'], ['🌅','🧡','😍'], ['✨','💙','😘'], ['🥂','💜','😍'],
+    ['🌳','💚','👟'], ['🌊','🩵','😂'], ['🌼','💛','🥰'], ['⛵','🤍','😎']
+  ]
+  const positions = [12, 68, 32, 84, 20, 55, 76, 42]
+  const effects = document.createElement('div')
+  effects.className = 'widget-reactions'
+  effects.setAttribute('aria-hidden', 'true')
+  widget.append(effects)
   let slide = 0
-  setInterval(() => {
-    if (document.hidden || scrollY > innerHeight) return
-    slide = (slide + 1) % avatars.length
-    one('.widget-photo').src = '/assets/index/bubbles/widget-' + (slide + 1) + '.webp'
-    one('.widget-avatar').src = '/assets/index/bubbles/' + avatars[slide] + '.webp'
-    const caption = one('.widget-caption')
-    caption.hidden = !captions[slide]
-    if (captions[slide]) caption.src = '/assets/index/captions/' + captions[slide] + '.webp'
-  }, 3800)
+  let entered = false
+  let visible = false
+  let nextSlide
+  tile.hidden = true
+
+  function showReactions() {
+    effects.replaceChildren(...positions.map((left, index) => {
+      const emoji = document.createElement('span')
+      emoji.textContent = reactions[slide][index % 3]
+      emoji.style.left = left+'%'
+      emoji.style.animationDelay = (.9 + index * .135)+'s'
+      return emoji
+    }))
+  }
+
+  function updateWidget() {
+    if (!entered) {
+      entered = true
+      const icons = [...grid.children].slice(1)
+      const before = icons.map(icon => icon.getBoundingClientRect())
+      tile.hidden = false
+      tile.animate([{opacity:0, transform:'translateY(-14px) scale(1.5)'}, {opacity:1, transform:'none'}],
+        {duration:520, easing:'cubic-bezier(.22,.9,.28,1.12)'})
+      icons.forEach((icon, i) => {
+        const after = icon.getBoundingClientRect()
+        icon.animate([{transform:'translate('+(before[i].left-after.left)+'px,'+(before[i].top-after.top)+'px)'}, {transform:'none'}],
+          {duration:440,easing:'cubic-bezier(.22,.9,.28,1.1)'})
+      })
+    } else {
+      slide = (slide + 1) % avatars.length
+      const oldPhoto = widget.querySelector('.widget-photo').cloneNode()
+      oldPhoto.classList.add('widget-previous-photo')
+      widget.querySelector('.widget-photo').after(oldPhoto)
+      widget.querySelector('.widget-photo').src = '/assets/index/bubbles/widget-'+(slide+1)+'.webp'
+      oldPhoto.animate([{opacity:1},{opacity:0}], {duration:500,easing:'ease-in-out'}).onfinish = () => oldPhoto.remove()
+      widget.querySelector('.widget-avatar').src = '/assets/index/bubbles/'+avatars[slide]+'.webp'
+      const caption = widget.querySelector('.widget-caption')
+      caption.hidden = !captions[slide]
+      if (captions[slide]) caption.src = '/assets/index/captions/'+captions[slide]+'.webp'
+    }
+    showReactions()
+    nextSlide = setTimeout(updateWidget, 3400)
+  }
+
+  function scheduleWidget() {
+    clearTimeout(nextSlide)
+    if (visible && !document.hidden) {
+      const revealDelay = parseFloat(getComputedStyle(grid).getPropertyValue('--hero-start')) || 0
+      nextSlide = setTimeout(updateWidget, entered ? 3400 : 1200 + Math.max(0, revealDelay * 1000 - performance.now()))
+    }
+  }
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting
+    scheduleWidget()
+  }, {threshold:0.2}).observe(grid)
+  document.addEventListener('visibilitychange', scheduleWidget)
 }

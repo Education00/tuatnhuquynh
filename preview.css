@@ -28,6 +28,11 @@ button[aria-expanded="true"] span span:last-child {transform:rotate(-45deg)}
 #info p {margin:12px 0 24px;line-height:1.5}
 #info button {background:#ffb000;border:0;padding:10px 26px;border-radius:24px;font-weight:700}
 .preview-note {display:block;text-align:center;padding:10px 0 20px;color:#655c4b;font-size:13px}
+body > section[aria-live="polite"]:empty {padding:0}
+@media (max-width:719px) {
+  .site-index footer {padding-bottom:max(22px,env(safe-area-inset-bottom))}
+  .site-index footer .lk-wmwrap {margin-inline:-22px}
+}
 .qr-tip {opacity:0;transform:translateY(-50%) rotate(-5deg);transition:opacity .18s}
 .qr-card:hover + .qr-tip,.qr-card:focus-visible + .qr-tip {opacity:1}
 @keyframes float-sticker {from {transform:translateY(-3px) rotate(-1deg)} to {transform:translateY(4px) rotate(1deg)}}
@@ -54,28 +59,62 @@ button[aria-expanded="true"] span span:last-child {transform:rotate(-45deg)}
   .stickers .hero-sticker div[style*="vmin"] {width:100%!important}
 }
 
-.intro-words {visibility:hidden;pointer-events:none}
-.intro-words img {height:auto}
-.intro-best {width:58.69%;--tilt:-3deg;--offset:-5%;--appear:.25s}
-.intro-friends {width:100%;--tilt:1deg;--offset:0%;--appear:.7s}
-.intro-first {width:66.25%;--tilt:-2.5deg;--offset:6%;--appear:1.15s}
-@media(prefers-reduced-motion:no-preference) {
-  #opening-screen .intro-words {animation:intro-leave .48s 1.72s both}
-  .intro-words img {animation:intro-word .4s var(--appear) cubic-bezier(.17,.88,.29,1.25) both}
-  #top .hero-reveal {animation-delay:2.2s}
-  #top .stickers {animation:sticker-fade .7s 2.2s both}
+#opening-screen { display:none }
+.intro-words { pointer-events:none;width:min(78vw,560px) }
+.intro-words img { height:auto }
+.intro-best { width:58.69%;--tilt:-3deg;--start-tilt:-17deg;--offset:-3%;--appear:.35s }
+.intro-friends { width:100%;--tilt:1deg;--start-tilt:15deg;--offset:3%;--appear:.8s }
+.intro-first { width:66.25%;--tilt:-2.5deg;--start-tilt:-16.5deg;--offset:-2%;--appear:1.25s }
+
+@media (prefers-reduced-motion:no-preference) {
+  .site-index { --hero-start:0s }
+  html:not(:has(:target)) .site-index { --hero-start:2.076s }
+  html:not(:has(:target)) #opening-screen {
+    position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;
+    pointer-events:none;background:linear-gradient(to bottom,#ffe8ac,#fffbf1 60%);
+    animation:opening-screen-exit .321s 2.076s both;
+  }
+  #opening-screen .intro-words { animation:intro-leave .647s 1.75s both }
+  .intro-words img { animation:intro-word .65s var(--appear) both }
+  .intro-words .intro-best {
+    animation:intro-word .65s var(--appear) both,word-hop .35s .93s,word-hop-again .35s 1.38s;
+  }
+  .intro-words .intro-friends { animation:intro-word .65s var(--appear) both,word-hop .35s 1.38s }
+  html:not(:has(:target)) #opening-screen ~ .landing-scope {
+    animation:opening-content-enter 2.076s step-end backwards;
+  }
+  #top .hero-reveal { animation-delay:var(--hero-start) }
+  #top .relative.hero-reveal:has(.phone-widget) {
+    animation:phone-reveal 1s var(--hero-start) cubic-bezier(.16,1,.3,1) both;
+  }
+  #top .hero-reveal:has(>.hero-caption) {
+    animation:sticker-fade .8s calc(var(--hero-start) + .45s) both;
+  }
+  #top .stickers { animation:sticker-fade .7s var(--hero-start) both }
+  #top [aria-label="Scroll down"] > div {
+    animation:scroll-nudge 2.8s calc(var(--hero-start) + 1.4s) ease-in-out infinite;
+  }
 }
 @keyframes intro-word {
-  from {opacity:0;transform:translateX(var(--offset)) scale(.45) rotate(-8deg)}
-  to {opacity:1;transform:translateX(var(--offset)) scale(1) rotate(var(--tilt))}
+  0% {opacity:0;transform:translateX(var(--offset)) rotate(var(--start-tilt)) scale(0)}
+  20% {opacity:1}
+  42% {transform:translateX(var(--offset)) rotate(var(--tilt)) scale(1.17)}
+  72% {transform:translateX(var(--offset)) rotate(var(--tilt)) scale(.97)}
+  100% {opacity:1;transform:translateX(var(--offset)) rotate(var(--tilt)) scale(1)}
 }
+@keyframes word-hop {50% {translate:0 -10px;rotate:var(--tilt)}}
+@keyframes word-hop-again {50% {translate:0 -10px;rotate:var(--tilt)}}
 @keyframes intro-leave {
-  0% {visibility:visible;opacity:1;transform:scale(1)}
-  24% {visibility:visible;opacity:1;transform:scale(1.12)}
-  99% {visibility:visible;opacity:0;transform:scale(.14)}
-  100% {visibility:hidden;opacity:0;transform:scale(.14)}
+  0% {opacity:1;transform:scale(1);filter:blur(0)}
+  23% {transform:scale(1.2);animation-timing-function:cubic-bezier(.55,0,1,.55)}
+  60% {opacity:1;filter:blur(0)}
+  100% {opacity:0;transform:scale(.12);filter:blur(14px)}
 }
+@keyframes opening-screen-exit {from {visibility:visible;opacity:1} to {visibility:hidden;opacity:0}}
+@keyframes opening-content-enter {from {visibility:hidden;opacity:0} to {visibility:visible;opacity:1}}
 @keyframes sticker-fade {from {opacity:0} to {opacity:1}}
+@keyframes phone-reveal {from {opacity:0;transform:rotate(-10deg) scale(.45)} to {opacity:1;transform:none}}
+@keyframes scroll-nudge {0%,22%,100% {translate:0 0} 11% {translate:0 7px}}
 
 #shortcuts .shortcut-icon {width: 8rem; height: 8rem; object-fit: contain; mix-blend-mode: multiply;}
 
@@ -116,25 +155,6 @@ button[aria-expanded="true"] span span:last-child {transform:rotate(-45deg)}
   }
 }
 
-#opening-screen {display:none}
-@media (prefers-reduced-motion:no-preference) {
-  html:not(:has(:target)) #opening-screen {
-    display:grid;
-    place-items:center;
-    position:fixed;
-    inset:0;
-    z-index:2147483647;
-    background:linear-gradient(to bottom,#ffe8ac,#fffbf1 60%);
-    animation:opening-screen-exit 2.2s step-end forwards;
-  }
-  #opening-screen .intro-words {width:min(78vw,560px)}
-  html:not(:has(:target)) #opening-screen ~ .landing-scope {
-    animation:opening-content-enter 2.2s step-end backwards;
-  }
-}
-@keyframes opening-screen-exit {from {visibility:visible} to {visibility:hidden}}
-@keyframes opening-content-enter {from {visibility:hidden;opacity:0} to {visibility:visible;opacity:1}}
-
 @media (prefers-reduced-motion: no-preference) {
   #mobile-nav:not([hidden]) > a {
     animation: menu-item-enter 360ms cubic-bezier(.22, .68, .2, 1) backwards;
@@ -148,3 +168,11 @@ button[aria-expanded="true"] span span:last-child {transform:rotate(-45deg)}
   from {opacity: 0; transform: translateY(8px)}
   to {opacity: 1; transform: translateY(0)}
 }
+
+.widget-previous-photo,.widget-reactions { position:absolute;inset:0;pointer-events:none }
+.widget-reactions { overflow:hidden }
+.widget-reactions span {
+  position:absolute;top:100%;font-size:clamp(16px,7cqw,29px);
+  animation:widget-reaction-rise 1.6s ease-in-out both;
+}
+@keyframes widget-reaction-rise {from {translate:0 0} to {translate:0 -260px}}

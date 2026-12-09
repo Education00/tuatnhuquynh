@@ -47,7 +47,7 @@ module.exports = async (req,res) => {
     const photo = p.avatar_url || p.avatar
     const avatar = typeof photo === 'string' && photo.startsWith('https://') ? photo : null
     res.setHeader('Cache-Control','no-store')
-    return res.json({username:p.username,displayName:p.display_name || p.displayName || null,avatar,membership:typeof p.is_gold === 'boolean' ? (p.is_gold ? 'Gold' : 'Free') : null})
+    return res.json({uid:p.uid,username:p.username,displayName:p.display_name || p.displayName || null,avatar,membership:typeof p.is_gold === 'boolean' ? (p.is_gold ? 'Gold' : 'Free') : null})
   } catch (e) {
     if (username.test(key)) {
       try {

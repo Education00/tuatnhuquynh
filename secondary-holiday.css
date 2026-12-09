@@ -1,0 +1,101 @@
+.holiday-secondary .site-index {
+  --pine: #164d3e;
+  --berry: #a82e44;
+  --paper: #fffdf6;
+  --pine-wash: #e6efe6;
+  --holiday-edge: #dfd4b8;
+  --ink: #203f35;
+  --fg: 32 63 53;
+  --tint: 22 77 62;
+  --cream: #faf6eb;
+  --bg: 250 246 235;
+  background: linear-gradient(180deg, #f7eacd, var(--cream) 520px);
+}
+.holiday-secondary .site-index > header > nav {
+  background: #faf6ebf7;
+  border-bottom: 1px solid var(--holiday-edge);
+}
+.holiday-secondary .site-index > header > nav::after {
+  content: "";
+  position: absolute;
+  inset: calc(100% - 10px) 0 auto;
+  height: 26px;
+  pointer-events: none;
+  background: url("/assets/seasonal/noel/lights.svg") center top / 212px auto repeat-x;
+}
+.holiday-secondary #mobile-nav { background: var(--paper); }
+.holiday-secondary #mobile-nav a { color: var(--pine); }
+.holiday-secondary #mobile-nav .menu-buy,
+.holiday-secondary .btn-primary {
+  background: var(--pine);
+  color: white;
+}
+.holiday-secondary .btn-primary { box-shadow: 0 3px 0 #103d30; }
+.holiday-secondary main .kicker,
+.holiday-secondary .cs-count { color: var(--berry); }
+
+.holiday-secondary .holiday-heading {
+  position: relative;
+  padding: 32px clamp(84px, 19%, 148px) 32px 28px;
+  border: 1px solid var(--holiday-edge);
+  border-radius: 28px;
+  background:
+    radial-gradient(ellipse at right, #f8eac5, transparent 42%),
+    var(--paper);
+  color: var(--pine);
+  text-align: left;
+}
+.holiday-heading .holiday-illustration {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: clamp(84px, 20%, 164px);
+  height: auto;
+  transform: translateY(-50%) rotate(5deg);
+  pointer-events: none;
+}
+.holiday-heading .about-actions { justify-content: flex-start; }
+.holiday-secondary .about-price,
+.holiday-secondary .lk-callout,
+.holiday-secondary .lk-guide-cta {
+  border: 1px solid #bdcfc2;
+  background: var(--pine-wash);
+  color: var(--pine);
+}
+.holiday-secondary .about-card,
+.holiday-secondary .lk-step,
+.holiday-secondary .cs-preview,
+.holiday-secondary .cs-catalog,
+.holiday-secondary .lk-faq details {
+  background: var(--paper);
+  border: 1px solid var(--holiday-edge);
+}
+.holiday-secondary .cs-tab.on,
+.holiday-secondary .lk-step .n {
+  background: var(--pine);
+  color: white;
+}
+.holiday-secondary .cs-card.sel { outline-color: var(--berry); }
+.holiday-secondary :is(button, a, summary):focus-visible {
+  outline: 3px solid var(--berry);
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .holiday-secondary .lk-sub,
+  .holiday-secondary .lk-guide { padding: 108px 16px 48px; }
+  .holiday-secondary .holiday-heading { padding: 20px; }
+  .holiday-heading .holiday-illustration {
+    width: 68px;
+    height: 68px;
+    top: 4px;
+    right: 9px;
+    transform: rotate(5deg);
+  }
+  .holiday-heading .kicker {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    padding-right: 64px;
+  }
+}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 100" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="pine" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#799982"/>
+      <stop offset="1" stop-color="#154638"/>
+    </linearGradient>
+  </defs>
+  <path fill="#adc1a3" fill-opacity=".45" d="M0 33 C108 -15 213 93 346 69 S498 3 604 43 S721 64 800 7 V100 H0Z"/>
+  <path fill="url(#pine)" d="M0 44 C114 -6 215 104 348 80 S500 13 607 54 S722 73 800 17 V100 H0Z"/>
+</svg>
