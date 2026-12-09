@@ -1,5 +1,40 @@
 {
   "redirects": [
-    { "source": "/", "has": [{ "type": "host", "value": "payment.huuanh.shop" }], "destination": "/payment.html", "permanent": false }
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "payment.huuanh.shop"
+        }
+      ],
+      "destination": "/payment.html",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/o/:token",
+      "destination": "/payment.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/o/:token",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    }
   ]
 }

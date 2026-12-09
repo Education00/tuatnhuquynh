@@ -11,7 +11,7 @@ async function lookupLocketProfile(query) {
 }
 
 let closeActiveCheckout
-function openCheckout(plan, title, price, duration, trigger, requestId) {
+function openCheckout(plan, title, price, duration, trigger, savedOrder) {
   closeActiveCheckout?.()
   const panel = document.createElement('section')
   panel.className = 'gold-checkout'
@@ -69,14 +69,24 @@ function openCheckout(plan, title, price, duration, trigger, requestId) {
       return
     }
     summary('@'+handle,title,price)
-    panel.append(button('Xác nhận thanh toán',() => {
-      const reference = history.state?.checkoutRequest || crypto.randomUUID()
-      history.replaceState({checkoutRequest:reference}, '')
-      const target = new URL('/payment.html', paymentOrigin)
-      target.searchParams.set('plan',plan)
-      target.hash = new URLSearchParams({handle, request:reference})
-      location.assign(target)
-    }))
+    const message = node('p')
+    message.setAttribute('role','status')
+    const confirm = button('Xác nhận thanh toán',async () => {
+      if (confirm.disabled) return
+      confirm.disabled = true
+      message.textContent = 'Đang tạo đơn thanh toán…'
+      const requestId = history.state?.checkoutRequest || crypto.randomUUID()
+      history.replaceState({checkoutRequest:requestId}, '')
+      try {
+        const url = await beginOrder(plan,handle,requestId)
+        location.assign(url)
+      } catch {
+        message.textContent = 'Chưa tạo được đơn. Bạn có thể bấm xác nhận để thử lại.'
+      } finally {
+        confirm.disabled = false
+      }
+    })
+    panel.append(confirm,message)
   }
   function renderTransfer(order) {
     const pending = node('div','','payment-pending')
@@ -129,20 +139,6 @@ function openCheckout(plan, title, price, duration, trigger, requestId) {
     panel.append(node('p','Vui lòng chuyển đúng số tiền và nội dung của đơn hàng.'))
     return clock
   }
-  async function api(action) {
-    const response = await fetch('https://kvhqzctzfaukormgtbov.supabase.co/functions/v1/create-locket-order',{
-      method:'POST',headers:{'Content-Type':'application/json',Authorization:checkoutAuth},
-      body:JSON.stringify({plan,handle,requestId,action})
-    })
-    const order = await response.json()
-    if (!response.ok) {
-      const error = new Error('checkout')
-      error.providerCode = order.code
-      error.retryNew = order.retryNew === true
-      throw error
-    }
-    return order
-  }
   function paid(order) {
     page('VietQR','Thanh toán thành công')
     panel.querySelector('h2').setAttribute('role','status')
@@ -163,18 +159,17 @@ function openCheckout(plan, title, price, duration, trigger, requestId) {
     panel.append(notice,button('Về trang chủ ngay',()=>location.replace(home.href),'gold-link'))
     timer = setInterval(countdown,250)
   }
-  function freshRequest() {
-    requestId = crypto.randomUUID()
-    const url = new URL(location.href)
-    url.hash = new URLSearchParams({handle,request:requestId})
-    history.replaceState(null,'',url)
-    pay()
+  function reviewNewOrder() {
+    const url = new URL('/payment.html',storeOrigin)
+    url.searchParams.set('plan',plan)
+    url.hash = new URLSearchParams({handle})
+    location.assign(url)
   }
   function expired() {
     page('VietQR','Mã QR đã hết hạn')
-    panel.append(button('Tạo mã QR mới',freshRequest))
+    panel.append(button('Quay lại xác nhận đơn mới',reviewNewOrder))
   }
-  async function pay() {
+  async function pay(initial) {
     page('VietQR tự động','Quét mã để thanh toán')
     summary('@'+handle,title,price)
     const state=node('p','Đang lấy mã QR từ payOS…')
@@ -182,7 +177,8 @@ function openCheckout(plan, title, price, duration, trigger, requestId) {
     panel.append(state)
     const current=epoch
     try {
-      const order=await api('create')
+      const order = initial?.paid || initial?.expired || initial?.transfer?.qr
+        ? initial : await orderApi({action:'resolve',token:savedOrder.token})
       if (!panel.isConnected || epoch!==current) return
       if (order.paid === true) return paid(order)
       if (order.expired) return expired()
@@ -197,7 +193,7 @@ function openCheckout(plan, title, price, duration, trigger, requestId) {
         if(checking)return
         checking=true
         try {
-          const update=await api('status')
+          const update=await orderApi({action:'read',token:savedOrder.token})
           if(epoch!==current)return
           if(update.paid === true)return paid(update)
           if(update.expired)return expired()
@@ -222,7 +218,7 @@ function openCheckout(plan, title, price, duration, trigger, requestId) {
       state.textContent = error.providerCode === '423'
         ? 'Kênh VietQR Pro chưa tạo được QR cho đơn này (payOS 423). Vui lòng quay lại sau.'
         : 'Chưa lấy được mã QR. Vui lòng thử lại.'
-      panel.append(button('Thử lấy mã QR lại',error.retryNew ? freshRequest : pay),
+      panel.append(button(error.retryNew ? 'Quay lại xác nhận đơn mới' : 'Thử lấy mã QR lại',error.retryNew ? reviewNewOrder : () => pay()),
         button('Quay lại chọn gói',closeCheckout,'gold-link'))
     }
   }
@@ -235,7 +231,7 @@ function openCheckout(plan, title, price, duration, trigger, requestId) {
     location.href = trigger.href
   }
   closeActiveCheckout = closeCheckout
-  if (requestId) pay()
+  if (savedOrder) pay(savedOrder)
   else paymentDetails()
   panel.tabIndex = -1
 
