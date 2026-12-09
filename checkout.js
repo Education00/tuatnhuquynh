@@ -141,14 +141,21 @@ function openCheckout(plan, title, price, duration, trigger, savedOrder) {
   }
   function paid(order) {
     page('VietQR','Thanh toán thành công')
-    panel.querySelector('h2').setAttribute('role','status')
+    const heading = panel.querySelector('h2')
+    const notice = node('p', '', 'payment-redirect-notice')
+    notice.id = 'payment-redirect-notice'
+    heading.tabIndex = -1
+    heading.setAttribute('aria-describedby',notice.id)
+    const seconds = node('strong','10')
+    seconds.setAttribute('role','timer')
+    notice.append('Bạn sẽ được chuyển về trang chủ sau ',seconds,' giây.')
+    panel.append(notice)
     summary('@'+handle,'Đã nhận thanh toán đơn '+order.orderCode,price)
-    const notice = node('p')
     const home = new URL('/', trigger.href)
-    const deadline = Date.now() + 5000
+    const deadline = Date.now() + 10000
     function countdown() {
       const remaining = Math.max(0,Math.ceil((deadline - Date.now()) / 1000))
-      notice.textContent = 'Tự động về trang chủ sau '+remaining+' giây.'
+      seconds.textContent = String(remaining)
       if (!remaining) {
         clearInterval(timer)
         location.replace(home.href)
@@ -156,7 +163,8 @@ function openCheckout(plan, title, price, duration, trigger, savedOrder) {
     }
     countdown()
     zaloContact('Gửi mã đơn '+order.orderCode+' và @'+handle+' qua Zalo nếu bạn cần hỗ trợ.')
-    panel.append(notice,button('Về trang chủ ngay',()=>location.replace(home.href),'gold-link'))
+    panel.append(button('Về trang chủ ngay',()=>location.replace(home.href),'gold-link'))
+    heading.focus()
     timer = setInterval(countdown,250)
   }
   function reviewNewOrder() {
