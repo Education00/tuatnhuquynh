@@ -1,0 +1,26 @@
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0;min-height:100svh;background:radial-gradient(ellipse at 50% 0,#ffebb8,transparent 58%),#fffaf0;color:#253b31;font:16px/1.5 system-ui,sans-serif}
+header {max-width:1024px;margin:auto;padding:16px 20px;display:flex;align-items:center;justify-content:space-between}
+.home {color:#234d3e;text-decoration:none;font-weight:650}
+.home span {padding-right:5px}
+main {width:min(450px,calc(100% - 32px));margin:clamp(16px,5vh,52px) auto 48px;overflow:hidden;background:#fffdf7;border:1px solid #dedbc9;border-radius:24px;box-shadow:0 18px 55px #5f4c1e14}
+.card-head {padding:36px 26px 22px;color:#fff8e5;background:url('/assets/seasonal/noel/lights.svg') top -8px center / 205px auto repeat-x,linear-gradient(125deg,#123f35,#265642)}
+.card-head span {font-size:.83rem;font-weight:650;color:#e7dca9}
+h1 {margin:5px 0 0;font-size:clamp(25px,5vw,32px);line-height:1.2;letter-spacing:-.035em}
+.card-body {padding:24px clamp(16px,5vw,26px)}
+form,section {display:grid;gap:13px}
+p,h2 {margin:0;overflow-wrap:anywhere}
+label {display:grid;gap:6px;font-weight:650}
+input {padding:12px;border-radius:12px;border:1px solid #cecfc0;background:white;width:100%;min-height:46px;color:#222;font:inherit}
+button,.primary {font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible {outline:3px solid #a66d10;outline-offset:2px}
+.primary,.google {display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px;text-decoration:none;border-radius:14px;border:0;background:#ffbf2b;color:#382609;font-weight:720}
+.google {background:white;border:1px solid #d5d6cb;color:#242f27}
+.link {color:#215343;background:transparent;border:0;min-height:36px;font-weight:600}
+button:disabled {opacity:.65;cursor:wait}
+.divider {display:flex;align-items:center;gap:12px;color:#676b64;font-size:.85rem}
+.divider::before,.divider::after {content:'';flex:1;height:1px;background:#e2e1d5}
+#status:not(:empty) {margin-top:16px;padding:12px;border-radius:10px;background:#f5edde;color:#593d1f}
+.avatar {border-radius:50%;width:72px;height:72px;object-fit:cover}
+small {color:#58665b}

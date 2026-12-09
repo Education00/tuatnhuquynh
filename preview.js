@@ -246,3 +246,21 @@ if (widget && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   }, {threshold:0.2}).observe(grid)
   document.addEventListener('visibilitychange', scheduleWidget)
 }
+
+// Navigation labels mirror the local session; the account page verifies it with Auth.
+function updateAccountLink() {
+  let label = 'Đăng nhập tài khoản'
+  try {
+    if (JSON.parse(localStorage.getItem('huuanh-account-session'))?.user?.id) label = 'Tài khoản của tôi'
+  } catch {}
+  const account = one('.shop-account')
+  if (account) {
+    account.setAttribute('aria-label', label)
+    account.title = label
+  }
+  const menuLabel = one('[data-account-label] span')
+  if (menuLabel) menuLabel.textContent = label
+}
+updateAccountLink()
+window.addEventListener('pageshow',updateAccountLink)
+window.addEventListener('storage',updateAccountLink)

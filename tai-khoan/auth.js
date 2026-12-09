@@ -1,0 +1,270 @@
+const authUrl = 'https://kvhqzctzfaukormgtbov.supabase.co'
+const publicKey = 'sb_publishable_3vAcVmxLsy0T3rFACzDzUg_zqy71KVe'
+const client = window.supabase.createClient(authUrl, publicKey, {
+  auth: { flowType: 'pkce', storageKey: 'huuanh-account-session' }
+})
+
+const $ = selector => document.querySelector(selector)
+const callbackUrl = new URL('/tai-khoan/', location.origin).href
+const pendingKey = 'huuanh-account-challenge'
+const resetKey = 'huuanh-account-reset'
+const titles = {
+  email:'Đăng nhập',password:'Đăng nhập bằng mật khẩu',otp:'Xác minh email',
+  setup:'Tạo tài khoản',reset:'Đặt lại mật khẩu',profile:'Tài khoản của bạn',
+  loading:'Đang tải tài khoản…',retry:'Chưa tải được tài khoản'
+}
+let challenge
+try { challenge = JSON.parse(sessionStorage.getItem(pendingKey)) } catch {}
+let email = challenge?.email || ''
+let user
+let stage = 'loading'
+let busy = false
+let avatar = null
+let avatarVersion = 0
+
+function show(name,message='') {
+  stage = name
+  document.querySelectorAll('[data-pane]').forEach(pane => { pane.hidden = pane.dataset.pane !== name })
+  document.querySelectorAll('[data-mail]').forEach(el => { el.textContent = email })
+  $('#title').textContent = titles[name]
+  $('#status').textContent = message
+  if (name === 'email') $('[name="email"]').value = email
+  if (name === 'otp') {
+    $('[name="code"]').value = ''
+    $('#use-password').hidden = challenge?.kind === 'recovery'
+    if (challenge?.kind === 'recovery') $('#title').textContent = 'Xác minh để đặt lại mật khẩu'
+    updateResend()
+  }
+}
+function explain(error) {
+  const messages = {
+    invalid_credentials:'Email hoặc mật khẩu chưa đúng.',
+    otp_expired:'Mã không đúng hoặc đã hết hạn. Hãy kiểm tra lại hoặc yêu cầu mã mới.',
+    over_email_send_rate_limit:'Bạn đã yêu cầu mã quá nhanh. Vui lòng chờ rồi thử lại.',
+    over_request_rate_limit:'Bạn thao tác quá nhanh. Vui lòng thử lại sau.',
+    weak_password:'Mật khẩu chưa đủ mạnh. Hãy dùng mật khẩu dài hơn.',
+    same_password:'Hãy chọn một mật khẩu mới khác mật khẩu cũ.',
+    email_address_invalid:'Địa chỉ email này chưa hợp lệ.',
+    email_not_confirmed:'Bạn cần xác minh email bằng OTP.',
+    email_address_not_authorized:'Dịch vụ gửi email chưa cho phép gửi đến địa chỉ này.',
+    provider_disabled:'Đăng nhập Google chưa được bật.',
+    reauthentication_needed:'Phiên xác minh đã cũ. Hãy đăng nhập lại bằng OTP.'
+  }
+  if (error.code === '23505') return 'Username đã có người dùng. Hãy chọn tên khác.'
+  if (error.userMessage) return error.userMessage
+  if (error.status === 429) return 'Đã đạt giới hạn yêu cầu. Vui lòng thử lại sau.'
+  return messages[error.code] || 'Chưa hoàn tất. Kiểm tra kết nối và thử lại.'
+}
+function problem(message) { return Object.assign(new Error(message), {userMessage:message}) }
+function unwrap(result) {
+  if (result.error) throw result.error
+  return result.data
+}
+async function action(task) {
+  if (busy) return
+  busy = true
+  const controls = [...document.querySelectorAll('[data-pane]:not([hidden]) button:not(:disabled)')]
+  controls.forEach(b => { b.disabled = true })
+  $('#status').textContent = ''
+  try { await task() }
+  catch (error) { $('#status').textContent = explain(error) }
+  finally {
+    busy = false
+    controls.forEach(b => { b.disabled = false })
+    updateResend()
+  }
+}
+function submit(pane,handler) {
+  const form = $('[data-pane="'+pane+'"]')
+  form.onsubmit = event => {
+    event.preventDefault()
+    const method = event.submitter?.value
+    action(() => handler(form,method))
+  }
+}
+function updateResend() {
+  if (stage !== 'otp') return
+  const seconds = Math.max(0,Math.ceil(((challenge?.resendAt || 0)-Date.now())/1000))
+  $('#resend').disabled = busy || seconds > 0
+  $('#resend').textContent = seconds ? 'Gửi lại mã sau '+seconds+' giây' : 'Gửi lại mã OTP'
+}
+setInterval(updateResend,1000)
+function clearChallenge() {
+  challenge = null
+  sessionStorage.removeItem(pendingKey)
+}
+async function sendCode(kind) {
+  if (challenge?.email === email && challenge.kind === kind && challenge.resendAt > Date.now()) {
+    show('otp')
+    return
+  }
+  if (kind === 'recovery') {
+    unwrap(await client.auth.resetPasswordForEmail(email,{redirectTo:callbackUrl}))
+  } else {
+    unwrap(await client.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:callbackUrl}}))
+  }
+  challenge = {kind,email,resendAt:Date.now()+60000}
+  sessionStorage.setItem(pendingKey,JSON.stringify(challenge))
+  show('otp','Đã gửi yêu cầu xác minh. Hãy kiểm tra hộp thư và thư rác.')
+}
+async function loadProfile(message='') {
+  show('loading')
+  try {
+    user = unwrap(await client.auth.getUser()).user
+    email = user.email
+    if (sessionStorage.getItem(resetKey) === user.id) { show('reset');return }
+    const profile = unwrap(await client.from('customer_accounts')
+      .select('username,display_name,avatar').eq('user_id',user.id).maybeSingle())
+    if (!profile) {
+      const google = user.app_metadata?.provider === 'google'
+      $('#setup-password').hidden = google
+      $('#setup-password input').disabled = google
+      const form = $('[data-pane="setup"]')
+      form.elements.name.value ||= user.user_metadata?.full_name || ''
+      show('setup',message)
+      return
+    }
+    $('#account-name').textContent = profile.display_name
+    $('#account-username').textContent = '@'+profile.username
+    const photo = $('#account-avatar')
+    photo.hidden = !profile.avatar
+    if (profile.avatar) photo.src = profile.avatar
+    else photo.removeAttribute('src')
+    show('profile',message)
+  } catch (error) {
+    if (error.status === 401 || error.status === 403 || error.name === 'AuthSessionMissingError') {
+      await client.auth.signOut({scope:'local'})
+      show('email','Phiên đăng nhập đã hết hạn.')
+    } else show('retry',explain(error))
+  }
+}
+submit('email',async (form,method) => {
+  email = form.elements.email.value.trim().toLowerCase()
+  if (method === 'password') { show('password');return }
+  await sendCode('email')
+})
+submit('otp',async form => {
+  if (!challenge) {show('email');return}
+  const recovery = challenge.kind === 'recovery'
+  const data = unwrap(await client.auth.verifyOtp({email,token:form.elements.code.value.trim(),type:recovery?'recovery':'email'}))
+  if (!data.session || !data.user) throw problem('Chưa nhận được phiên đăng nhập. Vui lòng thử lại.')
+  if (recovery) sessionStorage.setItem(resetKey,data.user.id)
+  clearChallenge()
+  await loadProfile()
+})
+submit('password',async form => {
+  unwrap(await client.auth.signInWithPassword({email,password:form.elements.password.value}))
+  form.reset()
+  clearChallenge()
+  await loadProfile()
+})
+submit('reset',async form => {
+  if (form.elements.password.value !== form.elements.confirm.value) throw problem('Hai mật khẩu chưa khớp.')
+  unwrap(await client.auth.updateUser({password:form.elements.password.value}))
+  form.reset()
+  sessionStorage.removeItem(resetKey)
+  await loadProfile('Đã lưu mật khẩu mới.')
+})
+async function prepareAvatar(file) {
+  if (!file) return null
+  if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 5*1024*1024)
+    throw problem('Chọn ảnh JPG, PNG hoặc WebP nhỏ hơn 5 MB.')
+  const url = URL.createObjectURL(file)
+  try {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    const side = Math.min(image.naturalWidth,image.naturalHeight)
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 160
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#fffaf0'
+    ctx.fillRect(0,0,160,160)
+    ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,0,0,160,160)
+    return canvas.toDataURL('image/jpeg',.84)
+  } finally { URL.revokeObjectURL(url) }
+}
+$('[name="photo"]').onchange = async event => {
+  const field = event.target
+  const version = ++avatarVersion
+  avatar = prepareAvatar(field.files[0])
+  try {
+    const src = await avatar
+    if (version !== avatarVersion) return
+    const preview = $('#avatar-preview')
+    preview.hidden = !src
+    if (src) preview.src = src
+    $('#status').textContent = ''
+  } catch (error) {
+    if (version !== avatarVersion) return
+    field.value = ''
+    avatar = null
+    $('#avatar-preview').hidden = true
+    $('#status').textContent = error.userMessage || 'Không đọc được ảnh này. Bạn có thể chọn ảnh khác hoặc bỏ qua.'
+  }
+}
+submit('setup',async form => {
+  const name = form.elements.name.value.trim()
+  if (!name) throw problem('Hãy nhập tên hiển thị.')
+  const photo = await avatar
+  const password = form.elements.password
+  if (!password.disabled) {
+    const result = await client.auth.updateUser({password:password.value})
+    // A previous attempt may already have saved the password before a username conflict.
+    if (result.error && result.error.code !== 'same_password') throw result.error
+  }
+  const result = await client.from('customer_accounts').insert({
+    user_id:user.id,display_name:name,username:form.elements.username.value.trim().toLowerCase(),avatar:photo
+  })
+  if (result.error?.code === '23505') {
+    const existing = unwrap(await client.from('customer_accounts').select('user_id').eq('user_id',user.id).maybeSingle())
+    if (!existing) throw result.error
+  } else unwrap(result)
+  form.reset()
+  avatar = null
+  $('#avatar-preview').hidden = true
+  await loadProfile('Đã tạo tài khoản.')
+})
+$('#resend').onclick = () => action(() => sendCode(challenge.kind))
+$('#use-password').onclick = () => show('password')
+$('#use-otp').onclick = () => action(() => sendCode('email'))
+$('#forgot').onclick = $('#reset-account').onclick = () => action(() => sendCode('recovery'))
+document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => {show('email')})
+document.querySelectorAll('[data-signout]').forEach(b => b.onclick = () => action(async () => {
+  unwrap(await client.auth.signOut({scope:'local'}))
+  sessionStorage.removeItem(resetKey)
+  clearChallenge()
+  location.replace(callbackUrl)
+}))
+$('#retry').onclick = () => action(init)
+$('#google').onclick = () => action(async () => {
+  const settings = await fetch(authUrl+'/auth/v1/settings',{headers:{apikey:publicKey},cache:'no-store'})
+  if (!settings.ok) throw new Error('settings')
+  if (!(await settings.json()).external?.google) throw problem('Google chưa được bật cho cửa hàng. Bạn có thể tiếp tục bằng email.')
+  unwrap(await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:callbackUrl}}))
+})
+client.auth.onAuthStateChange((event,session) => {
+  if (event === 'PASSWORD_RECOVERY' && session) sessionStorage.setItem(resetKey,session.user.id)
+  if (event === 'SIGNED_OUT') show('email')
+})
+async function init() {
+  try {
+    const params = new URLSearchParams(location.search)
+    const fragment = new URLSearchParams(location.hash.slice(1))
+    const callbackError = params.get('error') || fragment.get('error')
+    const {session} = unwrap(await client.auth.getSession())
+    if (params.has('code') || callbackError) history.replaceState(null,'',location.pathname)
+    if (session) {
+      // A recovery challenge may be in progress while the old session is still active.
+      if (challenge?.kind === 'recovery' && !sessionStorage.getItem(resetKey) && challenge.email === session.user.email) {
+        email = challenge.email
+        show('otp');return
+      }
+      clearChallenge()
+      await loadProfile()
+    } else if (callbackError) show('email','Xác thực đã huỷ hoặc hết hạn. Bạn có thể thử lại.')
+    else if (challenge?.email && Date.now()-challenge.resendAt < 3600000) show('otp')
+    else {clearChallenge();show('email')}
+  } catch (error) { show('retry',explain(error)) }
+}
+init()

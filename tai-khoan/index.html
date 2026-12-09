@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Tài khoản Hữu Anh</title>
+  <link rel="stylesheet" href="/tai-khoan/account.css">
+  <script defer src="/assets/vendor/supabase-js-2.120.0.js"></script>
+  <script defer src="/tai-khoan/auth.js"></script>
+</head>
+<body>
+<header><a href="/" class="home"><span aria-hidden="true">←</span> Trang chủ</a><img src="/assets/logos/ha-noel.webp" width="72" height="34" alt="Hữu Anh"></header>
+<main>
+  <div class="card-head"><span>Tài khoản Hữu Anh</span><h1 id="title">Đang tải tài khoản…</h1></div>
+  <div class="card-body">
+    <form data-pane="email" hidden>
+      <label>Email<input name="email" type="email" autocomplete="email" maxlength="254" placeholder="ban@example.com" required></label>
+      <button class="primary" type="submit" value="otp">Tiếp tục bằng mã OTP</button>
+      <button type="submit" value="password" class="link">Đăng nhập bằng mật khẩu</button>
+      <div class="divider">hoặc</div>
+      <button class="google" id="google" type="button"><img alt="" src="/assets/logos/google-g.png" width="19" height="19">Tiếp tục với Google</button>
+    </form>
+    <form data-pane="otp" hidden>
+      <p>Nhập mã xác minh gửi đến <strong data-mail></strong>.</p>
+      <label>Mã OTP<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6,10}" minlength="6" maxlength="10" required></label>
+      <button class="primary">Xác nhận mã</button>
+      <button type="button" class="link" id="resend">Gửi lại mã OTP</button>
+      <button type="button" class="link" id="use-password">Dùng mật khẩu</button>
+      <button type="button" class="link" data-back>Đổi email</button>
+    </form>
+    <form data-pane="password" hidden>
+      <p>Đăng nhập với <strong data-mail></strong>.</p>
+      <label>Mật khẩu Hữu Anh<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary">Đăng nhập</button>
+      <button type="button" class="link" id="forgot">Quên mật khẩu?</button>
+      <button type="button" class="link" id="use-otp">Dùng mã OTP</button>
+      <button type="button" class="link" data-back>Đổi email</button>
+    </form>
+    <form data-pane="setup" hidden>
+      <p>Hoàn tất hồ sơ cho <strong data-mail></strong>.</p>
+      <label id="setup-password">Tạo mật khẩu Hữu Anh<input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="Ít nhất 8 ký tự" required></label>
+      <label>Tên hiển thị<input name="name" autocomplete="name" maxlength="60" required></label>
+      <label>Username<input name="username" autocomplete="username" pattern="[a-zA-Z0-9_]{3,24}" minlength="3" maxlength="24" required aria-describedby="username-help"></label>
+      <small id="username-help">3–24 ký tự gồm chữ cái không dấu, số hoặc dấu gạch dưới.</small>
+      <label>Ảnh đại diện (tuỳ chọn)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      <img id="avatar-preview" class="avatar" alt="Ảnh đã chọn" hidden>
+      <button class="primary">Hoàn tất tạo tài khoản</button>
+      <button type="button" class="link" data-signout>Đăng xuất</button>
+    </form>
+    <form data-pane="reset" hidden>
+      <p>Đặt mật khẩu mới cho <strong data-mail></strong>.</p>
+      <label>Mật khẩu mới<input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+      <label>Nhập lại mật khẩu<input name="confirm" type="password" minlength="8" autocomplete="new-password" required></label>
+      <button class="primary">Lưu mật khẩu mới</button>
+    </form>
+    <section data-pane="profile" hidden>
+      <img class="avatar" id="account-avatar" alt="Ảnh đại diện" hidden>
+      <h2 id="account-name"></h2><p id="account-username"></p><p data-mail></p>
+      <a href="/" class="primary">Về trang chủ</a>
+      <button type="button" class="link" id="reset-account">Đặt lại mật khẩu qua email</button>
+      <button type="button" class="link" data-signout>Đăng xuất</button>
+    </section>
+    <section data-pane="loading"><p>Đang kết nối…</p></section>
+    <section data-pane="retry" hidden><button class="primary" type="button" id="retry">Thử lại</button><button type="button" class="link" data-signout>Đăng xuất</button></section>
+    <p id="status" role="status" aria-live="polite"></p>
+  </div>
+</main>
+</body>
+</html>

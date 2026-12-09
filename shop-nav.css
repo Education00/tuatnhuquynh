@@ -237,3 +237,7 @@ html:has(#shop-menu[open]) {overflow:hidden}
     to { opacity: .9; transform: translateY(-26%) rotate(-6deg); }
   }
 }
+
+.shop-bar .shop-account {display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:36px;border-radius:50%;color:#244c3e;background:#e8ecdf}
+.shop-account .nav-icon {width:19px;height:19px}
+.shop-night .shop-account {background:#253c30;color:#e9ecd9}
