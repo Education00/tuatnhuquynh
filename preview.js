@@ -102,8 +102,7 @@ all('.plan button').forEach(button => {
       one('#lookup-response').textContent = 'Tra cứu tài khoản nhận gói trước khi thanh toán.'
       return
     }
-    const preview = location.hostname.endsWith('.chatgpt.site') || location.hostname === 'localhost'
-    const destination = preview ? new URL('/payment.html', location.origin) : new URL('https://payment.huuanh.shop/')
+    const destination = new URL('/payment.html', location.origin)
     destination.searchParams.set('plan', product)
     if (lastLookupHandle) destination.hash = new URLSearchParams({handle:lastLookupHandle})
     location.assign(destination)
