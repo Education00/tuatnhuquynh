@@ -11,13 +11,14 @@ async function lookupLocketProfile(query) {
 }
 
 let closeActiveCheckout
-function openCheckout(plan, title, price, duration, trigger) {
+function openCheckout(plan, title, price, duration, trigger, requestId) {
   closeActiveCheckout?.()
   const panel = document.createElement('section')
   panel.className = 'gold-checkout'
   panel.setAttribute('aria-labelledby','gold-heading')
   document.querySelector('#checkout-content').append(panel)
-  let handle = lastLookupHandle, requestId, storageKey, epoch = 0, timer, poll
+  const handle = lastLookupHandle
+  let epoch = 0, timer, poll
   const node = (tag, text, cls) => {
     const el = document.createElement(tag)
     if (text) el.textContent = text
@@ -63,49 +64,34 @@ function openCheckout(plan, title, price, duration, trigger) {
       else panel.append(button('Chọn tài khoản nhận gói',closeCheckout))
       return
     }
-    renderCoupon()
-    if (handle) {
-      summary('@'+handle,title,price)
-      panel.append(button('Tạo mã VietQR',pay))
-    } else {
-      renderTransfer({orderCode:'DEMO',amount:Number(price.replace(/[^0-9]/g,'')),transfer:{
-        qr:'DEMO - LOCKET CHECKOUT PREVIEW',bin:'970422',name:'HUUANH (mẫu)',account:'DEMO',description:'DON MAU'
-      }},true)
-      panel.append(button('Quay lại chọn tài khoản',closeCheckout,'gold-link'))
+    if (!handle) {
+      panel.append(button('Chọn tài khoản nhận gói',closeCheckout))
+      return
     }
+    summary('@'+handle,title,price)
+    panel.append(button('Xác nhận thanh toán',() => {
+      const reference = history.state?.checkoutRequest || crypto.randomUUID()
+      history.replaceState({checkoutRequest:reference}, '')
+      const target = new URL('/payment.html', paymentOrigin)
+      target.searchParams.set('plan',plan)
+      target.hash = new URLSearchParams({handle, request:reference})
+      location.assign(target)
+    }))
   }
-  function renderCoupon() {
-    const coupon = node('input')
-    coupon.id = 'coupon-code'
-    coupon.placeholder = 'Nhập mã giảm giá'
-    const label = node('label','Mã giảm giá')
-    label.htmlFor = coupon.id
-    const form = node('form','','coupon-form')
-    const message = node('small')
-    message.setAttribute('role','status')
-    const apply = node('button','Áp dụng','gold-copy')
-    coupon.required = true
-    form.append(coupon,apply)
-    form.onsubmit = event => {
-      event.preventDefault()
-      message.textContent = 'Gói này hiện chưa có mã giảm giá khả dụng.'
-    }
-    panel.append(label,form,message)
-  }
-  function renderTransfer(order,demo) {
+  function renderTransfer(order) {
     const pending = node('div','','payment-pending')
     pending.setAttribute('role','status')
     pending.append(node('strong','Đơn đang chờ thanh toán'),
-      node('small',demo ? 'Đơn minh họa' : 'Mã đơn '+order.orderCode))
+      node('small','Mã đơn '+order.orderCode))
     panel.append(pending)
     const clock = node('small','','pending-expiry')
-    if (!demo) pending.append(clock)
+    pending.append(clock)
     const transfer=order.transfer
     const qr=qrcode(0,'M')
     qr.addData(transfer.qr)
     qr.make()
     const img=node('img')
-    img.alt=demo ? 'Mã QR minh họa' : 'QR thanh toán cho đơn '+order.orderCode
+    img.alt='QR thanh toán cho đơn '+order.orderCode
     img.src=qr.createDataURL(7,28)
     const link=node('a')
     link.download='QR-'+order.orderCode+'.gif'
@@ -122,7 +108,7 @@ function openCheckout(plan, title, price, duration, trigger) {
       bankLogo.alt = 'MB'
       figure.append(bankLogo)
     }
-    figure.append(node('figcaption',demo ? 'QR minh họa · Không dùng để chuyển tiền' : 'Chạm mã QR để lưu ảnh'))
+    figure.append(node('figcaption','Chạm mã QR để lưu ảnh'))
     panel.append(node('p','Mở ứng dụng ngân hàng để quét mã VietQR hoặc chuyển khoản theo thông tin bên dưới.','transfer-guide'),figure)
     const rows=node('div','','gold-rows')
     for(const [label,value,copy] of [
@@ -140,7 +126,7 @@ function openCheckout(plan, title, price, duration, trigger) {
       rows.append(row)
     }
     panel.append(rows)
-    if (!demo) panel.append(node('p','Vui lòng chuyển đúng số tiền và nội dung của đơn hàng.'))
+    panel.append(node('p','Vui lòng chuyển đúng số tiền và nội dung của đơn hàng.'))
     return clock
   }
   async function api(action) {
@@ -158,15 +144,35 @@ function openCheckout(plan, title, price, duration, trigger) {
     return order
   }
   function paid(order) {
-    page('VietQR','Đã nhận thanh toán')
-    summary('@'+handle,'Đơn '+order.orderCode,price)
-    zaloContact('Nhắn cho admin qua Zalo và gửi mã đơn '+order.orderCode+' cùng @'+handle+' để được hỗ trợ gói đã mua.')
-    sessionStorage.removeItem(storageKey)
-    panel.append(button('Đóng',closeCheckout,'gold-link'))
+    page('VietQR','Thanh toán thành công')
+    panel.querySelector('h2').setAttribute('role','status')
+    summary('@'+handle,'Đã nhận thanh toán đơn '+order.orderCode,price)
+    const notice = node('p')
+    const home = new URL('/', trigger.href)
+    const deadline = Date.now() + 5000
+    function countdown() {
+      const remaining = Math.max(0,Math.ceil((deadline - Date.now()) / 1000))
+      notice.textContent = 'Tự động về trang chủ sau '+remaining+' giây.'
+      if (!remaining) {
+        clearInterval(timer)
+        location.replace(home.href)
+      }
+    }
+    countdown()
+    zaloContact('Gửi mã đơn '+order.orderCode+' và @'+handle+' qua Zalo nếu bạn cần hỗ trợ.')
+    panel.append(notice,button('Về trang chủ ngay',()=>location.replace(home.href),'gold-link'))
+    timer = setInterval(countdown,250)
+  }
+  function freshRequest() {
+    requestId = crypto.randomUUID()
+    const url = new URL(location.href)
+    url.hash = new URLSearchParams({handle,request:requestId})
+    history.replaceState(null,'',url)
+    pay()
   }
   function expired() {
     page('VietQR','Mã QR đã hết hạn')
-    panel.append(button('Tạo mã QR mới',()=>{requestId=null;pay()}))
+    panel.append(button('Tạo mã QR mới',freshRequest))
   }
   async function pay() {
     page('VietQR tự động','Quét mã để thanh toán')
@@ -176,17 +182,14 @@ function openCheckout(plan, title, price, duration, trigger) {
     panel.append(state)
     const current=epoch
     try {
-      requestId ||= crypto.randomUUID()
-      sessionStorage.setItem(storageKey,requestId)
       const order=await api('create')
       if (!panel.isConnected || epoch!==current) return
-      if (order.paid) return paid(order)
+      if (order.paid === true) return paid(order)
       if (order.expired) return expired()
       if (!order.transfer?.qr) throw new Error('missing_qr')
       if (!Number.isSafeInteger(Number(order.amount)) || order.amount <= 0) throw new Error('invalid_amount')
       state.remove()
-      renderCoupon()
-      const clock = renderTransfer(order,false)
+      const clock = renderTransfer(order)
       const status=node('p')
       status.setAttribute('role','status')
       let checking=false
@@ -196,7 +199,7 @@ function openCheckout(plan, title, price, duration, trigger) {
         try {
           const update=await api('status')
           if(epoch!==current)return
-          if(update.paid)return paid(update)
+          if(update.paid === true)return paid(update)
           if(update.expired)return expired()
           status.textContent='Chưa nhận được thanh toán.'
         } catch {if(epoch===current)status.textContent='Chưa kiểm tra được. Vui lòng thử lại.'}
@@ -219,10 +222,8 @@ function openCheckout(plan, title, price, duration, trigger) {
       state.textContent = error.providerCode === '423'
         ? 'Kênh VietQR Pro chưa tạo được QR cho đơn này (payOS 423). Vui lòng quay lại sau.'
         : 'Chưa lấy được mã QR. Vui lòng thử lại.'
-      panel.append(button('Thử lấy mã QR lại',()=>{
-        if(error.retryNew) { requestId=null; sessionStorage.removeItem(storageKey) }
-        pay()
-      }),button('Quay lại',paymentDetails,'gold-link'))
+      panel.append(button('Thử lấy mã QR lại',error.retryNew ? freshRequest : pay),
+        button('Quay lại chọn gói',closeCheckout,'gold-link'))
     }
   }
   function closeCheckout() {
@@ -234,11 +235,8 @@ function openCheckout(plan, title, price, duration, trigger) {
     location.href = trigger.href
   }
   closeActiveCheckout = closeCheckout
-  if (handle) {
-    storageKey = 'locket-checkout:'+plan+':'+price+':'+handle.toLowerCase()
-    requestId = sessionStorage.getItem(storageKey)
-  }
-  paymentDetails()
+  if (requestId) pay()
+  else paymentDetails()
   panel.tabIndex = -1
 
 }
