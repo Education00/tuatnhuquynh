@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 url = "https://api.supabase.com/v1/projects/kvhqzctzfaukormgtbov/config/auth"
@@ -17,8 +18,12 @@ def config(patch=None):
     request = Request(url, method="PATCH" if patch else "GET",
                       data=json.dumps(patch).encode() if patch else None,
                       headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
-    with urlopen(request, timeout=30) as response:
-        return json.load(response)
+    try:
+        with urlopen(request, timeout=30) as response:
+            return json.load(response)
+    except HTTPError as error:
+        detail = json.loads(error.read()).get("message", "")
+        sys.exit(f"Supabase HTTP {error.code}: {str(detail).replace(token, '[redacted]')[:450]}")
 
 current = config()
 changes = {}
@@ -31,7 +36,10 @@ for template in ("confirmation", "magic_link", "recovery"):
 callback = "https://www.huuanh.shop/tai-khoan/"
 allowed = [x.strip() for x in (current.get("uri_allow_list") or "").split(",") if x.strip()]
 if callback not in allowed:
-    changes["uri_allow_list"] = ",".join([*allowed, callback])
+    config({"uri_allow_list": ",".join([*allowed, callback])})
+if callback not in (config().get("uri_allow_list") or "").split(","):
+    sys.exit("Callback verification failed.")
+print("Callback verified. Custom SMTP configured:", bool(current.get("smtp_host")))
 if changes:
     config(changes)
 verified = config()
