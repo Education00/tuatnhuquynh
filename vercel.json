@@ -1,5 +1,5 @@
 {
-  "rewrites": [
-    { "source": "/", "has": [{ "type": "host", "value": "payment.huuanh.shop" }], "destination": "/payment.html" }
+  "redirects": [
+    { "source": "/", "has": [{ "type": "host", "value": "payment.huuanh.shop" }], "destination": "/payment.html", "permanent": false }
   ]
 }

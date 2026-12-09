@@ -102,7 +102,8 @@ all('.plan button').forEach(button => {
       one('#lookup-response').textContent = 'Tra cứu tài khoản nhận gói trước khi thanh toán.'
       return
     }
-    const destination = new URL('/payment.html', location.origin)
+    const storefront = ['www.huuanh.shop', 'huuanh.shop'].includes(location.hostname)
+    const destination = new URL('/payment.html', storefront ? 'https://payment.huuanh.shop' : location.origin)
     destination.searchParams.set('plan', product)
     if (lastLookupHandle) destination.hash = new URLSearchParams({handle:lastLookupHandle})
     location.assign(destination)
