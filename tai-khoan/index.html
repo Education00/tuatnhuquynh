@@ -5,27 +5,34 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>Tài khoản Hữu Anh</title>
-  <link rel="stylesheet" href="/tai-khoan/account.css?v=otp6-1">
+  <link rel="stylesheet" href="/tai-khoan/account.css?v=profile-ui-7">
   <script defer src="/assets/vendor/supabase-js-2.120.0.js"></script>
-  <script defer src="/tai-khoan/auth.js?v=otp6-1"></script>
+  <script defer src="/tai-khoan/auth.js?v=profile-ui-7"></script>
 </head>
 <body>
-<header><a href="/" class="home"><span aria-hidden="true">←</span> Trang chủ</a><img src="/assets/logos/ha-noel.webp" width="72" height="34" alt="Hữu Anh"></header>
+<header><a href="/" class="home" id="account-home"><span aria-hidden="true">←</span> Trang chủ</a><button type="button" class="home" id="signup-back" hidden><span class="back-control-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m13.5 5.5-6.5 6.5 6.5 6.5"/><path d="M7 12h12"/></svg></span><span class="back-control-text">Quay lại</span></button><img src="/assets/logos/ha-noel.webp" width="72" height="34" alt="Hữu Anh"></header>
 <main>
-  <div class="card-head"><span>Tài khoản Hữu Anh</span>
+  <div class="card-head">
       <div class="otp-emblem" aria-hidden="true">
         <svg class="otp-ring" viewBox="0 0 72 72"><circle cx="36" cy="36" r="34" fill="none" stroke-width="1.8"/></svg>
         <svg class="otp-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5"/><path d="M8 10.5V7.7a4 4 0 1 1 8 0v2.8m-4 4v2"/></svg>
         <svg class="otp-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
       </div>
-      <h1 id="title">Đang tải tài khoản…</h1></div>
+      <div class="account-success-visual" aria-hidden="true">
+        <div class="account-success-ring"></div>
+        <div class="account-success-icon"><svg viewBox="0 0 40 40" fill="none"><path d="m9 21 7 7 15-16"/></svg></div>
+        <i></i><i></i><i></i><i></i><i></i><i></i>
+      </div>
+      <span class="setup-kicker">Bước 3/3</span>
+      <h1 id="title" tabindex="-1">Đang tải tài khoản…</h1></div>
   <div class="card-body">
     <form data-pane="email" hidden>
-      <label>Email<input name="email" type="email" autocomplete="email" maxlength="254" placeholder="ban@example.com" required></label>
-      <button class="primary" type="submit" value="otp">Tiếp tục bằng mã OTP</button>
-      <button type="submit" value="password" class="link">Đăng nhập bằng mật khẩu</button>
+      <label>Email<input name="email" type="email" autocomplete="email" maxlength="254" placeholder="Email address" required></label>
+      <button class="primary" id="email-continue" type="submit" value="otp">Tiếp tục</button>
       <div class="divider">hoặc</div>
       <button class="google" id="google" type="button"><img alt="" src="/assets/logos/google-g.png" width="19" height="19">Tiếp tục với Google</button>
+      <p class="account-switch" id="to-signup">Chưa có tài khoản? <a href="?mode=signup">Đăng ký</a></p>
+      <p class="account-switch" id="to-login" hidden>Đã có tài khoản? <a href="/tai-khoan/">Đăng nhập</a></p>
     </form>
     <form data-pane="otp" hidden>
       <p class="otp-intro" id="otp-intro">Nhập mã 6 số vừa gửi đến <strong data-mail></strong></p>
@@ -37,7 +44,7 @@
       <button class="primary otp-verify" type="submit"><span class="otp-spinner" aria-hidden="true"></span><span id="otp-label">Xác thực mã</span></button>
       <button type="button" class="link" id="resend">Gửi lại mã OTP</button>
       <button type="button" class="link" id="use-password">Dùng mật khẩu</button>
-      <button type="button" class="link" data-back>Đổi email</button>
+      <p class="otp-email-switch">Sai email? <button type="button" class="link" data-back>Đổi email</button></p>
     </form>
     <form data-pane="password" hidden>
       <p>Đăng nhập với <strong data-mail></strong>.</p>
@@ -47,16 +54,58 @@
       <button type="button" class="link" id="use-otp">Dùng mã OTP</button>
       <button type="button" class="link" data-back>Đổi email</button>
     </form>
+    <section class="signup-review" data-pane="email-review" hidden>
+      <p>Địa chỉ email đã dùng để đăng ký</p>
+      <strong data-mail></strong>
+      <button type="button" class="primary" id="from-email-review">Tiếp tục</button>
+    </section>
+    <section class="signup-review" data-pane="otp-review" hidden>
+      <p class="setup-verified">
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="m6 10 2.6 2.6L14 7.4" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span><span>Email đã xác minh</span><strong data-mail></strong></span>
+      </p>
+      <p>Không cần nhập lại mã.</p>
+      <button type="button" class="primary" id="from-otp-review">Tiếp tục</button>
+    </section>
     <form data-pane="setup" hidden>
-      <p>Hoàn tất hồ sơ cho <strong data-mail></strong>.</p>
-      <label id="setup-password">Tạo mật khẩu Hữu Anh<input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="Ít nhất 8 ký tự" required></label>
+      <p class="setup-verified">
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="m6 10 2.6 2.6L14 7.4" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span><span>Email đã xác minh</span><strong data-mail></strong></span>
+      </p>
+      <div class="setup-photo">
+        <input id="setup-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="setup-photo-help">
+        <label for="setup-photo" class="setup-photo-choice">
+          <span class="setup-face" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><circle cx="12" cy="8" r="3"/><path d="M5.5 19a6.5 6.5 0 0 1 13 0"/></svg>
+            <img id="avatar-preview" class="avatar" alt="" hidden>
+          </span>
+          <span class="setup-photo-text"><strong>Ảnh đại diện</strong><small id="setup-photo-help">Không bắt buộc</small></span>
+          <span class="setup-photo-action" id="setup-photo-action">Chọn ảnh</span>
+        </label>
+      </div>
       <label>Tên hiển thị<input name="name" autocomplete="name" maxlength="60" required></label>
-      <label>Username<input name="username" autocomplete="username" pattern="[a-zA-Z0-9_]{3,24}" minlength="3" maxlength="24" required aria-describedby="username-help"></label>
-      <small id="username-help">3–24 ký tự gồm chữ cái không dấu, số hoặc dấu gạch dưới.</small>
-      <label>Ảnh đại diện (tuỳ chọn)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
-      <img id="avatar-preview" class="avatar" alt="Ảnh đã chọn" hidden>
-      <button class="primary">Hoàn tất tạo tài khoản</button>
-      <button type="button" class="link" data-signout>Đăng xuất</button>
+      <div class="setup-field">
+        <label for="setup-username">Tên người dùng</label>
+        <input id="setup-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-zA-Z0-9_]{3,24}" minlength="3" maxlength="24" placeholder="@username" required>
+      </div>
+      <div class="setup-field" id="setup-password">
+        <label for="setup-new-password">Tạo mật khẩu</label>
+        <div class="setup-input-wrap setup-password">
+          <input id="setup-new-password" name="password" type="password" minlength="8" autocomplete="new-password" placeholder="Nhập mật khẩu" aria-describedby="pw-rules pw-strength-status" required>
+          <button id="setup-password-toggle" type="button" class="link" aria-controls="setup-new-password" aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button>
+        </div>
+        <div class="pw-strength" id="pw-strength" data-level="0">
+          <div class="pw-strength-head"><span>Độ mạnh mật khẩu</span><output id="pw-strength-status" for="setup-new-password" aria-live="polite">Chưa nhập</output></div>
+          <div class="pw-strength-bars" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          <ul id="pw-rules" class="pw-rules">
+            <li data-rule="length">Ít nhất 8 ký tự</li><li data-rule="upper">1 chữ hoa</li><li data-rule="lower">1 chữ thường</li>
+          </ul>
+        </div>
+        <label for="setup-confirm-password">Xác nhận mật khẩu</label>
+        <input id="setup-confirm-password" name="confirm" type="password" minlength="8" autocomplete="new-password" placeholder="Nhập lại mật khẩu" aria-describedby="pw-match" required>
+        <small id="pw-match" aria-live="polite"></small>
+      </div>
+      <button class="primary setup-submit" type="submit">Tiếp tục</button>
     </form>
     <form data-pane="reset" hidden>
       <p>Đặt mật khẩu mới cho <strong data-mail></strong>.</p>
@@ -64,6 +113,10 @@
       <label>Nhập lại mật khẩu<input name="confirm" type="password" minlength="8" autocomplete="new-password" required></label>
       <button class="primary">Lưu mật khẩu mới</button>
     </form>
+    <section data-pane="signup-success" hidden>
+      <p>Chào mừng <strong id="signup-success-name"></strong>!<br>Tài khoản của bạn đã sẵn sàng</p>
+      <a href="/" class="primary">Về trang chủ</a>
+    </section>
     <section data-pane="profile" hidden>
       <img class="avatar" id="account-avatar" alt="Ảnh đại diện" hidden>
       <h2 id="account-name"></h2><p id="account-username"></p><p data-mail></p>

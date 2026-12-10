@@ -6,11 +6,13 @@ const client = window.supabase.createClient(authUrl, publicKey, {
 
 const $ = selector => document.querySelector(selector)
 const callbackUrl = new URL('/tai-khoan/', location.origin).href
+let signupMode = new URLSearchParams(location.search).get('mode') === 'signup'
 const pendingKey = 'huuanh-account-challenge'
 const resetKey = 'huuanh-account-reset'
 const titles = {
-  email:'Đăng nhập',password:'Đăng nhập bằng mật khẩu',otp:'Xác minh email',
-  setup:'Tạo tài khoản',reset:'Đặt lại mật khẩu',profile:'Tài khoản của bạn',
+  email:signupMode?'Đăng ký':'Đăng nhập',password:'Đăng nhập bằng mật khẩu',otp:'Xác minh email',
+  'email-review':'Email đăng ký','otp-review':'Xác minh email',
+  setup:'Hoàn tất hồ sơ',reset:'Đặt lại mật khẩu',profile:'Tài khoản của bạn','signup-success':'Tạo tài khoản thành công!',
   loading:'Đang tải tài khoản…',retry:'Chưa tải được tài khoản'
 }
 let challenge
@@ -108,17 +110,27 @@ otpInput.addEventListener('paste',event => {
 function show(name,message='') {
   clearTimeout(otpTimer)
   stage = name
+  const signupStep = ['setup','otp-review','email-review'].includes(name)
+    || (name === 'email' && signupMode)
+    || (name === 'otp' && challenge?.kind !== 'recovery' && (signupMode || challenge?.signup === true))
+  $('#account-home').hidden = signupStep || name === 'signup-success'
+  $('#signup-back').hidden = !signupStep || name === 'email-review'
   document.querySelectorAll('[data-pane]').forEach(pane => { pane.hidden = pane.dataset.pane !== name })
   document.querySelectorAll('[data-mail]').forEach(el => { el.textContent = email })
   $('#title').textContent = titles[name]
   $('#status').textContent = message
-  if (name === 'email') $('[name="email"]').value = email
+  if (name === 'email') {
+    $('[name="email"]').value = email
+    $('#email-continue').textContent = signupMode ? 'Đăng ký' : 'Tiếp tục'
+    $('#to-signup').hidden = signupMode
+    $('#to-login').hidden = !signupMode
+  }
   if (name === 'otp') {
     otpInput.value = ''
     lastAutoOtp = otpDraft = ''
     setOtpTone('idle')
     paintOtp()
-    $('#use-password').hidden = challenge?.kind === 'recovery'
+    $('#use-password').hidden = challenge?.kind === 'recovery' || signupMode || challenge?.signup === true
     if (challenge?.kind === 'recovery') $('#title').textContent = 'Xác minh để đặt lại mật khẩu'
     updateResend()
   }
@@ -181,8 +193,12 @@ function clearChallenge() {
   challenge = null
   sessionStorage.removeItem(pendingKey)
 }
-async function sendCode(kind) {
+async function sendCode(kind, signup = false) {
   if (challenge?.email === email && challenge.kind === kind && challenge.resendAt > Date.now()) {
+    if (challenge.signup !== signup) {
+      challenge.signup = signup
+      sessionStorage.setItem(pendingKey,JSON.stringify(challenge))
+    }
     show('otp')
     return
   }
@@ -191,11 +207,11 @@ async function sendCode(kind) {
   } else {
     unwrap(await client.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:callbackUrl}}))
   }
-  challenge = {kind,email,resendAt:Date.now()+60000}
+  challenge = {kind,email,resendAt:Date.now()+60000,signup}
   sessionStorage.setItem(pendingKey,JSON.stringify(challenge))
   show('otp','Đã gửi yêu cầu xác minh. Hãy kiểm tra hộp thư và thư rác.')
 }
-async function loadProfile(message='') {
+async function loadProfile(message='', afterSignup=false) {
   show('loading')
   try {
     user = unwrap(await client.auth.getUser()).user
@@ -206,7 +222,8 @@ async function loadProfile(message='') {
     if (!profile) {
       const google = user.app_metadata?.provider === 'google'
       $('#setup-password').hidden = google
-      $('#setup-password input').disabled = google
+      $('#setup-new-password').disabled = $('#setup-confirm-password').disabled = google
+      paintSetupPassword()
       const form = $('[data-pane="setup"]')
       form.elements.name.value ||= user.user_metadata?.full_name || ''
       show('setup',message)
@@ -218,7 +235,12 @@ async function loadProfile(message='') {
     photo.hidden = !profile.avatar
     if (profile.avatar) photo.src = profile.avatar
     else photo.removeAttribute('src')
-    show('profile',message)
+    if (afterSignup) {
+      $('#signup-success-name').textContent = profile.display_name
+      show('signup-success')
+      $('#title').focus({preventScroll:true})
+      window.scrollTo(0,0)
+    } else show('profile',message)
   } catch (error) {
     if (error.status === 401 || error.status === 403 || error.name === 'AuthSessionMissingError') {
       await client.auth.signOut({scope:'local'})
@@ -229,7 +251,7 @@ async function loadProfile(message='') {
 submit('email',async (form,method) => {
   email = form.elements.email.value.trim().toLowerCase()
   if (method === 'password') { show('password');return }
-  await sendCode('email')
+  await sendCode('email',signupMode)
 })
 submit('otp',async form => {
   clearTimeout(otpTimer)
@@ -286,6 +308,47 @@ async function prepareAvatar(file) {
     return canvas.toDataURL('image/jpeg',.84)
   } finally { URL.revokeObjectURL(url) }
 }
+function setupPasswordRating(value) {
+  const length = Array.from(value).length
+  const upper = /\p{Lu}/u.test(value)
+  const lower = /\p{Ll}/u.test(value)
+  const valid = length >= 8 && upper && lower
+  const variety = Number(/\p{N}/u.test(value)) + Number(/[^\p{L}\p{N}\s]/u.test(value))
+  const distinct = new Set(Array.from(value.toLowerCase())).size
+  const level = !value ? 0 : !valid || distinct < 5 ? 1
+    : length >= 14 && distinct >= 9 && (variety > 0 || length >= 18) ? 4
+    : length >= 11 && distinct >= 7 && (variety > 0 || length >= 13) ? 3 : 2
+  return {length:length >= 8,upper,lower,valid,level}
+}
+function paintSetupPassword() {
+  const input = $('#setup-new-password')
+  const confirm = $('#setup-confirm-password')
+  const rating = setupPasswordRating(input.value)
+  const meter = $('#pw-strength')
+  meter.dataset.level = String(rating.level)
+  const caption = ['Chưa nhập','Yếu','Trung bình','Mạnh','Rất mạnh'][rating.level]
+  const status = $('#pw-strength-status')
+  if (status.textContent !== caption) status.textContent = caption
+  for (const key of ['length','upper','lower']) $('[data-rule="'+key+'"]').dataset.met = String(rating[key])
+  input.setCustomValidity(!input.disabled && input.value && !rating.valid ? 'Mật khẩu cần ít nhất 8 ký tự, 1 chữ hoa và 1 chữ thường.' : '')
+  const match = $('#pw-match')
+  const mismatch = !confirm.disabled && confirm.value && confirm.value !== input.value
+  confirm.setCustomValidity(mismatch ? 'Hai mật khẩu chưa khớp.' : '')
+  const message = !confirm.disabled && confirm.value ? (mismatch ? 'Hai mật khẩu chưa khớp.' : 'Mật khẩu đã khớp.') : ''
+  if (match.textContent !== message) match.textContent = message
+  match.dataset.state = message ? (mismatch ? 'no' : 'yes') : ''
+}
+$('#setup-new-password').addEventListener('input',paintSetupPassword)
+$('#setup-confirm-password').addEventListener('input',paintSetupPassword)
+function setSetupPasswordVisible(visible) {
+  const input = $('#setup-new-password')
+  const button = $('#setup-password-toggle')
+  input.type = visible ? 'text' : 'password'
+  button.textContent = visible ? 'Ẩn' : 'Hiện'
+  button.setAttribute('aria-label', visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu')
+  button.setAttribute('aria-pressed', String(visible))
+}
+$('#setup-password-toggle').onclick = () => setSetupPasswordVisible($('#setup-new-password').type === 'password')
 $('[name="photo"]').onchange = async event => {
   const field = event.target
   const version = ++avatarVersion
@@ -296,12 +359,14 @@ $('[name="photo"]').onchange = async event => {
     const preview = $('#avatar-preview')
     preview.hidden = !src
     if (src) preview.src = src
+    $('#setup-photo-action').textContent = src ? 'Đổi ảnh' : 'Chọn ảnh'
     $('#status').textContent = ''
   } catch (error) {
     if (version !== avatarVersion) return
     field.value = ''
     avatar = null
     $('#avatar-preview').hidden = true
+    $('#setup-photo-action').textContent = 'Chọn ảnh'
     $('#status').textContent = error.userMessage || 'Không đọc được ảnh này. Bạn có thể chọn ảnh khác hoặc bỏ qua.'
   }
 }
@@ -311,6 +376,8 @@ submit('setup',async form => {
   const photo = await avatar
   const password = form.elements.password
   if (!password.disabled) {
+    if (!setupPasswordRating(password.value).valid) throw problem('Mật khẩu cần ít nhất 8 ký tự, 1 chữ hoa và 1 chữ thường.')
+    if (password.value !== form.elements.confirm.value) throw problem('Hai mật khẩu chưa khớp.')
     const result = await client.auth.updateUser({password:password.value})
     // A previous attempt may already have saved the password before a username conflict.
     if (result.error && result.error.code !== 'same_password') throw result.error
@@ -325,13 +392,57 @@ submit('setup',async form => {
   form.reset()
   avatar = null
   $('#avatar-preview').hidden = true
-  await loadProfile('Đã tạo tài khoản.')
+  $('#setup-photo-action').textContent = 'Chọn ảnh'
+  setSetupPasswordVisible(false)
+  paintSetupPassword()
+  await loadProfile('',true)
 })
-$('#resend').onclick = () => action(() => sendCode(challenge.kind))
+$('#resend').onclick = () => action(() => sendCode(challenge.kind,challenge.signup === true))
 $('#use-password').onclick = () => show('password')
 $('#use-otp').onclick = () => action(() => sendCode('email'))
 $('#forgot').onclick = $('#reset-account').onclick = () => action(() => sendCode('recovery'))
-document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => {show('email')})
+let signupStepMotion
+function animateSignupStep(backward) {
+  signupStepMotion?.cancel()
+  if (reduceMotion.matches) return
+  const pane = $('[data-pane="' + stage + '"]')
+  if (typeof pane.animate !== 'function') return
+  signupStepMotion = pane.animate([
+    {opacity:.74,transform:'translateX(' + (backward ? -8 : 8) + 'px)'},
+    {opacity:1,transform:'translateX(0)'}
+  ], {duration:145,easing:'cubic-bezier(.18,.72,.27,1)'})
+}
+function returnToEmail(focusInput = true) {
+  if (stage === 'otp' && challenge?.kind === 'email' && challenge.signup === true) signupMode = true
+  show('email')
+  $(focusInput ? '[name="email"]' : '#title').focus({preventScroll:true})
+  animateSignupStep(true)
+}
+document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => {
+  if (!busy) returnToEmail()
+})
+function moveSignupStep(next,backward = false) {
+  show(next)
+  $('#title').focus({preventScroll:true})
+  animateSignupStep(backward)
+}
+$('#signup-back').onclick = () => {
+  if (busy) return
+  if (stage === 'setup') {
+    setSetupPasswordVisible(false)
+    moveSignupStep('otp-review',true)
+  } else if (stage === 'otp-review') moveSignupStep('email-review',true)
+  else if (stage === 'otp') returnToEmail(false)
+  else if (stage === 'email' && signupMode) {
+    signupMode = false
+    const url = new URL(location.href)
+    url.searchParams.delete('mode')
+    history.replaceState(null,'',url)
+    returnToEmail(false)
+  }
+}
+$('#from-email-review').onclick = () => moveSignupStep('otp-review')
+$('#from-otp-review').onclick = () => moveSignupStep('setup')
 document.querySelectorAll('[data-signout]').forEach(b => b.onclick = () => action(async () => {
   unwrap(await client.auth.signOut({scope:'local'}))
   sessionStorage.removeItem(resetKey)

@@ -6,7 +6,6 @@ header {max-width:1024px;margin:auto;padding:16px 20px;display:flex;align-items:
 .home span {padding-right:5px}
 main {width:min(450px,calc(100% - 32px));margin:clamp(16px,5vh,52px) auto 48px;overflow:hidden;background:#fffdf7;border:1px solid #dedbc9;border-radius:24px;box-shadow:0 18px 55px #5f4c1e14}
 .card-head {padding:36px 26px 22px;color:#fff8e5;background:url('/assets/seasonal/noel/lights.svg') top -8px center / 205px auto repeat-x,linear-gradient(125deg,#123f35,#265642)}
-.card-head span {font-size:.83rem;font-weight:650;color:#e7dca9}
 h1 {margin:5px 0 0;font-size:clamp(25px,5vw,32px);line-height:1.2;letter-spacing:-.035em}
 .card-body {padding:24px clamp(16px,5vw,26px)}
 form,section {display:grid;gap:13px}
@@ -30,7 +29,6 @@ small {color:#58665b}
 body:has(form[data-otp-enhanced]:not([hidden])) {background:radial-gradient(ellipse at 8% 0%,#e9e6fd,transparent 55%),radial-gradient(ellipse at 100% 98%,#fceaf4,transparent 58%),#f8f6fb}
 main:has(form[data-otp-enhanced]:not([hidden])) {background:#fefcff;border-color:#ebe7ef;box-shadow:0 5px 30px #3c244112}
 main:has(form[data-otp-enhanced]:not([hidden])) .card-head {padding:23px 20px 0;background:none;text-align:center;color:#17151e}
-main:has(form[data-otp-enhanced]:not([hidden])) .card-head>span {color:#6f6480;font-size:.7rem;letter-spacing:.14em;text-transform:uppercase}
 main:has(form[data-otp-enhanced]:not([hidden])) .card-head h1 {font-size:clamp(22px,6vw,29px);margin:0}
 main:has(form[data-otp-enhanced]:not([hidden])) .card-body {padding-top:12px}
 main:has(form[data-otp-enhanced]:not([hidden])) .otp-emblem {display:grid}
@@ -94,3 +92,112 @@ main:has([data-otp-tone="ok"]:not([hidden])) .card-head h1 {animation:otpReveal 
 @keyframes otpRipple {from{transform:scale(.9);opacity:.8}to{transform:scale(1.6);opacity:0}}
 @keyframes otpReveal {from{clip-path:inset(0 100% 0 0);opacity:.2}to{clip-path:inset(0 0 0 0);opacity:1}}
 @media (prefers-reduced-motion:reduce) {main:has([data-otp-tone="ok"]:not([hidden])) .otp-emblem::after,main:has([data-otp-tone="ok"]:not([hidden])) .card-head h1 {animation:none}}
+
+
+.account-switch {margin-top:2px;text-align:center;font-size:.875rem;color:#58665b}
+.account-switch a {display:inline-flex;align-items:center;min-height:32px;padding-inline:3px;color:#215343;font-weight:700;text-underline-offset:3px}
+
+.otp-email-switch {text-align:center;font-size:.875rem}
+.otp-email-switch .link {padding-inline:4px;text-decoration:underline;text-underline-offset:3px}
+
+/* Profile setup: themed presentation only; existing sign-in and verification stay intact. */
+.setup-kicker {display:none}
+main:has([data-pane="setup"]:not([hidden])) .setup-kicker {display:inline-block;margin:0 0 6px;background:#fff8df15;color:#ffdf8e;border:1px solid #ffe0a24d;border-radius:999px;padding:3px 8px;font-size:.66rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+main:has([data-pane="setup"]:not([hidden])) .card-head {padding:33px 24px 20px}
+main:has([data-pane="setup"]:not([hidden])) .card-head h1 {margin:0}
+main:has([data-pane="setup"]:not([hidden])) .card-body {padding-top:17px;padding-bottom:14px}
+[data-pane="setup"] {gap:14px}
+.setup-verified {display:flex;align-items:center;gap:9px;border:1px solid #dcebdc;background:#edf7ed;border-radius:12px;padding:9px 11px;line-height:1.3;min-width:0}
+.setup-verified svg {width:18px;height:18px;flex:none;color:#2a7450}
+.setup-verified span span,.setup-verified strong {display:block}
+.setup-verified span span {font-size:.7rem;font-weight:750;color:#326449}
+.setup-verified strong {font-size:.85rem;color:#203c2d}
+.setup-photo {position:relative;min-width:0}
+[data-pane="setup"] #setup-photo {position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;inset:0}
+.setup-photo-choice {display:flex;align-items:center;gap:10px;min-height:61px;border:1px dashed #bbcbb9;border-radius:14px;padding:8px 10px;cursor:pointer;background:#fcfdf8}
+#setup-photo:focus-visible + .setup-photo-choice {outline:3px solid #a66d10;outline-offset:2px}
+.setup-face {position:relative;flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;overflow:hidden;background:#e9efe4;color:#4d7459}
+.setup-face svg {width:21px;height:21px}
+.setup-face .avatar {position:absolute;inset:0;width:100%;height:100%}
+.setup-photo-text {flex:1;min-width:0;font-size:.85rem;line-height:1.28}
+.setup-photo-text small {display:block;font-size:.72rem;font-weight:500}
+.setup-photo-action {flex:none;display:grid;place-items:center;min-height:35px;border:1px solid #cddccc;border-radius:9px;padding:0 9px;background:#edf4eb;color:#27533b;font-size:.76rem;font-weight:750}
+.setup-field {display:grid;gap:5px;min-width:0}
+[data-pane="setup"] label {font-size:.91rem}
+[data-pane="setup"] input:not([type="file"]) {font-size:16px;font-weight:500}
+[data-pane="setup"] input::placeholder {color:#69726a}
+.setup-input-wrap {position:relative;min-width:0}
+.setup-password input {padding-right:61px}
+.setup-password button {position:absolute;right:4px;top:3px;bottom:3px;min-width:49px;min-height:0;font-size:.78rem;border-radius:8px}
+.setup-submit {margin-top:3px;min-height:48px}
+
+#setup-password > label[for="setup-confirm-password"] {margin-top:5px}
+.pw-strength {--pw-tone:#8b5148;display:grid;gap:5px;padding:7px 0 2px}
+.pw-strength[data-level="2"] {--pw-tone:#94631e}
+.pw-strength[data-level="3"] {--pw-tone:#357553}
+.pw-strength[data-level="4"] {--pw-tone:#176345}
+.pw-strength-head {display:flex;justify-content:space-between;gap:7px;flex-wrap:wrap;color:#58665b;font-size:.75rem}
+.pw-strength output {color:var(--pw-tone);font-weight:800}
+.pw-strength[data-level="0"] output {color:#58665b}
+.pw-strength-bars {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.pw-strength-bars span {height:4px;background:#e6e8db;border-radius:8px;transition:background-color .16s ease}
+.pw-strength:not([data-level="0"]) .pw-strength-bars span:first-child,
+.pw-strength:is([data-level="2"],[data-level="3"],[data-level="4"]) .pw-strength-bars span:nth-child(2),
+.pw-strength:is([data-level="3"],[data-level="4"]) .pw-strength-bars span:nth-child(3),
+.pw-strength[data-level="4"] .pw-strength-bars span:nth-child(4) {background:var(--pw-tone)}
+.pw-rules {display:flex;flex-wrap:wrap;gap:3px 10px;padding:1px 0 0;margin:0;list-style:none;color:#58665b;font-size:.72rem}
+.pw-rules li::before {content:'✕';margin-right:4px;color:#9c382b;font-weight:750}
+.pw-rules [data-met="true"] {color:#216045}
+.pw-rules [data-met="true"]::before {content:'✓';color:#216045}
+#pw-match:empty {display:none}
+#pw-match[data-state="yes"] {color:#216045}
+#pw-match[data-state="no"] {color:#9c382b}
+@media (prefers-reduced-motion:reduce) {.pw-strength-bars span {transition:none}}
+
+[data-pane="setup"] #setup-username::placeholder {color:#727b72;opacity:1}
+
+#signup-back {display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:0 4px 0 0;min-height:44px;border-radius:12px;font-size:.93rem;font-weight:740}
+#signup-back .back-control-icon {display:grid;place-items:center;width:38px;height:38px;padding:0;flex:none;border:1px solid #c6d4c7;border-radius:50%;background:#fffdf5;color:#24523e;box-shadow:0 2px 5px #234d3e0b;transition:transform .13s ease,background-color .13s ease}
+#signup-back .back-control-text {padding:0}
+@media (hover:hover) {#signup-back:hover .back-control-icon {background:#e9f1e6}}
+#signup-back:active .back-control-icon {transform:translateX(-2px) scale(.95);background:#e9f1e6}
+@media (prefers-reduced-motion:reduce) {#signup-back .back-control-icon {transition:none} #signup-back:active .back-control-icon {transform:none}}
+header>img {margin-left:auto}
+.signup-review {text-align:left}
+.signup-review > strong {overflow-wrap:anywhere}
+
+.account-success-visual {display:none}
+main:has([data-pane="signup-success"]:not([hidden])) {background:#fffdf7}
+main:has([data-pane="signup-success"]:not([hidden])) .card-head {background:radial-gradient(ellipse at 50% 10%,#edf7e8 0%,#fffdf7 71%);padding:27px 20px 0;text-align:center;color:#204632}
+main:has([data-pane="signup-success"]:not([hidden])) .card-head h1 {margin:8px 0 0;font-size:clamp(22px,5.8vw,29px)}
+main:has([data-pane="signup-success"]:not([hidden])) .card-body {padding-top:13px;padding-bottom:24px}
+main:has([data-pane="signup-success"]:not([hidden])) .account-success-visual {display:grid}
+.account-success-visual {position:relative;width:120px;height:105px;place-items:center;margin:auto}
+.account-success-icon,.account-success-ring {border-radius:50%;grid-area:1/1}
+.account-success-ring {width:92px;height:92px;border:1px solid #a9ccb4;background:#e5f2e1}
+.account-success-icon {display:grid;place-items:center;width:72px;height:72px;background:linear-gradient(150deg,#348258,#1d6549);color:#fff;box-shadow:0 6px 14px #23684a34}
+.account-success-icon svg {width:40px;height:40px}
+.account-success-icon path {stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:0}
+.account-success-visual i {position:absolute;margin:-3px 0 0 -3px;top:50%;left:50%;width:6px;height:6px;border-radius:2px;background:var(--c);opacity:0}
+.account-success-visual i:nth-of-type(1) {--x:-57px;--y:-27px;--c:#f5bc40}
+.account-success-visual i:nth-of-type(2) {--x:52px;--y:-32px;--c:#54a58c}
+.account-success-visual i:nth-of-type(3) {--x:59px;--y:15px;--c:#e69371}
+.account-success-visual i:nth-of-type(4) {--x:-49px;--y:34px;--c:#54a58c}
+.account-success-visual i:nth-of-type(5) {--x:23px;--y:-51px;--c:#f5bc40}
+.account-success-visual i:nth-of-type(6) {--x:33px;--y:43px;--c:#e69371}
+[data-pane="signup-success"] {text-align:center;gap:18px;color:#4a6455;line-height:1.56}
+[data-pane="signup-success"] strong {color:#204632}
+[data-pane="signup-success"] .primary {min-height:49px}
+@media (prefers-reduced-motion:no-preference) {
+  .account-success-ring {animation:account-ring-in .56s cubic-bezier(.18,.74,.3,1) both}
+  .account-success-icon {animation:account-icon-in .52s cubic-bezier(.18,.76,.46,1.3) both}
+  .account-success-icon path {animation:account-draw-check .31s .22s ease-out both}
+  .account-success-visual i {animation:account-confetti .63s .18s ease-out both}
+  main:has([data-pane="signup-success"]:not([hidden])) .card-head h1,
+  [data-pane="signup-success"] {animation:account-copy-in .27s .24s ease-out both}
+}
+@keyframes account-ring-in {from {opacity:0;transform:scale(.72)} to {opacity:1;transform:scale(1)}}
+@keyframes account-icon-in {from {opacity:0;transform:scale(.56)} to {opacity:1;transform:scale(1)}}
+@keyframes account-draw-check {from {stroke-dashoffset:40} to {stroke-dashoffset:0}}
+@keyframes account-confetti {0% {opacity:0;transform:translate(0,0) rotate(0) scale(.45)} 23%,58% {opacity:1} 100% {opacity:0;transform:translate(var(--x),var(--y)) rotate(125deg) scale(.75)}}
+@keyframes account-copy-in {from {opacity:0;transform:translateY(5px)} to {opacity:1;transform:none}}
