@@ -454,13 +454,12 @@ $('#google').onclick = () => action(async () => {
 // Dashboard navigation and dialogs are local UI; account identity comes from getUser().
 const ha = $('#account-dashboard')
 const haViews = [...ha.querySelectorAll('[data-view]')]
-const haStage = $('#views')
 const haBack = $('#view-back')
 const haLogout = ha.querySelector('.logout-area')
 const haDialog = $('#info')
 const haConsent = $('#logout-actions')
 const haError = $('#logout-error')
-let haHistory = [], haView = 'home', haMove = false, haClosing = false, haSigningOut = false, haIntro
+let haHistory = [], haView = 'home', haClosing = false, haSigningOut = false, haIntro, haEntrance
 const haEase = 'cubic-bezier(.22,.78,.28,1)'
 const haMotion = el => !reduceMotion.matches && typeof el.animate === 'function'
 const haText = (sel,val) => ha.querySelectorAll(sel).forEach(el => {el.textContent = val})
@@ -498,27 +497,29 @@ function renderHaView(next) {
   haBack.hidden = next === 'home'
   haLogout.hidden = next !== 'home'
 }
-async function goHa(next,trigger,backward = false) {
-  if (busy || haMove || stage !== 'profile' || next === haView || !haViews.some(el => el.dataset.view === next)) return
+// Touch navigation swaps content immediately. Only the incoming view moves.
+function goHa(next,trigger,backward = false,keyboard = false) {
+  const incoming = haViews.find(el => el.dataset.view === next)
+  if (busy || stage !== 'profile' || next === haView || !incoming) return
   const previous = backward ? haHistory.pop() : null
   if (!backward) haHistory.push({view:haView,scroll:window.scrollY,trigger})
-  haMove = true
-  const direction = backward ? -1 : 1
-  try {
-    if (haMotion(haStage)) {
-      const out = haStage.animate([{opacity:1,transform:'translateX(0)'},{opacity:.38,transform:'translateX('+(-direction*11)+'px)'}],{duration:92,easing:'ease-in',fill:'forwards'})
-      await out.finished.catch(()=>{})
-      out.cancel()
-    }
-    if (stage !== 'profile') return
-    renderHaView(next)
-    window.scrollTo(0,previous?.scroll || 0)
-    const heading = haViews.find(el => el.dataset.view === next).querySelector('h1[tabindex],h2[tabindex]')
-    ;(previous?.trigger || heading)?.focus({preventScroll:true})
-    if (haMotion(haStage)) {
-      await haStage.animate([{opacity:.4,transform:'translateX('+(direction*16)+'px)'},{opacity:1,transform:'translateX(0)'}],{duration:190,easing:haEase}).finished.catch(()=>{})
-    }
-  } finally { haMove = false }
+  haEntrance?.cancel()
+  if (!keyboard) trigger.blur()
+  renderHaView(next)
+  window.scrollTo({top:previous?.scroll || 0,left:0,behavior:'instant'})
+  if (keyboard) {
+    const focusTarget = previous?.trigger || incoming.querySelector('h1[tabindex],h2[tabindex]')
+    focusTarget?.focus({preventScroll:true})
+  }
+  if (haMotion(incoming)) {
+    const dx = backward ? -6 : 6
+    haEntrance = incoming.animate([{opacity:.88,transform:'translateX('+dx+'px)'},{opacity:1,transform:'translateX(0)'}],{duration:155,easing:haEase})
+  }
+}
+for (const [event,mode] of [['pointerdown','pointer'],['keydown','keyboard']]) {
+  document.addEventListener(event,() => {
+    if (stage === 'profile' || stage === 'retry' || haDialog.open) document.documentElement.dataset.haInput = mode
+  },true)
 }
 const haInfo = {
   'order-help':['Hỗ trợ đơn hàng','Gửi kèm mã đơn cho bộ phận hỗ trợ để kiểm tra.'],
@@ -536,9 +537,9 @@ function openHaInfo(topic) {
   haConsent.hidden = topic !== 'logout'
   haError.hidden = true
   haDialog.showModal()
-  $(topic === 'logout' ? '#logout-cancel' : '#info-close').focus()
+  $(topic === 'logout' ? '#logout-cancel' : '#info-close').focus({preventScroll:true})
   if (haMotion(haDialog)) {
-    haIntro = haDialog.animate([{opacity:0,transform:'translateY(9px) scale(.98)'},{opacity:1,transform:'none'}],{duration:205,easing:haEase})
+    haIntro = haDialog.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:140,easing:haEase})
     haIntro.finished.catch(()=>{})
   }
 }
@@ -546,38 +547,23 @@ async function closeHaInfo() {
   if (!haDialog.open || haClosing || haSigningOut) return
   haClosing = true
   try {
-    if (haMotion(haDialog)) {
-      const style = getComputedStyle(haDialog)
-      const start = {opacity:style.opacity,transform:style.transform}
-      haIntro?.cancel()
-      haDialog.classList.add('is-closing')
-      await haDialog.animate([start,{opacity:0,transform:'translateY(10px) scale(.98)'}],{duration:175,easing:haEase}).finished.catch(()=>{})
-    }
-    haDialog.close()
-  } finally {
-    haClosing = false
-    haDialog.classList.remove('is-closing')
-  }
-}
-for (const button of document.querySelectorAll('#view-back,#info-close')) {
-  const release = () => button.classList.remove('is-held')
-  button.addEventListener('pointerdown',e => {
-    if (e.isPrimary && e.button === 0 && !reduceMotion.matches) button.classList.add('is-held')
-  })
-  for (const type of ['pointerup','pointercancel','pointerleave','lostpointercapture','blur']) button.addEventListener(type,release)
-  button.addEventListener('click',() => {
-    release()
-    if (!reduceMotion.matches) {
-      button.classList.add('is-tapping')
-      setTimeout(() => button.classList.remove('is-tapping'),150)
-    }
-  })
+    const entering = haIntro?.playState === 'running'
+    haIntro?.cancel()
+    if (!entering && haMotion(haDialog)) {
+      const exit = haDialog.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(4px)'}],{duration:105,easing:haEase,fill:'forwards'})
+      await exit.finished.catch(()=>{})
+      haDialog.close()
+      exit.cancel()
+    } else haDialog.close()
+  } finally { haClosing = false }
 }
 ha.addEventListener('click',e => {
   const button = e.target.closest('button')
   if (!button) return
-  if (button === haBack) goHa(haHistory.at(-1)?.view || 'home',button,true)
-  else if (button.dataset.go) goHa(button.dataset.go,button)
+  const keyboard = e.detail === 0
+  document.documentElement.dataset.haInput = keyboard ? 'keyboard' : 'pointer'
+  if (button === haBack) goHa(haHistory.at(-1)?.view || 'home',button,true,keyboard)
+  else if (button.dataset.go) goHa(button.dataset.go,button,false,keyboard)
   else if (button.dataset.info) openHaInfo(button.dataset.info)
 })
 $('#info-close').onclick = $('#logout-cancel').onclick = closeHaInfo

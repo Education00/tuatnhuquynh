@@ -2,7 +2,7 @@
 .ha-dashboard button,.ha-dashboard a{font:inherit;color:inherit}
 .ha-dashboard button{cursor:pointer}
 .ha-dashboard a{text-decoration:none}
-.ha-dashboard button:focus-visible,.ha-dashboard a:focus-visible{outline:3px solid #976500;outline-offset:3px}
+.ha-dashboard button:focus-visible,.ha-dashboard a:focus-visible{outline:2px solid #28634d;outline-offset:2px}
 .ha-dashboard button[disabled]{cursor:default}
 .ha-dashboard p,.ha-dashboard h1,.ha-dashboard h2,.ha-dashboard h3{margin:0}
 .ha-dashboard svg{width:20px;height:20px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -121,14 +121,10 @@
 .ha-dashboard .balance-tile{padding:6px 9px 10px;justify-self:end;inline-size:min(100%,206px)}
 .ha-dashboard .balance-tile .amount{overflow-wrap:anywhere}
 }
-.ha-dashboard .round-control,.ha-info .round-control{width:44px;height:44px;min-width:44px;padding:0;display:inline-grid;place-items:center;border-radius:50%;border:1px solid #456a5152;background:linear-gradient(150deg,#fffefa8f,#e2eee44d);-webkit-backdrop-filter:blur(12px) saturate(155%);backdrop-filter:blur(12px) saturate(155%);color:#173628;box-shadow:inset 0 1px 0 #fffd,inset 0 -1px 1px #67847129,0 2px 5px #274d3620;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform 150ms cubic-bezier(.22,.85,.24,1),box-shadow 150ms ease;transform:scale(1)}
+.ha-dashboard .round-control,.ha-info .round-control{width:44px;height:44px;min-width:44px;padding:0;display:inline-grid;place-items:center;border-radius:50%;border:1px solid #456a5152;background:linear-gradient(150deg,#fffefa8f,#e2eee44d);color:#173628;box-shadow:inset 0 1px 0 #fffd,inset 0 -1px 1px #67847129,0 2px 5px #274d3620;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform 110ms cubic-bezier(.22,.85,.24,1);transform:scale(1)}
 .ha-dashboard .round-control svg{width:21px;height:21px;stroke-width:2.4}
-.ha-dashboard .round-control.is-held,.ha-info .round-control.is-held{transform:scale(1.13);box-shadow:inset 0 1px 0 #ffff,0 4px 12px #274d3633}
-.ha-dashboard .round-control.is-tapping,.ha-info .round-control.is-tapping{animation:glass-tap 150ms ease-out both}
-@keyframes glass-tap{0%{transform:scale(.94)}55%{transform:scale(1.065)}100%{transform:scale(1)}}
-@media(prefers-reduced-motion:reduce){
-.ha-dashboard .round-control,.ha-dashboard .round-control.is-held,.ha-dashboard .round-control.is-tapping,.ha-info .round-control{transform:none!important;transition:none!important;animation:none!important}
-}
+
+
 .ha-dashboard .dialog-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .ha-dashboard .dialog-head h2{margin:0;min-width:0}
 .ha-info #info-body{margin-bottom:0}
@@ -143,12 +139,6 @@
 :is(.ha-dashboard,.ha-retry) .logout-pill:hover{background:#fff4ed}
 }
 .ha-dashboard .logout-caption{text-align:center;color:var(--muted);font-size:11px;margin:12px 0 0}
-@media(prefers-reduced-motion:no-preference){
-.ha-info[open]::backdrop{animation:ha-shade-in 180ms ease-out}
-.ha-info[open].is-closing::backdrop{animation:ha-shade-out 175ms ease-out both}
-}
-@keyframes ha-shade-in{from{opacity:0}to{opacity:1}}
-@keyframes ha-shade-out{from{opacity:1}to{opacity:0}}
 body[data-account-stage="profile"]{background:radial-gradient(ellipse at 55% -5%,#fbedd1 0,transparent 46%),#f7f5eb}
 body[data-account-stage="profile"] main{width:100%;max-width:none;overflow:visible;border:0;border-radius:0;background:none;box-shadow:none;margin:0 auto}
 body[data-account-stage="profile"] .card-head{display:none}
@@ -175,12 +165,23 @@ body[data-account-stage="profile"] header>img{order:-1}
 body[data-account-stage="profile"][data-dashboard-view]:not([data-dashboard-view="home"]) #account-home{display:none}
 .ha-dashboard .balance-demo-note{padding-bottom:1px}
 .ha-info #info-body{overflow-wrap:anywhere}
-@media(prefers-reduced-motion:reduce){
- .ha-dashboard .round-control,.ha-info .round-control,.ha-info .round-control.is-tapping,.ha-info .round-control.is-held{animation:none!important;transition:none!important;transform:none!important}
-}
+
 .ha-dashboard.wrap{width:100%}
 .ha-dashboard .hero{overflow:clip}
 body[data-account-stage="profile"] header{justify-content:space-between}
 body[data-account-stage="profile"] header>img{margin-inline:0 auto}
 
 .ha-retry .logout-pill svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+
+/* Dashboard-only touch feedback; keyboard focus remains visible. */
+.ha-dashboard :is(button,a),.ha-info button,.ha-retry button{-webkit-tap-highlight-color:transparent}
+.ha-dashboard :is(h1,h2)[tabindex="-1"]:focus{outline:none}
+.ha-dashboard .row:focus-visible{outline-offset:-3px}
+.ha-info button:focus-visible,.ha-retry button:focus-visible{outline:2px solid #28634d;outline-offset:2px}
+html[data-ha-input="pointer"] :is(.ha-dashboard,.ha-info,.ha-retry) :is(button,a):focus{outline:none}
+.ha-dashboard .row,.ha-info button{touch-action:manipulation}
+.ha-dashboard .row:active{background:#e8efe4}
+body[data-account-stage="profile"]{overflow-anchor:none}
+@media(prefers-reduced-motion:no-preference){
+ .ha-dashboard .round-control:active,.ha-info .round-control:active{transform:scale(1.07)}
+}
