@@ -110,6 +110,11 @@ otpInput.addEventListener('paste',event => {
 function show(name,message='') {
   clearTimeout(otpTimer)
   stage = name
+  document.body.dataset.accountStage = name
+  if (name !== 'profile') {
+    const dialog = $('#info')
+    if (dialog.open) dialog.close()
+  }
   const signupStep = ['setup','otp-review','email-review'].includes(name)
     || (name === 'email' && signupMode)
     || (name === 'otp' && challenge?.kind !== 'recovery' && (signupMode || challenge?.signup === true))
@@ -229,12 +234,7 @@ async function loadProfile(message='', afterSignup=false) {
       show('setup',message)
       return
     }
-    $('#account-name').textContent = profile.display_name
-    $('#account-username').textContent = '@'+profile.username
-    const photo = $('#account-avatar')
-    photo.hidden = !profile.avatar
-    if (profile.avatar) photo.src = profile.avatar
-    else photo.removeAttribute('src')
+    setDashboardProfile(profile)
     if (afterSignup) {
       $('#signup-success-name').textContent = profile.display_name
       show('signup-success')
@@ -456,6 +456,164 @@ $('#google').onclick = () => action(async () => {
   if (!(await settings.json()).external?.google) throw problem('Google chưa được bật cho cửa hàng. Bạn có thể tiếp tục bằng email.')
   unwrap(await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:callbackUrl}}))
 })
+// Dashboard navigation and dialogs are local UI; account identity comes from getUser().
+const ha = $('#account-dashboard')
+const haViews = [...ha.querySelectorAll('[data-view]')]
+const haStage = $('#views')
+const haBack = $('#view-back')
+const haLogout = ha.querySelector('.logout-area')
+const haDialog = $('#info')
+const haConsent = $('#logout-actions')
+const haError = $('#logout-error')
+let haHistory = [], haView = 'home', haMove = false, haClosing = false, haSigningOut = false, haIntro
+const haEase = 'cubic-bezier(.22,.78,.28,1)'
+const haMotion = el => !reduceMotion.matches && typeof el.animate === 'function'
+const haText = (sel,val) => ha.querySelectorAll(sel).forEach(el => {el.textContent = val})
+function setDashboardProfile(profile) {
+  const name = profile.display_name || 'Bạn'
+  haText('[data-ha-name]',name)
+  haText('[data-ha-handle]','@' + profile.username)
+  $('#account-email').textContent = user.email || ''
+  $('#account-email-status').textContent = user.email_confirmed_at ? 'Đã xác minh' : 'Chưa xác minh'
+  const initials = name.trim().split(/\s+/u).slice(-2).map(word => Array.from(word)[0]).join('').toUpperCase()
+  $('#account-initials').textContent = initials || '?'
+  const photo = $('#account-avatar')
+  // Existing signup stores only re-encoded JPEG/PNG/WebP data URIs.
+  const src = /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/]+=*$/i.test(profile.avatar || '') ? profile.avatar : ''
+  const photoState = visible => { photo.hidden = !visible; $('#account-initials').hidden = visible }
+  photo.onload = () => photoState(true)
+  photo.onerror = () => photoState(false)
+  photoState(false)
+  if (src) {
+    photo.src = src
+    if (photo.complete && photo.naturalWidth) photoState(true)
+  } else photo.removeAttribute('src')
+  // app_metadata is server-managed; this badge never grants access.
+  const admin = user.app_metadata?.role === 'admin'
+  const role = $('#account-role')
+  role.dataset.accountRole = admin ? 'admin' : 'member'
+  role.textContent = admin ? 'Admin' : 'Member'
+  haHistory = []
+  renderHaView('home')
+}
+function renderHaView(next) {
+  for (const el of haViews) el.hidden = el.dataset.view !== next
+  haView = next
+  document.body.dataset.dashboardView = next
+  haBack.hidden = next === 'home'
+  haLogout.hidden = next !== 'home'
+}
+async function goHa(next,trigger,backward = false) {
+  if (busy || haMove || stage !== 'profile' || next === haView || !haViews.some(el => el.dataset.view === next)) return
+  const previous = backward ? haHistory.pop() : null
+  if (!backward) haHistory.push({view:haView,scroll:window.scrollY,trigger})
+  haMove = true
+  const direction = backward ? -1 : 1
+  try {
+    if (haMotion(haStage)) {
+      const out = haStage.animate([{opacity:1,transform:'translateX(0)'},{opacity:.38,transform:'translateX('+(-direction*11)+'px)'}],{duration:92,easing:'ease-in',fill:'forwards'})
+      await out.finished.catch(()=>{})
+      out.cancel()
+    }
+    if (stage !== 'profile') return
+    renderHaView(next)
+    window.scrollTo(0,previous?.scroll || 0)
+    const heading = haViews.find(el => el.dataset.view === next).querySelector('h1[tabindex],h2[tabindex]')
+    ;(previous?.trigger || heading)?.focus({preventScroll:true})
+    if (haMotion(haStage)) {
+      await haStage.animate([{opacity:.4,transform:'translateX('+(direction*16)+'px)'},{opacity:1,transform:'translateX(0)'}],{duration:190,easing:haEase}).finished.catch(()=>{})
+    }
+  } finally { haMove = false }
+}
+const haInfo = {
+  'order-help':['Hỗ trợ đơn hàng','Gửi kèm mã đơn cho bộ phận hỗ trợ để kiểm tra.'],
+  'account-help':['Hỗ trợ tài khoản','Không gửi mật khẩu hay mã OTP cho bất kỳ ai.'],
+  logout:['Xác nhận đăng xuất','Bạn có chắc muốn đăng xuất khỏi Ha Account không?']
+}
+function openHaInfo(topic) {
+  if (busy || stage !== 'profile' || haDialog.open) return
+  const content = topic === 'email-verified'
+    ? ['Xác minh email', (user.email || 'Chưa có địa chỉ email') + ' · ' + $('#account-email-status').textContent]
+    : haInfo[topic]
+  if (!content) return
+  $('#info-title').textContent = content[0]
+  $('#info-body').textContent = content[1]
+  haConsent.hidden = topic !== 'logout'
+  haError.hidden = true
+  haDialog.showModal()
+  $(topic === 'logout' ? '#logout-cancel' : '#info-close').focus()
+  if (haMotion(haDialog)) {
+    haIntro = haDialog.animate([{opacity:0,transform:'translateY(9px) scale(.98)'},{opacity:1,transform:'none'}],{duration:205,easing:haEase})
+    haIntro.finished.catch(()=>{})
+  }
+}
+async function closeHaInfo() {
+  if (!haDialog.open || haClosing || haSigningOut) return
+  haClosing = true
+  try {
+    if (haMotion(haDialog)) {
+      const style = getComputedStyle(haDialog)
+      const start = {opacity:style.opacity,transform:style.transform}
+      haIntro?.cancel()
+      haDialog.classList.add('is-closing')
+      await haDialog.animate([start,{opacity:0,transform:'translateY(10px) scale(.98)'}],{duration:175,easing:haEase}).finished.catch(()=>{})
+    }
+    haDialog.close()
+  } finally {
+    haClosing = false
+    haDialog.classList.remove('is-closing')
+  }
+}
+for (const button of document.querySelectorAll('#view-back,#info-close')) {
+  const release = () => button.classList.remove('is-held')
+  button.addEventListener('pointerdown',e => {
+    if (e.isPrimary && e.button === 0 && !reduceMotion.matches) button.classList.add('is-held')
+  })
+  for (const type of ['pointerup','pointercancel','pointerleave','lostpointercapture','blur']) button.addEventListener(type,release)
+  button.addEventListener('click',() => {
+    release()
+    if (!reduceMotion.matches) {
+      button.classList.add('is-tapping')
+      setTimeout(() => button.classList.remove('is-tapping'),150)
+    }
+  })
+}
+ha.addEventListener('click',e => {
+  const button = e.target.closest('button')
+  if (!button) return
+  if (button === haBack) goHa(haHistory.at(-1)?.view || 'home',button,true)
+  else if (button.dataset.go) goHa(button.dataset.go,button)
+  else if (button.dataset.info) openHaInfo(button.dataset.info)
+})
+$('#info-close').onclick = $('#logout-cancel').onclick = closeHaInfo
+haDialog.addEventListener('cancel',e => { e.preventDefault(); closeHaInfo() })
+$('#logout-confirm').onclick = async () => {
+  if (haSigningOut || haClosing || haConsent.hidden || !haDialog.open || stage !== 'profile') return
+  haSigningOut = true
+  const controls = [...haDialog.querySelectorAll('button')]
+  controls.forEach(b => {b.disabled = true})
+  haError.hidden = true
+  try {
+    unwrap(await client.auth.signOut({scope:'local'}))
+    sessionStorage.removeItem(resetKey)
+    clearChallenge()
+    signupMode = false
+    if (location.search || location.hash) history.replaceState(null,'',location.pathname)
+    user = null
+    haDialog.close()
+    show('email','Đã đăng xuất.')
+    window.scrollTo(0,0)
+    $('#title').focus({preventScroll:true})
+  } catch (error) {
+    haError.textContent = explain(error)
+    haError.hidden = false
+  } finally {
+    haSigningOut = false
+    controls.forEach(b => {b.disabled = false})
+    if (!haError.hidden && haDialog.open) $('#logout-confirm').focus()
+  }
+}
+
 client.auth.onAuthStateChange((event,session) => {
   if (event === 'PASSWORD_RECOVERY' && session) sessionStorage.setItem(resetKey,session.user.id)
   if (event === 'SIGNED_OUT') show('email')
