@@ -1,6 +1,27 @@
 const checkoutAuth = 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt2aHF6Y3R6ZmF1a29ybWd0Ym92Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0ODY3ODgsImV4cCI6MjExMjA2Mjc4OH0.QU-wECqrYKe2KIRxitv22xoLlWhFYYahxyi8Kiq5Dy8'
 let lastLookupHandle = ''
 
+function checkoutSkeleton(label,kind='line') {
+  const placeholder = document.createElement('div')
+  placeholder.className = 'ha-load-block ha-load-'+kind
+  placeholder.setAttribute('role','status')
+  placeholder.setAttribute('aria-label',label)
+  const shapes = {
+    line:['short'],
+    lookup:['avatar','title','wide','short'],
+    qr:['square','wide','short'],
+    card:['short','title','wide','square','wide','short']
+  }
+  for (const shape of shapes[kind]) {
+    const bar = document.createElement('span')
+    bar.className = shape === 'avatar' || shape === 'square' ? 'ha-load-'+shape : 'ha-load-line ha-load-'+shape
+    bar.setAttribute('aria-hidden','true')
+    placeholder.append(bar)
+  }
+  return placeholder
+}
+
+
 async function lookupLocketProfile(query) {
   const response = await fetch('/api/locket-profile?q='+encodeURIComponent(query.trim()))
   const result = await response.json().catch(() => null)
@@ -69,12 +90,12 @@ function openCheckout(plan, title, price, duration, trigger, savedOrder) {
       return
     }
     summary('@'+handle,title,price)
-    const message = node('p')
+    const message = node('div')
     message.setAttribute('role','status')
     const confirm = button('Xác nhận thanh toán',async () => {
       if (confirm.disabled) return
       confirm.disabled = true
-      message.textContent = 'Đang tạo đơn thanh toán…'
+      message.replaceChildren(checkoutSkeleton('Đang tạo đơn thanh toán'))
       const requestId = history.state?.checkoutRequest || crypto.randomUUID()
       history.replaceState({checkoutRequest:requestId}, '')
       try {
@@ -180,7 +201,8 @@ function openCheckout(plan, title, price, duration, trigger, savedOrder) {
   async function pay(initial) {
     page('VietQR tự động','Quét mã để thanh toán')
     summary('@'+handle,title,price)
-    const state=node('p','Đang lấy mã QR từ payOS…')
+    const state=node('div')
+    state.append(checkoutSkeleton('Đang lấy mã QR','qr'))
     state.setAttribute('role','status')
     panel.append(state)
     const current=epoch
@@ -194,12 +216,13 @@ function openCheckout(plan, title, price, duration, trigger, savedOrder) {
       if (!Number.isSafeInteger(Number(order.amount)) || order.amount <= 0) throw new Error('invalid_amount')
       state.remove()
       const clock = renderTransfer(order)
-      const status=node('p')
+      const status=node('div')
       status.setAttribute('role','status')
       let checking=false
-      async function check() {
+      async function check(explicit = false) {
         if(checking)return
         checking=true
+        if (explicit) status.replaceChildren(checkoutSkeleton('Đang kiểm tra giao dịch'))
         try {
           const update=await orderApi({action:'read',token:savedOrder.token})
           if(epoch!==current)return
@@ -209,7 +232,7 @@ function openCheckout(plan, title, price, duration, trigger, savedOrder) {
         } catch {if(epoch===current)status.textContent='Chưa kiểm tra được. Vui lòng thử lại.'}
         finally {checking=false}
       }
-      panel.append(status,button('Kiểm tra giao dịch ngay',check))
+      panel.append(status,button('Kiểm tra giao dịch ngay',()=>check(true)))
       const expiry = Date.parse(order.expiresAt)
       function tick(){
         const secs=Math.max(0,Math.ceil((expiry-Date.now())/1000))
@@ -254,7 +277,7 @@ lookupForm?.addEventListener('submit', async event => {
   if (submit.disabled) return
   submit.disabled = input.disabled = true
   lastLookupHandle = ''
-  result.textContent = 'Đang tra cứu hồ sơ Locket…'
+  result.replaceChildren(checkoutSkeleton('Đang tra cứu hồ sơ Locket','lookup'))
   try {
     const profile = await lookupLocketProfile(input.value)
     const name = document.createElement('strong')
@@ -316,6 +339,7 @@ originalNext?.addEventListener('click', async () => {
   }
   const term = document.querySelector('#original-term')
   term.disabled = originalNext.disabled = true
+  originalStatus.replaceChildren(checkoutSkeleton('Đang tải kết quả thử'))
   try {
     const response = await fetch('/api/locket-original-demo', {method:'POST', headers:{'X-Demo-Months':term.value}})
     if (!response.ok) throw new Error()

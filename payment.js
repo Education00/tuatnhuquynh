@@ -45,7 +45,6 @@ function showCheckout(plan,handle,order) {
   openCheckout(plan,title,price,duration,backToPlans,order)
 }
 async function loadPaymentPage() {
-  content.textContent = ''
   if (location.pathname.startsWith('/o/')) {
     const token = location.pathname.match(checkoutTokenPattern)?.[1]
     if (!token) {
@@ -56,7 +55,7 @@ async function loadPaymentPage() {
       location.replace(new URL(location.pathname,paymentOrigin))
       return
     }
-    content.textContent = 'Đang tải đơn thanh toán…'
+    content.replaceChildren(checkoutSkeleton('Đang tải đơn thanh toán','card'))
     const order = await orderApi({action:'read',token})
     content.textContent = ''
     showCheckout(order.plan,order.handle,{...order,token})
@@ -69,6 +68,7 @@ async function loadPaymentPage() {
     const oldKey = 'locket-checkout:'+chosenPlan+':'+paymentPlans.get(chosenPlan)[1]+':'+handle.toLowerCase()
     const reference = params.get('request') || sessionStorage.getItem(oldKey)
     if (location.origin === paymentOrigin && handle && reference && chosenPlan !== 'trial') {
+      content.replaceChildren(checkoutSkeleton('Đang tải đơn thanh toán','card'))
       location.replace(await beginOrder(chosenPlan,handle,reference))
       return
     }
@@ -79,6 +79,7 @@ async function loadPaymentPage() {
       location.replace(review)
       return
     }
+    content.textContent = ''
     showCheckout(chosenPlan,handle,null)
     return
   }

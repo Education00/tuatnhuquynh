@@ -119,6 +119,7 @@ function show(name,message='') {
     renderHaView('home')
   } else profilePane.removeAttribute('aria-hidden')
   document.body.dataset.accountStage = name
+  syncActionSkeleton()
   if (name !== 'profile') {
     const dialog = $('#info')
     if (dialog.open) dialog.close()
@@ -175,9 +176,13 @@ function unwrap(result) {
   if (result.error) throw result.error
   return result.data
 }
+function syncActionSkeleton() {
+  $('#account-action-loading').hidden = !busy || ['loading','otp'].includes(stage)
+}
 async function action(task) {
   if (busy) return
   busy = true
+  syncActionSkeleton()
   const controls = [...document.querySelectorAll('[data-pane]:not([hidden]) button:not(:disabled)')]
   controls.forEach(b => { b.disabled = true })
   $('#status').textContent = ''
@@ -185,6 +190,7 @@ async function action(task) {
   catch (error) { $('#status').textContent = explain(error) }
   finally {
     busy = false
+    syncActionSkeleton()
     controls.forEach(b => { b.disabled = false })
     updateResend()
   }
@@ -283,7 +289,6 @@ submit('otp',async form => {
   setOtpTone('ok')
   $('#title').textContent = 'Đã xác thực'
   $('#status').textContent = 'Xác thực thành công.'
-  if (!reduceMotion.matches) await new Promise(resolve => setTimeout(resolve,380))
   await loadProfile()
 })
 submit('password',async form => {
@@ -581,6 +586,7 @@ haDialog.addEventListener('cancel',e => { e.preventDefault(); closeHaInfo() })
 $('#logout-confirm').onclick = async () => {
   if (haSigningOut || haClosing || haConsent.hidden || !haDialog.open || !['profile','retry'].includes(stage)) return
   haSigningOut = true
+  $('#logout-loading').hidden = false
   const controls = [...haDialog.querySelectorAll('button')]
   controls.forEach(b => {b.disabled = true})
   haError.hidden = true
@@ -600,10 +606,26 @@ $('#logout-confirm').onclick = async () => {
     haError.hidden = false
   } finally {
     haSigningOut = false
+    $('#logout-loading').hidden = true
     controls.forEach(b => {b.disabled = false})
     if (!haError.hidden && haDialog.open) $('#logout-confirm').focus()
   }
 }
+
+// A verified previous history entry can restore the existing home document and scroll.
+for (const link of document.querySelectorAll('a[href="/"]')) link.addEventListener('click',event => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  try { sessionStorage.setItem('ha-home-visited-v1','1') } catch {}
+  const nav = globalThis.navigation
+  const index = nav?.currentEntry?.index
+  if (!(index > 0) || !nav.canGoBack) return
+  const previous = nav.entries().find(entry => entry.index === index - 1)
+  if (!previous?.url) return
+  const url = new URL(previous.url)
+  if (url.origin !== location.origin || url.pathname !== '/') return
+  event.preventDefault()
+  nav.back().finished.catch(() => { location.assign(link.href) })
+})
 
 client.auth.onAuthStateChange((event,session) => {
   if (event === 'PASSWORD_RECOVERY' && session) sessionStorage.setItem(resetKey,session.user.id)

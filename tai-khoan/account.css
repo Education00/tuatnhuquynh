@@ -25,7 +25,7 @@ button:disabled {opacity:.65;cursor:wait}
 small {color:#58665b}
 
 /* Six visual cells share one keyboard stop. Applies only to the OTP pane. */
-.otp-emblem,.otp-cells,.otp-spinner {display:none}
+.otp-emblem,.otp-cells,.otp-loading-skeleton {display:none}
 body:has(form[data-otp-enhanced]:not([hidden])) {background:radial-gradient(ellipse at 8% 0%,#e9e6fd,transparent 55%),radial-gradient(ellipse at 100% 98%,#fceaf4,transparent 58%),#f8f6fb}
 main:has(form[data-otp-enhanced]:not([hidden])) {background:#fefcff;border-color:#ebe7ef;box-shadow:0 5px 30px #3c244112}
 main:has(form[data-otp-enhanced]:not([hidden])) .card-head {padding:23px 20px 0;background:none;text-align:center;color:#17151e}
@@ -60,8 +60,8 @@ main:has(form[data-otp-enhanced]:not([hidden])) .otp-emblem {display:grid}
 .otp-verify::after {opacity:0;background:linear-gradient(105deg,#22b762,#138d4d);transition:opacity .36s}
 [data-otp-enhanced][data-otp-complete="true"] .otp-verify,[data-otp-tone="busy"] .otp-verify,[data-otp-tone="ok"] .otp-verify {color:#fff}
 [data-otp-tone="busy"] .otp-verify {opacity:1}
-.otp-spinner {width:13px;height:13px;border:2px solid #ffffff74;border-top-color:white;border-radius:50%;animation:otpRotate .7s linear infinite}
-[data-otp-tone="busy"] .otp-spinner {display:block}
+.otp-loading-skeleton {width:28px;height:8px;border-radius:999px;background:#ffffff70}
+[data-otp-tone="busy"] .otp-loading-skeleton {display:block}
 [data-otp-enhanced] .link {color:#514291;font-size:.85rem;min-height:33px}
 [data-otp-enhanced] #resend {margin-top:3px}
 [data-otp-enhanced] #resend:disabled {cursor:default}
@@ -80,7 +80,7 @@ main:has([data-otp-tone="bad"]:not([hidden])) .otp-ring circle,main:has([data-ot
 @keyframes otpRotate {to {transform:rotate(360deg)}}
 @keyframes otpError {0%,100%{transform:none}18%{transform:translateX(-4px)}36%{transform:translateX(3px)}55%{transform:translateX(-2px)}76%{transform:translateX(1px)}}
 @keyframes otpArrival {from{opacity:.63;transform:translateY(4px) scale(.91)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce) {.otp-emblem,.otp-emblem *,.otp-cell,.otp-cell::after,.otp-verify::before,.otp-verify::after,.otp-spinner {animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce) {.otp-emblem,.otp-emblem *,.otp-cell,.otp-cell::after,.otp-verify::before,.otp-verify::after,.otp-loading-skeleton {animation:none!important;transition:none!important}}
 main:has([data-otp-tone="ok"]:not([hidden])) .otp-emblem::after {content:'';position:absolute;inset:-2px;pointer-events:none;border:1.7px solid #43bb8a;border-radius:50%;animation:otpRipple .58s ease-out both}
 main:has([data-otp-tone="ok"]:not([hidden])) .card-head h1 {animation:otpReveal .34s ease-out both}
 [data-otp-tone="ok"] .otp-verify {opacity:1}
@@ -201,3 +201,12 @@ main:has([data-pane="signup-success"]:not([hidden])) .account-success-visual {di
 @keyframes account-draw-check {from {stroke-dashoffset:40} to {stroke-dashoffset:0}}
 @keyframes account-confetti {0% {opacity:0;transform:translate(0,0) rotate(0) scale(.45)} 23%,58% {opacity:1} 100% {opacity:0;transform:translate(var(--x),var(--y)) rotate(125deg) scale(.75)}}
 @keyframes account-copy-in {from {opacity:0;transform:translateY(5px)} to {opacity:1;transform:none}}
+
+#account-action-loading,.ha-info .ha-action-placeholder{height:13px;margin:12px 0 0}
+#account-action-loading span,.ha-info .ha-action-placeholder span{display:block;width:min(45%,148px);height:100%;border-radius:999px;background:#dfdfd4}
+@media(prefers-reduced-motion:no-preference){
+ #account-action-loading span,.ha-info .ha-action-placeholder span,[data-otp-tone="busy"] .otp-loading-skeleton{animation:ha-action-pulse 1.5s ease-in-out .25s infinite alternate}
+}
+@keyframes ha-action-pulse{from{opacity:.53}to{opacity:1}}
+
+body[data-account-stage="profile"] #account-action-loading{width:min(970px,calc(100% - 30px));margin-inline:auto}

@@ -35,9 +35,29 @@ toggle.onclick = () => {
   menu.classList.add('is-visible')
   toggle.setAttribute('aria-expanded','true')
 }
+function visitWithinHome(destination) {
+  const url = new URL(destination,location.href)
+  if (location.pathname !== '/' || url.origin !== location.origin || url.pathname !== '/' ||
+      (url.search && location.search !== url.search)) return false
+  const target = url.hash ? document.getElementById(url.hash.slice(1)) : null
+  if (url.hash && !target) return false
+  document.documentElement.removeAttribute('data-home-intro')
+  if (url.href !== location.href) history.pushState(history.state,'',url.href)
+  if (target) target.scrollIntoView({block:'start'})
+  else window.scrollTo({left:0,top:0,behavior:'instant'})
+  return true
+}
+function ordinaryLink(event,link) {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !link.target
+}
+one('.shop-brand')?.addEventListener('click',event => {
+  const link = event.currentTarget
+  if (ordinaryLink(event,link) && visitWithinHome(link.href)) event.preventDefault()
+})
 async function closeShopMenu(destination) {
   if (!menu.classList.contains('is-visible')) return
   menu.classList.remove('is-visible')
+  if (destination && visitWithinHome(destination)) { menu.close(); return }
   const slide = menu.getAnimations().find(animation => animation.transitionProperty === 'transform')
   if (slide) await slide.finished.catch(() => {})
   menu.close()
@@ -189,10 +209,10 @@ if (widget && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   effects.setAttribute('aria-hidden', 'true')
   widget.append(effects)
   let slide = 0
-  let entered = false
+  let entered = !document.documentElement.hasAttribute('data-home-intro')
   let visible = false
   let nextSlide
-  tile.hidden = true
+  tile.hidden = !entered
 
   function showReactions() {
     effects.replaceChildren(...positions.map((left, index) => {
@@ -262,5 +282,8 @@ function updateAccountLink() {
   if (menuLabel) menuLabel.textContent = label
 }
 updateAccountLink()
-window.addEventListener('pageshow',updateAccountLink)
+window.addEventListener('pageshow',event => {
+  if (event.persisted) document.documentElement.removeAttribute('data-home-intro')
+  updateAccountLink()
+})
 window.addEventListener('storage',updateAccountLink)

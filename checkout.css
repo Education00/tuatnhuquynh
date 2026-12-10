@@ -57,3 +57,21 @@
 #payment-page { max-width: 600px; margin: 32px auto; padding: 0 16px; font: 16px/1.5 system-ui, sans-serif; color: #241d13; }
 #payment-page a { color: #795000; }
 #payment-page .gold-checkout { width: 100%; }
+
+/* In-place loading placeholders, with no simulated payment information. */
+.ha-load-block{display:grid;gap:10px;width:100%;max-width:100%;min-width:0;--ha-load-color:#dbe4d8}
+.ha-load-line,.ha-load-square,.ha-load-avatar{display:block;border-radius:999px;background:var(--ha-load-color);height:12px}
+.ha-load-short{width:min(33%,135px);min-width:55px}
+.ha-load-wide{width:76%}
+.ha-load-title{width:54%;height:17px}
+.ha-load-square{width:min(100%,220px);height:auto;aspect-ratio:1;margin:5px auto;border-radius:21px}
+.ha-load-avatar{width:48px;height:48px}
+.ha-load-card{box-sizing:border-box;max-width:640px;margin:0 auto;padding:24px;border:1px solid #dce3d8;border-radius:25px;background:#fffdf7}
+.ha-load-lookup{grid-template-columns:48px 1fr;align-items:center}
+.ha-load-lookup .ha-load-avatar{grid-row:span 3}
+.ha-load-qr{margin-block:8px}
+.shop-night .ha-load-block{--ha-load-color:#3d5046}
+@media(prefers-reduced-motion:no-preference){
+ .ha-load-block{animation:ha-wait-fade 1.5s .28s ease-in-out infinite alternate}
+}
+@keyframes ha-wait-fade{from{opacity:.62}to{opacity:1}}

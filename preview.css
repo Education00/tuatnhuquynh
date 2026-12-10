@@ -68,8 +68,8 @@ body > section[aria-live="polite"]:empty {padding:0}
 
 @media (prefers-reduced-motion:no-preference) {
   .site-index { --hero-start:0s }
-  html:not(:has(:target)) .site-index { --hero-start:2.076s }
-  html:not(:has(:target)) #opening-screen {
+  html.site-index[data-home-intro] { --hero-start:2.076s }
+  html.site-index[data-home-intro] #opening-screen {
     position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;
     pointer-events:none;background:linear-gradient(to bottom,#ffe8ac,#fffbf1 60%);
     animation:opening-screen-exit .321s 2.076s both;
@@ -80,7 +80,7 @@ body > section[aria-live="polite"]:empty {padding:0}
     animation:intro-word .65s var(--appear) both,word-hop .35s .93s,word-hop-again .35s 1.38s;
   }
   .intro-words .intro-friends { animation:intro-word .65s var(--appear) both,word-hop .35s 1.38s }
-  html:not(:has(:target)) #opening-screen ~ .landing-scope {
+  html.site-index[data-home-intro] #opening-screen ~ .landing-scope {
     animation:opening-content-enter 2.076s step-end backwards;
   }
   #top .hero-reveal { animation-delay:var(--hero-start) }
@@ -176,3 +176,6 @@ body > section[aria-live="polite"]:empty {padding:0}
   animation:widget-reaction-rise 1.6s ease-in-out both;
 }
 @keyframes widget-reaction-rise {from {translate:0 0} to {translate:0 -260px}}
+
+/* On return, render the final home scene immediately. Ambient decorations remain. */
+html.site-index:not([data-home-intro]) #top :is(.hero-reveal,.stickers,.holiday-lights,.holiday-snow){animation:none!important}
