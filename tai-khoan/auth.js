@@ -22,7 +22,91 @@ let busy = false
 let avatar = null
 let avatarVersion = 0
 
+// The visual cells decorate one native field so iPhone AutoFill and full-code paste still work.
+const otpForm = $('[data-pane="otp"]')
+const otpInput = otpForm.elements.code
+const otpCells = [...otpForm.querySelectorAll('.otp-cell')]
+const otpLength = otpCells.length
+const otpMotion = new WeakMap()
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+let otpTimer
+let lastAutoOtp = ''
+let otpDraft = ''
+
+function setOtpTone(tone) {
+  otpForm.dataset.otpTone = tone
+  otpInput.readOnly = tone === 'busy' || tone === 'ok'
+  otpInput.setAttribute('aria-invalid', String(tone === 'bad'))
+  otpForm.setAttribute('aria-busy', String(tone === 'busy'))
+  $('#otp-label').textContent = tone === 'busy' ? 'Đang xác thực' : tone === 'ok' ? 'Đã xác thực' : 'Xác thực mã'
+}
+function paintOtp(animate = false) {
+  const value = otpInput.value
+  const caret = Math.min(otpLength - 1, otpInput.selectionStart ?? value.length)
+  otpForm.classList.toggle('otp-plain', value.length > otpLength)
+  otpForm.style.setProperty('--otp-progress', Math.min(1, value.length / otpLength))
+  otpForm.dataset.otpComplete = String(value.length >= otpLength)
+  otpCells.forEach((cell,index) => {
+    const digit = value[index] || ''
+    const changed = cell.textContent !== digit
+    if (changed) cell.textContent = digit
+    cell.classList.toggle('is-filled', Boolean(digit))
+    cell.classList.toggle('is-current', caret === index)
+    if (changed) {
+      otpMotion.get(cell)?.cancel()
+      if (animate && digit && !reduceMotion.matches && typeof cell.animate === 'function') {
+        otpMotion.set(cell, cell.animate([
+          {transform:'translateY(0) scale(.99)',offset:0,easing:'cubic-bezier(.25,.7,.35,1)'},
+          {transform:'translateY(-3px) scale(1.024)',offset:.42,easing:'cubic-bezier(.2,.65,.3,1)'},
+          {transform:'translateY(0) scale(1)',offset:1}
+        ],{duration:185}))
+      }
+    }
+  })
+}
+function onOtpInput() {
+  if (stage !== 'otp' || busy) return
+  clearTimeout(otpTimer)
+  const raw = otpInput.value
+  const value = raw.replace(/[^0-9]/g,'').slice(0,10)
+  if (raw !== value) {
+    const caret = raw.slice(0,otpInput.selectionStart ?? raw.length).replace(/[^0-9]/g,'').length
+    otpInput.value = value
+    otpInput.setSelectionRange(caret,caret)
+  }
+  if (value !== otpDraft) {
+    lastAutoOtp = ''
+    otpDraft = value
+    if (otpForm.dataset.otpTone === 'bad') {
+      setOtpTone('idle')
+      $('#status').textContent = ''
+    }
+  }
+  paintOtp(true)
+  // The live project sends six digits. The existing button remains a manual fallback.
+  if (value.length !== otpLength || value === lastAutoOtp || typeof otpForm.requestSubmit !== 'function') return
+  otpTimer = setTimeout(() => {
+    if (stage === 'otp' && challenge && !busy && otpInput.value === value && lastAutoOtp !== value) {
+      lastAutoOtp = value
+      otpForm.requestSubmit()
+    }
+  },65)
+}
+otpForm.dataset.otpEnhanced = 'true'
+otpInput.addEventListener('input',onOtpInput)
+for (const event of ['click','keyup','focus']) otpInput.addEventListener(event,() => paintOtp())
+otpInput.addEventListener('paste',event => {
+  const text = event.clipboardData?.getData('text') || ''
+  if (!/^[0-9\s-]+$/.test(text)) return
+  const code = text.replace(/[^0-9]/g,'')
+  if (code.length < otpLength || code.length > 10 || busy) return
+  event.preventDefault()
+  otpInput.value = code
+  onOtpInput()
+})
+
 function show(name,message='') {
+  clearTimeout(otpTimer)
   stage = name
   document.querySelectorAll('[data-pane]').forEach(pane => { pane.hidden = pane.dataset.pane !== name })
   document.querySelectorAll('[data-mail]').forEach(el => { el.textContent = email })
@@ -30,7 +114,10 @@ function show(name,message='') {
   $('#status').textContent = message
   if (name === 'email') $('[name="email"]').value = email
   if (name === 'otp') {
-    $('[name="code"]').value = ''
+    otpInput.value = ''
+    lastAutoOtp = otpDraft = ''
+    setOtpTone('idle')
+    paintOtp()
     $('#use-password').hidden = challenge?.kind === 'recovery'
     if (challenge?.kind === 'recovery') $('#title').textContent = 'Xác minh để đặt lại mật khẩu'
     updateResend()
@@ -39,6 +126,7 @@ function show(name,message='') {
 function explain(error) {
   const messages = {
     invalid_credentials:'Email hoặc mật khẩu chưa đúng.',
+    invalid_otp:'Mã không đúng. Vui lòng thử lại.',
     otp_expired:'Mã không đúng hoặc đã hết hạn. Hãy kiểm tra lại hoặc yêu cầu mã mới.',
     over_email_send_rate_limit:'Bạn đã yêu cầu mã quá nhanh. Vui lòng chờ rồi thử lại.',
     over_request_rate_limit:'Bạn thao tác quá nhanh. Vui lòng thử lại sau.',
@@ -144,12 +232,26 @@ submit('email',async (form,method) => {
   await sendCode('email')
 })
 submit('otp',async form => {
+  clearTimeout(otpTimer)
   if (!challenge) {show('email');return}
   const recovery = challenge.kind === 'recovery'
-  const data = unwrap(await client.auth.verifyOtp({email,token:form.elements.code.value.trim(),type:recovery?'recovery':'email'}))
-  if (!data.session || !data.user) throw problem('Chưa nhận được phiên đăng nhập. Vui lòng thử lại.')
+  const token = form.elements.code.value.trim()
+  lastAutoOtp = token
+  setOtpTone('busy')
+  let data
+  try {
+    data = unwrap(await client.auth.verifyOtp({email,token,type:recovery?'recovery':'email'}))
+    if (!data.session || !data.user) throw problem('Chưa nhận được phiên đăng nhập. Vui lòng thử lại.')
+  } catch (error) {
+    setOtpTone(error.code === 'otp_expired' || error.code === 'invalid_otp' ? 'bad' : 'idle')
+    throw error
+  }
   if (recovery) sessionStorage.setItem(resetKey,data.user.id)
   clearChallenge()
+  setOtpTone('ok')
+  $('#title').textContent = 'Đã xác thực'
+  $('#status').textContent = 'Xác thực thành công.'
+  if (!reduceMotion.matches) await new Promise(resolve => setTimeout(resolve,380))
   await loadProfile()
 })
 submit('password',async form => {
