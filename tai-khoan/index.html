@@ -6,9 +6,9 @@
   <meta name="referrer" content="no-referrer">
   <title>Tài khoản Hữu Anh</title>
   <link rel="stylesheet" href="/tai-khoan/account.css?v=profile-ui-7">
-  <link rel="stylesheet" href="/tai-khoan/dashboard.css?v=ha-1">
+  <link rel="stylesheet" href="/tai-khoan/dashboard.css?v=ha-2">
   <script defer src="/assets/vendor/supabase-js-2.120.0.js"></script>
-  <script defer src="/tai-khoan/auth.js?v=ha-1"></script>
+  <script defer src="/tai-khoan/auth.js?v=ha-2"></script>
 </head>
 <body>
 <header><a href="/" class="home" id="account-home"><span aria-hidden="true">←</span> Trang chủ</a><button type="button" class="home" id="signup-back" hidden><span class="back-control-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m13.5 5.5-6.5 6.5 6.5 6.5"/><path d="M7 12h12"/></svg></span><span class="back-control-text">Quay lại</span></button><img src="/assets/logos/ha-noel.webp" width="72" height="34" alt="Hữu Anh"></header>
@@ -174,11 +174,13 @@
 </div>
 </div>
 
-<dialog id="info" aria-labelledby="info-title" aria-describedby="info-body" class="ha-info"><div class="dialog-head"><button class="round-control" id="info-close" type="button" aria-label="Đóng"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"></path></svg></button><h2 id="info-title"></h2></div><p id="info-body"></p><div id="logout-actions" class="logout-actions" hidden><button type="button" id="logout-cancel" autofocus>Hủy</button><button type="button" id="logout-confirm">Đăng xuất</button></div><p class="note" id="logout-error" role="alert" hidden></p></dialog>
-
 </section>
+<dialog id="info" aria-labelledby="info-title" aria-describedby="info-body" class="ha-info"><div class="dialog-head"><button class="round-control" id="info-close" type="button" aria-label="Đóng"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"></path></svg></button><h2 id="info-title"></h2></div><p id="info-body"></p><div id="logout-actions" class="logout-actions" hidden><button type="button" id="logout-cancel" autofocus>Hủy</button><button type="button" id="logout-confirm">Đăng xuất</button></div><p class="note" id="logout-error" role="alert" hidden></p></dialog>
     <section data-pane="loading"><p>Đang kết nối…</p></section>
-    <section data-pane="retry" hidden><button class="primary" type="button" id="retry">Thử lại</button><button type="button" class="link" data-signout>Đăng xuất</button></section>
+    <section data-pane="retry" class="ha-retry" hidden><button class="primary" type="button" id="retry">Thử lại</button><button data-signout class="logout-pill" type="button">
+  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20H10M9 12h11m-4-4 4 4-4 4"></path></svg>
+  <span>Đăng xuất</span>
+ </button></section>
     <p id="status" role="status" aria-live="polite"></p>
   </div>
 </main>

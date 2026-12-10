@@ -443,12 +443,7 @@ $('#signup-back').onclick = () => {
 }
 $('#from-email-review').onclick = () => moveSignupStep('otp-review')
 $('#from-otp-review').onclick = () => moveSignupStep('setup')
-document.querySelectorAll('[data-signout]').forEach(b => b.onclick = () => action(async () => {
-  unwrap(await client.auth.signOut({scope:'local'}))
-  sessionStorage.removeItem(resetKey)
-  clearChallenge()
-  location.replace(callbackUrl)
-}))
+document.querySelectorAll('[data-signout]').forEach(b => b.onclick = () => openHaInfo('logout'))
 $('#retry').onclick = () => action(init)
 $('#google').onclick = () => action(async () => {
   const settings = await fetch(authUrl+'/auth/v1/settings',{headers:{apikey:publicKey},cache:'no-store'})
@@ -531,7 +526,7 @@ const haInfo = {
   logout:['Xác nhận đăng xuất','Bạn có chắc muốn đăng xuất khỏi Ha Account không?']
 }
 function openHaInfo(topic) {
-  if (busy || stage !== 'profile' || haDialog.open) return
+  if (busy || haDialog.open || (stage !== 'profile' && !(stage === 'retry' && topic === 'logout'))) return
   const content = topic === 'email-verified'
     ? ['Xác minh email', (user.email || 'Chưa có địa chỉ email') + ' · ' + $('#account-email-status').textContent]
     : haInfo[topic]
@@ -588,7 +583,7 @@ ha.addEventListener('click',e => {
 $('#info-close').onclick = $('#logout-cancel').onclick = closeHaInfo
 haDialog.addEventListener('cancel',e => { e.preventDefault(); closeHaInfo() })
 $('#logout-confirm').onclick = async () => {
-  if (haSigningOut || haClosing || haConsent.hidden || !haDialog.open || stage !== 'profile') return
+  if (haSigningOut || haClosing || haConsent.hidden || !haDialog.open || !['profile','retry'].includes(stage)) return
   haSigningOut = true
   const controls = [...haDialog.querySelectorAll('button')]
   controls.forEach(b => {b.disabled = true})

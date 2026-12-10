@@ -136,11 +136,11 @@
 .ha-dashboard .logout-actions button{min-height:44px;padding-inline:16px}
 .ha-info #logout-confirm{background:#8f302b;color:#fff;border-color:#8f302b}
 .ha-dashboard .logout-area{margin-top:26px}
-.ha-dashboard .logout-pill{display:flex;align-items:center;gap:13px;width:100%;min-height:54px;border:1px solid var(--line);border-radius:999px;padding:11px 18px;background:var(--paper);color:#ae2925;text-align:left;font-weight:760;font-size:16px;touch-action:manipulation}
-.ha-dashboard .logout-pill svg{width:21px;height:21px;stroke-width:1.9}
-.ha-dashboard .logout-pill:active{background:#f8ebe6}
+:is(.ha-dashboard,.ha-retry) .logout-pill{display:flex;align-items:center;gap:13px;width:100%;min-height:54px;border:1px solid var(--line);border-radius:999px;padding:11px 18px;background:var(--paper);color:#ae2925;text-align:left;font-weight:760;font-size:16px;touch-action:manipulation}
+:is(.ha-dashboard,.ha-retry) .logout-pill svg{width:21px;height:21px;stroke-width:1.9}
+:is(.ha-dashboard,.ha-retry) .logout-pill:active{background:#f8ebe6}
 @media(hover:hover){
-.ha-dashboard .logout-pill:hover{background:#fff4ed}
+:is(.ha-dashboard,.ha-retry) .logout-pill:hover{background:#fff4ed}
 }
 .ha-dashboard .logout-caption{text-align:center;color:var(--muted);font-size:11px;margin:12px 0 0}
 @media(prefers-reduced-motion:no-preference){
@@ -182,3 +182,5 @@ body[data-account-stage="profile"][data-dashboard-view]:not([data-dashboard-view
 .ha-dashboard .hero{overflow:clip}
 body[data-account-stage="profile"] header{justify-content:space-between}
 body[data-account-stage="profile"] header>img{margin-inline:0 auto}
+
+.ha-retry .logout-pill svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
