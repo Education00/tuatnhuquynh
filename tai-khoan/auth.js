@@ -110,6 +110,14 @@ otpInput.addEventListener('paste',event => {
 function show(name,message='') {
   clearTimeout(otpTimer)
   stage = name
+  const loading = name === 'loading'
+  const profilePane = $('[data-pane="profile"]')
+  profilePane.inert = loading
+  if (loading) {
+    profilePane.setAttribute('aria-hidden','true')
+    haEntrance?.cancel()
+    renderHaView('home')
+  } else profilePane.removeAttribute('aria-hidden')
   document.body.dataset.accountStage = name
   if (name !== 'profile') {
     const dialog = $('#info')
@@ -120,7 +128,9 @@ function show(name,message='') {
     || (name === 'otp' && challenge?.kind !== 'recovery' && (signupMode || challenge?.signup === true))
   $('#account-home').hidden = signupStep || name === 'signup-success'
   $('#signup-back').hidden = !signupStep || name === 'email-review'
-  document.querySelectorAll('[data-pane]').forEach(pane => { pane.hidden = pane.dataset.pane !== name })
+  document.querySelectorAll('[data-pane]').forEach(pane => {
+    pane.hidden = pane.dataset.pane !== name && !(loading && pane === profilePane)
+  })
   document.querySelectorAll('[data-mail]').forEach(el => { el.textContent = email })
   $('#title').textContent = titles[name]
   $('#status').textContent = message

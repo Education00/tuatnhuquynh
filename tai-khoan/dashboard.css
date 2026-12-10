@@ -139,11 +139,11 @@
 :is(.ha-dashboard,.ha-retry) .logout-pill:hover{background:#fff4ed}
 }
 .ha-dashboard .logout-caption{text-align:center;color:var(--muted);font-size:11px;margin:12px 0 0}
-body[data-account-stage="profile"]{background:radial-gradient(ellipse at 55% -5%,#fbedd1 0,transparent 46%),#f7f5eb}
-body[data-account-stage="profile"] main{width:100%;max-width:none;overflow:visible;border:0;border-radius:0;background:none;box-shadow:none;margin:0 auto}
-body[data-account-stage="profile"] .card-head{display:none}
-body[data-account-stage="profile"] .card-body{padding:0}
-body[data-account-stage="profile"] #status{width:min(970px,calc(100% - 30px));margin-inline:auto}
+body:is([data-account-stage="profile"],[data-account-stage="loading"]){background:radial-gradient(ellipse at 55% -5%,#fbedd1 0,transparent 46%),#f7f5eb}
+body:is([data-account-stage="profile"],[data-account-stage="loading"]) main{width:100%;max-width:none;overflow:visible;border:0;border-radius:0;background:none;box-shadow:none;margin:0 auto}
+body:is([data-account-stage="profile"],[data-account-stage="loading"]) .card-head{display:none}
+body:is([data-account-stage="profile"],[data-account-stage="loading"]) .card-body{padding:0}
+body:is([data-account-stage="profile"],[data-account-stage="loading"]) #status{width:min(970px,calc(100% - 30px));margin-inline:auto}
 .ha-dashboard{font:15px/1.42 system-ui,-apple-system,sans-serif;color:var(--ink)}
 .ha-dashboard section{display:block}
 .ha-dashboard section.stack,.ha-dashboard section.hero{display:grid}
@@ -161,15 +161,15 @@ body[data-account-stage="profile"] #status{width:min(970px,calc(100% - 30px));ma
 .ha-info .logout-actions button{min-height:44px;padding-inline:16px}
 .ha-info #logout-error{margin:10px 0 0;color:#8f302b}
 .ha-dashboard .role-badge[data-account-role="admin"]{color:#35280c;background:#f6d88c;border-color:#ffeab5}
-body[data-account-stage="profile"] header>img{order:-1}
+body:is([data-account-stage="profile"],[data-account-stage="loading"]) header>img{order:-1}
 body[data-account-stage="profile"][data-dashboard-view]:not([data-dashboard-view="home"]) #account-home{display:none}
 .ha-dashboard .balance-demo-note{padding-bottom:1px}
 .ha-info #info-body{overflow-wrap:anywhere}
 
 .ha-dashboard.wrap{width:100%}
 .ha-dashboard .hero{overflow:clip}
-body[data-account-stage="profile"] header{justify-content:space-between}
-body[data-account-stage="profile"] header>img{margin-inline:0 auto}
+body:is([data-account-stage="profile"],[data-account-stage="loading"]) header{justify-content:space-between}
+body:is([data-account-stage="profile"],[data-account-stage="loading"]) header>img{margin-inline:0 auto}
 
 .ha-retry .logout-pill svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 
@@ -185,3 +185,32 @@ body[data-account-stage="profile"]{overflow-anchor:none}
 @media(prefers-reduced-motion:no-preference){
  .ha-dashboard .round-control:active,.ha-info .round-control:active{transform:scale(1.07)}
 }
+
+
+/* Reuse the real layout before auth resolves; never show profile data or active controls in the skeleton. */
+.ha-loading-status{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body[data-account-stage="loading"] .ha-dashboard{cursor:progress}
+body[data-account-stage="loading"] .ha-dashboard :is(button,a){pointer-events:none}
+body[data-account-stage="loading"] .ha-dashboard :is([data-ha-name],[data-ha-handle],.role-badge,.balance-demo-note){color:transparent;position:relative}
+body[data-account-stage="loading"] .ha-dashboard [data-ha-name]{display:inline-block;width:clamp(96px,32vw,210px);height:.72em;vertical-align:baseline;max-width:65%;overflow:hidden}
+body[data-account-stage="loading"] .ha-dashboard [data-ha-handle]{width:clamp(70px,24vw,140px);height:1.42em;overflow:hidden}
+body[data-account-stage="loading"] .ha-dashboard .balance-demo-note{height:1.42em;width:min(92px,100%);overflow:hidden}
+body[data-account-stage="loading"] .ha-dashboard .role-badge{width:65px;height:25px;background:#edf6e52b;border-color:transparent;overflow:hidden}
+body[data-account-stage="loading"] .ha-dashboard .round-avatar{background:#edf6e52b;border-color:#dceadc55}
+body[data-account-stage="loading"] .ha-dashboard .round-avatar>*{visibility:hidden}
+body[data-account-stage="loading"] .ha-dashboard [data-ha-name]::after,
+body[data-account-stage="loading"] .ha-dashboard [data-ha-handle]::after,
+body[data-account-stage="loading"] .ha-dashboard .balance-demo-note::after{
+ content:"";position:absolute;inset:14% 0;border-radius:999px;background:#edf6e547
+}
+body[data-account-stage="loading"] .ha-dashboard .logout-pill{opacity:.60}
+@media(prefers-reduced-motion:no-preference){
+ body[data-account-stage="loading"] .ha-dashboard .round-avatar,
+ body[data-account-stage="loading"] .ha-dashboard .role-badge,
+ body[data-account-stage="loading"] .ha-dashboard [data-ha-name]::after,
+ body[data-account-stage="loading"] .ha-dashboard [data-ha-handle]::after,
+ body[data-account-stage="loading"] .ha-dashboard .balance-demo-note::after{
+  animation:ha-skeleton-pulse 1.6s ease-in-out .28s infinite alternate
+ }
+}
+@keyframes ha-skeleton-pulse{from{opacity:.62}to{opacity:1}}
