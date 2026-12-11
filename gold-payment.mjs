@@ -34,10 +34,7 @@ function showSummary(plan,amount) {
   document.querySelector('#order-price').textContent=format(amount)
   document.querySelector('#order-summary').hidden=false
 }
-function confirm(plan) {
-  const amount=priceByPlan[plan]
-  showSummary(plan,amount)
-  card('VietQR','Thông tin thanh toán','Locket Gold · '+plan.slice(5)+' tháng · '+format(amount))
+function showPaymentMethods(){
   const methods=node('fieldset','','gold-payment-methods')
   methods.append(node('legend','Phương thức thanh toán'))
   for(const [value,title,subtitle,available] of [
@@ -57,6 +54,12 @@ function confirm(plan) {
     methods.append(label)
   }
   panel.append(methods)
+}
+function confirm(plan) {
+  const amount=priceByPlan[plan]
+  showSummary(plan,amount)
+  card('VietQR','Thông tin thanh toán','Locket Gold · '+plan.slice(5)+' tháng · '+format(amount))
+  showPaymentMethods()
   const requestId=history.state?.goldPlan===plan?history.state.goldRequestId:crypto.randomUUID()
   history.replaceState({goldPlan:plan,goldRequestId:requestId},'')
   const confirmButton=button('Xác nhận và tạo đơn',async()=>{
@@ -96,6 +99,7 @@ async function read(token) {
     if(o.state==='pending'&&typeof o.qr==='string'&&o.qr&&Number.isFinite(o.expiresAt)&&o.expiresAt>Date.now()) {
       if(lastState!=='pending') {
         card('VietQR','Đơn đang chờ thanh toán','Mã đơn '+o.orderCode+' · '+format(o.amount))
+        showPaymentMethods()
         const q=window.qrcode(0,'M');q.addData(o.qr);q.make()
         const img=node('img');img.alt='Mã QR của đơn '+o.orderCode;img.src=q.createDataURL(7,28)
         const download=node('a');download.download='QR-'+o.orderCode+'.gif';download.href=img.src;download.append(img)

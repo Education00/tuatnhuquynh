@@ -117,7 +117,6 @@ async function openGoldUpgrade(term,plan,price) {
   if (!goldUpgrade || goldUpgrade.open) return
   const label=goldUpgrade.querySelector('#gold-upgrade-term')
   const confirm=goldUpgrade.querySelector('#gold-checkout-start')
-  const methods=goldUpgrade.querySelector('#gold-modal-methods')
   const error=goldUpgrade.querySelector('#gold-modal-error')
   const close=goldUpgrade.querySelector('button.gold-upgrade-done')
   const note=goldUpgrade.querySelector('#gold-upgrade-note')
@@ -133,7 +132,6 @@ async function openGoldUpgrade(term,plan,price) {
   confirm.disabled=false
   confirm.onclick=null
   confirm.textContent='Xác nhận và tạo đơn'
-  methods.hidden=true
   error.textContent=''
   close.hidden=false
   note.hidden=true
@@ -153,7 +151,6 @@ async function openGoldUpgrade(term,plan,price) {
     if(!goldUpgrade.open||goldUpgrade.checkoutRequest!==key) return
     if(ready.enabled!==true) return showUnavailable()
     if(!Object.hasOwn(goldPrices,plan)) return showUnavailable()
-    methods.hidden=false
     confirm.hidden=false
     close.hidden=true
     confirm.onclick=async()=>{
