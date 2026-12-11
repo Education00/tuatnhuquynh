@@ -125,20 +125,26 @@ async function openGoldUpgrade(term,plan,price) {
   link.hidden=true
   link.removeAttribute('href')
   close.hidden=false
+  note.hidden=true
+  goldUpgrade.removeAttribute('aria-describedby')
   heading.textContent='Chưa mở đặt mua trên web'
   detail.textContent='Bạn có thể mở app Locket để xem gói và giá thực tế trên tài khoản của mình.'
   goldUpgrade.showModal()
-  if(!/^gold-(1|3|6|12)$/.test(plan)) return
+  function showUnavailable() {
+    if (!goldUpgrade.open||goldUpgrade.checkoutRequest!==key) return
+    note.hidden=false
+    goldUpgrade.setAttribute('aria-describedby','gold-upgrade-note')
+  }
+  if(!/^gold-(1|3|6|12)$/.test(plan)) return showUnavailable()
   try {
     const {goldOrderApi}=await import('/gold-order-client.mjs')
     const ready=await goldOrderApi({action:'availability'})
-    if(!goldUpgrade.open||goldUpgrade.checkoutRequest!==key||ready.enabled!==true) return
-    heading.textContent='Thanh toán bằng mã QR'
-    detail.textContent='Sau khi thanh toán, gửi mã đơn qua Zalo để được kích hoạt Gold. Không cần nhập username hay link Locket.'
+    if(!goldUpgrade.open||goldUpgrade.checkoutRequest!==key) return
+    if(ready.enabled!==true) return showUnavailable()
     link.href='https://payment.huuanh.shop/gold-payment.html?plan='+encodeURIComponent(plan)
     link.hidden=false
     close.hidden=true
-  } catch {}
+  } catch {showUnavailable()}
 }
 if(goldUpgrade) {
   const promoInput=goldUpgrade.querySelector('#gold-promo-code')
