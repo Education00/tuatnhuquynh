@@ -38,6 +38,25 @@ function confirm(plan) {
   const amount=priceByPlan[plan]
   showSummary(plan,amount)
   card('VietQR','Thông tin thanh toán','Locket Gold · '+plan.slice(5)+' tháng · '+format(amount))
+  const methods=node('fieldset','','gold-payment-methods')
+  methods.append(node('legend','Phương thức thanh toán'))
+  for(const [value,title,subtitle,available] of [
+    ['qr','Mã QR','Chuyển khoản VietQR',true],
+    ['wallet','Ví số dư','Chưa mở',false]
+  ]){
+    const label=node('label','','gold-payment-method')
+    const radio=node('input')
+    radio.type='radio'
+    radio.name='gold-payment-method'
+    radio.value=value
+    radio.disabled=!available
+    radio.checked=available
+    const copy=node('span')
+    copy.append(node('strong',title),node('small',subtitle))
+    label.append(radio,copy)
+    methods.append(label)
+  }
+  panel.append(methods)
   const requestId=history.state?.goldPlan===plan?history.state.goldRequestId:crypto.randomUUID()
   history.replaceState({goldPlan:plan,goldRequestId:requestId},'')
   const confirmButton=button('Xác nhận và tạo đơn',async()=>{
