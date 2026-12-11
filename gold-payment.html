@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Thanh toán · Locket Gold</title>
+  <link rel="stylesheet" href="/checkout.css?v=gold-qr-1">
+  <link rel="stylesheet" href="/payment.css?v=redirect-10">
+  <script defer src="/assets/vendor/qrcode.js"></script>
+  <script type="module" src="/gold-payment.mjs"></script>
+</head>
+<body class="payment-shell">
+  <header class="payment-header"><div>
+    <strong><img src="/assets/logos/flat_yellow.webp" alt="">Locket</strong>
+  </div></header>
+  <main id="payment-page">
+    <a id="back-to-plans" href="https://huuanh.shop/#pricing">← Quay lại chọn gói</a>
+    <h1>Thanh toán</h1>
+    <div class="payment-layout">
+      <aside id="order-summary" hidden>
+        <h2>Đơn hàng của bạn</h2>
+        <div class="order-product"><img src="/assets/logos/gold_on_black.webp" alt=""><div><strong id="order-name"></strong><small id="order-duration"></small></div></div>
+        <div class="order-total"><span>Tổng cộng</span><strong id="order-price"></strong></div>
+      </aside>
+      <div id="checkout-content"><div class="ha-load-block ha-load-card" role="status" aria-label="Đang tải đơn thanh toán"><span class="ha-load-line ha-load-short" aria-hidden="true"></span><span class="ha-load-line ha-load-title" aria-hidden="true"></span><span class="ha-load-line ha-load-wide" aria-hidden="true"></span><span class="ha-load-square" aria-hidden="true"></span><span class="ha-load-line ha-load-wide" aria-hidden="true"></span><span class="ha-load-line ha-load-short" aria-hidden="true"></span></div></div>
+    </div>
+  </main>
+
+</body>
+</html>

@@ -108,10 +108,34 @@ if (one('#mod-plans') && new URLSearchParams(location.search).get('plan') === 't
 }
 one('[aria-label="Scroll down"]')?.addEventListener('click', () => one('#shortcuts').scrollIntoView())
 const goldUpgrade = one('#gold-upgrade-dialog')
-function openGoldUpgrade(term) {
+async function openGoldUpgrade(term,plan) {
   if (!goldUpgrade || goldUpgrade.open) return
-  goldUpgrade.querySelector('#gold-upgrade-term').textContent = term
+  const label=goldUpgrade.querySelector('#gold-upgrade-term')
+  const link=goldUpgrade.querySelector('#gold-checkout-start')
+  const close=goldUpgrade.querySelector('button.gold-upgrade-done')
+  const note=goldUpgrade.querySelector('#gold-upgrade-note')
+  const heading=note.querySelector('strong')
+  const detail=note.querySelector('p')
+  const key=Symbol()
+  goldUpgrade.checkoutRequest=key
+  label.textContent=term
+  link.hidden=true
+  link.removeAttribute('href')
+  close.hidden=false
+  heading.textContent='Chưa mở đặt mua trên web'
+  detail.textContent='Bạn có thể mở app Locket để xem gói và giá thực tế trên tài khoản của mình.'
   goldUpgrade.showModal()
+  if(!/^gold-(1|3|6|12)$/.test(plan)) return
+  try {
+    const {goldOrderApi}=await import('/gold-order-client.mjs')
+    const ready=await goldOrderApi({action:'availability'})
+    if(!goldUpgrade.open||goldUpgrade.checkoutRequest!==key||ready.enabled!==true) return
+    heading.textContent='Thanh toán bằng mã QR'
+    detail.textContent='Sau khi thanh toán, gửi mã đơn qua Zalo để được kích hoạt Gold. Không cần nhập username hay link Locket.'
+    link.href='/gold-payment.html?plan='+encodeURIComponent(plan)
+    link.hidden=false
+    close.hidden=true
+  } catch {}
 }
 goldUpgrade?.addEventListener('click', event => {
   if (event.target === goldUpgrade) goldUpgrade.close()
@@ -122,7 +146,7 @@ all('.plan button').forEach(button => {
   const product = title.dataset.plan
   button.addEventListener('click', async () => {
     if (button.classList.contains('official-upgrade-btn')) {
-      openGoldUpgrade(plan.getAttribute('aria-label'))
+      openGoldUpgrade(plan.getAttribute('aria-label'),button.dataset.goldPlan)
       return
     }
     if (!product) {

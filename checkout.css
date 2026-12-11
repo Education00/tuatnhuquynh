@@ -154,3 +154,6 @@
 #gold-upgrade-dialog button:focus-visible{outline:2px solid var(--gold-dialog-muted);outline-offset:2px}
 #gold-upgrade-dialog button:active{transform:scale(.98)}
 .shop-night #gold-upgrade-dialog{--gold-dialog-bg:#27251f;--gold-dialog-ink:#fff6e1;--gold-dialog-muted:#ffe0a2;--gold-dialog-tile:#3a3223;--gold-dialog-border:#5d4d31}
+
+#gold-upgrade-dialog .gold-checkout-start:not([hidden]){display:grid;place-items:center;text-decoration:none}
+#gold-upgrade-dialog [hidden]{display:none}
