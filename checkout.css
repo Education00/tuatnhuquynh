@@ -90,13 +90,11 @@
 #pricing .official-tier li{font-size:13px;line-height:1.35}
 #pricing .official-tier .btn{margin-top:auto;text-decoration:none;text-align:center;min-height:42px;font-size:13px;display:flex;align-items:center;justify-content:center;gap:4px}
 .official-tier-footer{max-width:680px;margin:15px auto 0;text-align:center;color:#49574a;font-size:12px;line-height:1.5}
-.official-tier-swipe{display:none}
 @media(max-width:969px){
  #pricing .official-tier-rail{--gold-card-width:min(79%,306px);--gold-card-gap:13px;box-sizing:border-box;display:flex;width:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;margin:0 auto;max-width:none;padding:15px 0 18px;scroll-padding-inline:0;align-items:stretch;gap:var(--gold-card-gap)}
  #pricing .official-tier-rail::before,#pricing .official-tier-rail::after{content:"";display:block;flex:0 0 max(0px,calc((100% - var(--gold-card-width))/2 - var(--gold-card-gap)));pointer-events:none}
  #pricing .official-tier{flex:0 0 var(--gold-card-width);scroll-snap-align:center;max-width:none}
  #pricing .official-tier .price{font-size:36px}
- .official-tier-swipe{display:block;color:#496657;text-align:center;font-size:12px;margin:-5px 0 2px}
 }
 #pricing #original-plan.official-tiers{border:0;background:transparent;box-shadow:none}
 #pricing:has(#original-plan:not([hidden])) .plan-after{display:none}
@@ -104,7 +102,6 @@
 
 #pricing #original-plan .official-tier .official-upgrade-btn{background:#ffc526;color:#261a07;opacity:1;cursor:pointer;border:0}
 
-#pricing #original-plan .official-availability{font-size:13px;margin:8px auto 0;max-width:540px}
 #pricing #original-plan .official-tier{background:#fffaf0;color:#312617;border-color:#e3d6bc;box-shadow:none}
 #pricing #original-plan .official-tier.hot{background:linear-gradient(140deg,#fff8e2,#f7e5ba);border-color:#b4893e;box-shadow:inset 0 0 0 1px #c5a053}
 #pricing #original-plan .official-tier .price{color:#241b09}
@@ -113,7 +110,7 @@
 #pricing #original-plan .official-tier-features li{display:flex;align-items:baseline;gap:7px;color:#312617;font-weight:630}
 #pricing #original-plan .official-tier-features li::before{content:"✓";position:static;transform:none;flex:none;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#ffbc1a;color:#2b220f;font-size:11px;font-weight:850}
 #pricing #original-plan .official-tier .official-upgrade-btn:focus-visible,#pricing #original-plan .official-tier-rail:focus-visible{outline:2px solid #285d49;outline-offset:3px}
-.shop-night #pricing #original-plan .official-tiers-head h3,.shop-night #pricing #original-plan .official-tiers-head p,.shop-night #pricing #original-plan .official-tier-footer,.shop-night #pricing #original-plan .official-tier-swipe{color:#e6ecdb}
+.shop-night #pricing #original-plan .official-tiers-head h3,.shop-night #pricing #original-plan .official-tiers-head p,.shop-night #pricing #original-plan .official-tier-footer{color:#e6ecdb}
 
 #pricing #original-plan .official-tier-features .feature-highlight{min-width:0;align-items:flex-start;border:1px solid;padding:8px;border-radius:11px;font-size:13px}
 #pricing #original-plan .official-tier-features .feature-highlight strong{font-weight:850}
@@ -180,3 +177,9 @@
 #gold-upgrade-dialog .gold-modal-error{margin:6px 0 0;text-align:left;font-size:13px;color:var(--gold-dialog-muted)}
 #gold-upgrade-dialog .gold-modal-error:empty,#gold-upgrade-dialog .gold-modal-methods[hidden]{display:none}
 #gold-upgrade-dialog #gold-checkout-start:disabled{opacity:.68;cursor:wait}
+
+/* Give the retained Gold intro a little more emphasis without changing the cards. */
+#pricing #original-plan .official-tiers-head .official-gold-intro{max-width:34ch;margin:10px auto 0;padding:0 7px;font-size:clamp(16px,2.7vw,18px);line-height:1.45;font-weight:650;color:#314d40}
+#pricing #original-plan .official-gold-intro strong{font-weight:850;color:#173f34}
+.shop-night #pricing #original-plan .official-tiers-head .official-gold-intro{color:#e6ecdb}
+.shop-night #pricing #original-plan .official-gold-intro strong{color:#ffe7aa}
