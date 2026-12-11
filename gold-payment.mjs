@@ -28,6 +28,30 @@ function button(text, action) {
   panel.append(b)
   return b
 }
+function checkingBadge() {
+  const badge=node('div','','gold-payment-checking')
+  const spinner=node('span','','gold-payment-spinner')
+  spinner.setAttribute('aria-hidden','true')
+  badge.append(spinner,node('span','Đang tự động kiểm tra thanh toán'))
+  return badge
+}
+function successMark() {
+  const mark=node('div','','gold-payment-success-mark')
+  mark.setAttribute('aria-hidden','true')
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+  const tick=document.createElementNS('http://www.w3.org/2000/svg','path')
+  svg.setAttribute('viewBox','0 0 24 24')
+  svg.setAttribute('fill','none')
+  tick.setAttribute('d','M5 12.5 10 17l9-10')
+  tick.setAttribute('pathLength','1')
+  tick.setAttribute('stroke','currentColor')
+  tick.setAttribute('stroke-width','2.75')
+  tick.setAttribute('stroke-linecap','round')
+  tick.setAttribute('stroke-linejoin','round')
+  svg.append(tick)
+  mark.append(svg)
+  return mark
+}
 function showSummary(plan,amount) {
   document.querySelector('#order-name').textContent='Locket Gold'
   document.querySelector('#order-duration').textContent=plan.slice(5)+' tháng'
@@ -111,6 +135,7 @@ function renderOrder(o,token) {
     if(o.state==='paid') {
       clearTimeout(poll)
       card('VietQR','Thanh toán thành công','Mã đơn '+o.orderCode)
+      panel.insertBefore(successMark(),panel.querySelector('h2'))
       const link=node('a','Liên hệ Zalo để kích hoạt Gold','gold-primary gold-contact')
       link.href='https://zalo.me/0369587039'
       link.target='_blank';link.rel='noopener noreferrer'
@@ -122,6 +147,7 @@ function renderOrder(o,token) {
       if(lastState!=='pending') {
         card('VietQR','Đơn đang chờ thanh toán','Mã đơn '+o.orderCode+' · '+format(o.amount))
         showPaymentMethods(true,true)
+        panel.append(checkingBadge())
         const q=window.qrcode(0,'M');q.addData(o.qr);q.make()
         const img=node('img');img.alt='Mã QR của đơn '+o.orderCode;img.src=q.createDataURL(7,28)
         const download=node('a');download.download='QR-'+o.orderCode+'.gif';download.href=img.src;download.append(img)
@@ -147,7 +173,10 @@ function renderOrder(o,token) {
       }
       lastState='pending'
     } else if(o.state==='review'){
-      card('VietQR','Đang đối soát','Chưa xác nhận đủ số tiền. Vui lòng không chuyển thêm khi chưa kiểm tra.')
+      if(lastState!=='review') {
+        card('VietQR','Đang đối soát','Chưa xác nhận đủ số tiền. Vui lòng không chuyển thêm khi chưa kiểm tra.')
+        panel.append(checkingBadge())
+      }
       lastState='review'
     } else {
       card('VietQR','Mã thanh toán không còn hiệu lực','Không quét lại mã cũ. Nếu đã chuyển tiền, hãy kiểm tra lại trạng thái đơn.')
