@@ -131,3 +131,26 @@
  #pricing #original-plan .official-tier-rail:focus-visible{outline:none}
  #pricing #original-plan .official-tier-rail{-webkit-tap-highlight-color:transparent}
 }
+
+/* Dedicated official Gold info dialog. Does not change Mod or #info. */
+#gold-upgrade-dialog{
+ --gold-dialog-bg:#fffcf4;--gold-dialog-ink:#261e12;--gold-dialog-muted:#674e24;--gold-dialog-tile:#fff0c6;--gold-dialog-border:#ecd59b;
+ box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:0;width:min(390px,calc(100% - 32px));max-width:none;max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;
+ border:0;border-radius:28px;background:var(--gold-dialog-bg);color:var(--gold-dialog-ink);box-shadow:0 18px 50px #3023124d;text-align:center
+}
+#gold-upgrade-dialog::backdrop{background:#211a13a6;backdrop-filter:none}
+#gold-upgrade-dialog[open]{animation:gold-dialog-in 180ms cubic-bezier(.2,.72,.3,1) both}
+@keyframes gold-dialog-in{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#gold-upgrade-dialog[open]{animation:none}}
+#gold-upgrade-dialog .gold-upgrade-panel{position:relative;padding:24px 20px 20px;margin:0}
+#gold-upgrade-dialog .gold-upgrade-close{position:absolute;inset:12px 12px auto auto;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer}
+#gold-upgrade-dialog .gold-upgrade-close:hover{background:var(--gold-dialog-tile)}
+#gold-upgrade-dialog .gold-upgrade-icon{display:block;margin:0 auto 10px;border-radius:14px;box-shadow:0 5px 14px #2b1b151f}
+#gold-upgrade-dialog h2{margin:0;font-size:24px;font-weight:900;line-height:1.16;outline:none}
+#gold-upgrade-dialog .gold-upgrade-term{display:inline-block;margin:7px 0 15px;padding:3px 10px;border-radius:999px;color:var(--gold-dialog-muted);background:var(--gold-dialog-tile);font-size:13px;font-weight:850}
+#gold-upgrade-dialog .gold-upgrade-note{padding:12px 14px;border:1px solid var(--gold-dialog-border);border-radius:15px;text-align:left;background:var(--gold-dialog-tile);color:var(--gold-dialog-ink);font-size:14px;line-height:1.45}
+#gold-upgrade-dialog .gold-upgrade-note p{margin:4px 0 0}
+#gold-upgrade-dialog .gold-upgrade-done{margin:14px 0 0;width:100%;min-height:46px;padding:9px 14px;border:0;border-radius:999px;background:#ffc526;color:#271a05;font-size:15px;font-weight:900;cursor:pointer}
+#gold-upgrade-dialog button:focus-visible{outline:2px solid var(--gold-dialog-muted);outline-offset:2px}
+#gold-upgrade-dialog button:active{transform:scale(.98)}
+.shop-night #gold-upgrade-dialog{--gold-dialog-bg:#27251f;--gold-dialog-ink:#fff6e1;--gold-dialog-muted:#ffe0a2;--gold-dialog-tile:#3a3223;--gold-dialog-border:#5d4d31}

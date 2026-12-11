@@ -107,13 +107,22 @@ if (one('#mod-plans') && new URLSearchParams(location.search).get('plan') === 't
   trial.scrollIntoView({block:'center',inline:'center'})
 }
 one('[aria-label="Scroll down"]')?.addEventListener('click', () => one('#shortcuts').scrollIntoView())
+const goldUpgrade = one('#gold-upgrade-dialog')
+function openGoldUpgrade(term) {
+  if (!goldUpgrade || goldUpgrade.open) return
+  goldUpgrade.querySelector('#gold-upgrade-term').textContent = term
+  goldUpgrade.showModal()
+}
+goldUpgrade?.addEventListener('click', event => {
+  if (event.target === goldUpgrade) goldUpgrade.close()
+})
 all('.plan button').forEach(button => {
   const plan = button.closest('.plan')
   const title = plan.querySelector('.pname')
   const product = title.dataset.plan
   button.addEventListener('click', async () => {
     if (button.classList.contains('official-upgrade-btn')) {
-      showInfo('Locket Gold · ' + plan.getAttribute('aria-label'), 'Web chưa mở đặt mua Gold. Bạn có thể mở app Locket để xem các gói và giá thực tế trên tài khoản của mình.')
+      openGoldUpgrade(plan.getAttribute('aria-label'))
       return
     }
     if (!product) {
