@@ -7,6 +7,12 @@ export async function goldOrderApi(payload) {
     headers:{Authorization:'Bearer '+key,apikey:key,'Content-Type':'application/json'},
     cache:'no-store',signal:AbortSignal.timeout(12000),body:JSON.stringify(payload)
   })
-  if (!response.ok) throw new Error('gold_order_unavailable')
-  return response.json()
+  const data=await response.json().catch(()=>null)
+  if (!response.ok || !data) {
+    const known=['invalid_promo','price_changed','order_conflict','rate_limit','gold_not_open']
+    const error=new Error('gold_order_unavailable')
+    error.code=known.includes(data?.error)?data.error:'unavailable'
+    throw error
+  }
+  return data
 }

@@ -1,0 +1,42 @@
+import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { recentMfa, ownerAllowed } from "./gates.mjs";
+
+const origin = "https://www.huuanh.shop";
+const headers = {
+  "Access-Control-Allow-Origin": origin,
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Cache-Control": "private, no-store",
+  "X-Content-Type-Options": "nosniff",
+};
+const reply = (data:unknown, status=200) => Response.json(data,{headers,status});
+const actions = new Set(["admin_snapshot","admin_users","admin_pricing","admin_credit","admin_wallet_state","admin_set_discount","admin_save_coupon","admin_deactivate_coupon"]);
+Deno.serve(async request => {
+  if (request.headers.get("Origin") !== origin) return reply({error:"not_found"},404);
+  if (request.method === "OPTIONS") return new Response(null,{headers});
+  if (request.method !== "POST") return reply({error:"not_found"},404);
+  const token=request.headers.get("Authorization")?.match(/^Bearer ([A-Za-z0-9_.-]{1,16384})$/i)?.[1];
+  if(!token) return reply({error:"not_found"},404);
+  const url=Deno.env.get("SUPABASE_URL"), key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if(!url||!key) return reply({error:"unavailable"},503);
+  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+  try {
+    const {data:{user},error}=await db.auth.getUser(token);
+    if(error||!ownerAllowed(user)) return reply({error:"not_found"},404);
+    const raw=await request.text();
+    if(raw.length>8192) return reply({error:"invalid_request"},400);
+    const body=JSON.parse(raw);
+    if(!body||typeof body!=="object"||!actions.has(body.action)) return reply({error:"invalid_request"},400);
+    // Decode MFA assurance only after the Auth server has validated this exact token.
+    const {action,...payload}=body;
+    const {data,error:operationError}=await db.rpc("owner_admin_op",{
+      p_actor:user!.id,p_action:action,p_data:payload,p_stepup:recentMfa(token,user!.id)
+    });
+    if(operationError) return reply({error:"unavailable"},503);
+    if(data?.error==="forbidden") return reply({error:"not_found"},404);
+    // Return typed business failures to the authorized console without leaking database details.
+    return reply(data??{error:"unavailable"});
+  } catch {
+    return reply({error:"unavailable"},503);
+  }
+});

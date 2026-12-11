@@ -4,10 +4,10 @@ import { checkout } from "./checkout-core.mjs";
 
 const store = "https://www.huuanh.shop";
 const allowed = new Set([store, "https://huuanh.shop", "https://payment.huuanh.shop"]);
-const columns = "request_id,checkout_token,order_code,plan,amount,expires_at,paid_at,wallet_paid_at,qr_claim_at,payment_link_id,qr,transfer_details";
+const columns = "request_id,checkout_token,order_code,plan,amount,list_amount,discount_amount,promo_requested,expires_at,paid_at,wallet_paid_at,qr_claim_at,payment_link_id,qr,transfer_details";
 const row = (o: any) => o && ({
   token:o.checkout_token, plan:o.plan, amount:o.amount, code:Number(o.order_code),
-  expiresAt:Date.parse(o.expires_at), paidAt:o.paid_at??o.wallet_paid_at, walletPaid:Boolean(o.wallet_paid_at),
+  baseAmount:o.list_amount,discountAmount:o.discount_amount,promo:o.promo_requested??null,expiresAt:Date.parse(o.expires_at), paidAt:o.paid_at??o.wallet_paid_at, walletPaid:Boolean(o.wallet_paid_at),
   payment:o.payment_link_id ? { id:o.payment_link_id, qr:o.qr, transfer:o.transfer_details } : null
 });
 Deno.serve(async req => {
@@ -25,9 +25,9 @@ Deno.serve(async req => {
     if(!url||!key||!clientId||!apiKey||!checksumKey) return reply({error:"unconfigured"},503);
     const db=createClient(url,key,{auth:{persistSession:false}});
     const payos=new PayOS({clientId,apiKey,checksumKey});
-    const {data:control,error:configError}=await db.from("gold_qr_checkout_control").select("enabled,wallet_enabled").eq("singleton",true).single();
+    const {data:control,error:configError}=await db.from("gold_qr_checkout_control").select("enabled,wallet_enabled,discounts_enabled").eq("singleton",true).single();
     if(configError || !control) throw new Error("control");
-    if(args?.action==="availability") return reply({enabled:control.enabled===true,walletEnabled:control.enabled===true && control.wallet_enabled===true});
+    if(args?.action==="availability") return reply({enabled:control.enabled===true,walletEnabled:control.enabled===true && control.wallet_enabled===true,discountsEnabled:control.discounts_enabled===true});
     const table=()=>db.from("gold_qr_orders");
     const find=async(token:string)=>{
       const {data,error}=await table().select(columns).eq("checkout_token",token).maybeSingle();
@@ -35,10 +35,15 @@ Deno.serve(async req => {
       return row(data);
     };
     const orders={
-      async reserve({requestId,plan,amount}:any){
-        const {data,error}=await db.rpc("reserve_gold_qr_order",{p_request:requestId,p_plan:plan,p_amount:amount}).maybeSingle();
+      async reserve({requestId,plan,promo,expectedAmount}:any){
+        const {data,error}=await db.rpc("reserve_gold_qr_order_v2",{p_request:requestId,p_plan:plan,p_coupon:promo,p_expected_amount:expectedAmount});
         if(error||!data) throw new Error("not_reserved");
-        return row(data);
+        return data.error?{error:data.error}:{order:row(data.order)};
+      },
+      async quote({plan,promo}:any){
+        const {data,error}=await db.rpc("gold_price_quote",{p_plan:plan,p_coupon:promo});
+        if(error||!data) throw new Error("quote_unavailable");
+        return data;
       },
       byToken:find,
       async ensurePayment(order:any, make:(x:any)=>Promise<{id:string,qr:string,transfer?:Record<string,string>}|null>){

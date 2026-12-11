@@ -1,4 +1,4 @@
-import {goldOrderApi as api} from './gold-order-client.mjs'
+import {goldOrderApi as api} from './gold-order-client.mjs?v=pricing-1'
 import {transferRows} from './transfer-details.mjs'
 
 const canonical='https://payment.huuanh.shop'
@@ -89,9 +89,9 @@ function chooseMethod(plan,amount,token,orderCode,walletEnabled) {
     : 'Locket Gold · '+plan.slice(5)+' tháng · '+format(amount))
   const {qr,wallet}=showPaymentMethods(false,false,walletEnabled)
   const requestId=token ? null
-    : history.state?.goldPlan===plan && tokenPattern.test(history.state.goldRequestId)
+    : history.state?.goldPlan===plan && history.state?.goldAmount===amount && tokenPattern.test(history.state.goldRequestId)
       ? history.state.goldRequestId : crypto.randomUUID()
-  if(!token) history.replaceState({goldPlan:plan,goldRequestId:requestId},'')
+  if(!token) history.replaceState({goldPlan:plan,goldAmount:amount,goldRequestId:requestId},'')
   const error=node('p','','gold-order-error')
   error.hidden=true
   const confirm=button('Xác nhận',async()=>{
@@ -102,9 +102,9 @@ function chooseMethod(plan,amount,token,orderCode,walletEnabled) {
     error.hidden=true
     try {
       if(!token){
-        const o=await api({action:'begin',plan,requestId})
+        const o=await api({action:'begin',plan,expectedAmount:amount,requestId})
         const hash=o.checkoutPath?.slice('/gold-payment.html#'.length)
-        if (o.plan!==plan||o.amount!==amount||!o.checkoutPath?.startsWith('/gold-payment.html#')||!tokenPattern.test(hash)) throw Error('order mismatch')
+        if (!validSummary(o)||o.plan!==plan||o.amount!==amount||!o.checkoutPath?.startsWith('/gold-payment.html#')||!tokenPattern.test(hash)) throw Error('order mismatch')
         token=hash
         history.replaceState(null,'','/gold-payment.html#'+token)
       }
@@ -116,7 +116,15 @@ function chooseMethod(plan,amount,token,orderCode,walletEnabled) {
       if(!validSummary(o)||o.plan!==plan||o.amount!==amount||(orderCode&&o.orderCode!==orderCode)||o.state==='choose')
         throw Error('order mismatch')
       renderOrder(o,token)
-    } catch {
+    } catch(e) {
+      if(!token && e.code==='price_changed'){
+        try{
+          const fresh=await api({action:'quote',plan})
+          if(!validPrice(fresh)||fresh.plan!==plan) throw Error('price')
+          chooseMethod(plan,fresh.amount,null,null,walletEnabled)
+          return
+        }catch{}
+      }
       confirm.disabled=false
       confirm.textContent='Xác nhận'
       error.textContent=useWallet?'Chưa mở được ví. Bạn có thể thử lại.':'Chưa tạo được mã QR. Bạn có thể thử lại, chưa cần chuyển khoản.'
@@ -131,7 +139,10 @@ function chooseMethod(plan,amount,token,orderCode,walletEnabled) {
   panel.append(error)
 }
 let poll,lastState='',reading=false
-const validSummary=o=>o&&Object.hasOwn(priceByPlan,o.plan)&&o.amount===priceByPlan[o.plan]&&typeof o.orderCode==='string'&&/^\d+$/.test(o.orderCode)
+const validPrice=o=>o&&Object.hasOwn(priceByPlan,o.plan)&&o.baseAmount===priceByPlan[o.plan]&&
+  Number.isSafeInteger(o.discountAmount)&&o.discountAmount>=0&&Number.isSafeInteger(o.amount)&&
+  o.amount>=2000&&o.amount===o.baseAmount-o.discountAmount
+const validSummary=o=>validPrice(o)&&typeof o.orderCode==='string'&&/^\d+$/.test(o.orderCode)
 function renderOrder(o,token) {
     clearTimeout(poll)
     showSummary(o.plan,o.amount)
@@ -213,8 +224,8 @@ if(tokenPattern.test(token)) {
 }
 else if(Object.hasOwn(priceByPlan,plan)){
   card('VietQR','Đang kiểm tra gói','')
-  api({action:'availability'}).then(r=>{
-    if(r.enabled===true) chooseMethod(plan,priceByPlan[plan],null,null,r.walletEnabled===true)
+  Promise.all([api({action:'availability'}),api({action:'quote',plan})]).then(([r,q])=>{
+    if(r.enabled===true && validPrice(q) && q.plan===plan) chooseMethod(plan,q.amount,null,null,r.walletEnabled===true)
     else card('VietQR','Gold chưa mở thanh toán','Chưa tạo đơn và không cần chuyển khoản.')
   }).catch(()=>card('VietQR','Chưa mở được trang thanh toán','Chưa tạo đơn và không cần chuyển khoản.'))
 }

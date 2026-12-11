@@ -117,61 +117,110 @@ const goldPaymentOrigin='https://payment.huuanh.shop'
 const goldPrices = {'gold-1':10000,'gold-3':25000,'gold-6':50000,'gold-12':85000}
 const goldPath = /^\/gold-payment\.html#[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
+const goldCurrency=n=>new Intl.NumberFormat('vi-VN').format(n)+'đ'
+const quoteValid=q=>q&&Object.hasOwn(goldPrices,q.plan)&&q.baseAmount===goldPrices[q.plan]&&
+  Number.isSafeInteger(q.amount)&&Number.isSafeInteger(q.discountAmount)&&q.discountAmount>=0&&
+  q.amount===q.baseAmount-q.discountAmount&&q.amount>=2000
+const getGoldApi=()=>import('/gold-order-client.mjs?v=pricing-1').then(m=>m.goldOrderApi)
+if(one('#original-plan')) {
+  // A failed catalog lookup leaves list prices alone; the modal always loads a fresh quote.
+  getGoldApi().then(api=>api({action:'catalog'})).then(({plans})=>{
+    if(!Array.isArray(plans)) return
+    for(const q of plans){
+      if(!quoteValid(q)||q.discountAmount===0) continue
+      const card=one('[data-gold-plan="'+q.plan+'"]')?.closest('.plan')
+      if(!card) continue
+      const price=card.querySelector('.price')
+      price.textContent=goldCurrency(q.amount)
+      price.setAttribute('aria-label',q.amount+' đồng')
+      card.querySelector('.official-tier-price-note').textContent='Giá gốc '+goldCurrency(q.baseAmount)+' · Giảm '+goldCurrency(q.discountAmount)
+    }
+  }).catch(()=>{})
+}
+
 function openGoldUpgrade(term,plan,price) {
   if (!goldUpgrade || goldUpgrade.open || !Object.hasOwn(goldPrices,plan)) return
   const confirm=goldUpgrade.querySelector('#gold-checkout-start')
   const error=goldUpgrade.querySelector('#gold-modal-error')
-  const key=Symbol()
-  goldUpgrade.checkoutRequest=key
+  const input=goldUpgrade.querySelector('#gold-promo-code')
+  const apply=goldUpgrade.querySelector('#gold-promo-check')
+  const status=goldUpgrade.querySelector('#gold-promo-status')
+  const priceNode=goldUpgrade.querySelector('#gold-upgrade-price')
+  const key=Symbol();goldUpgrade.checkoutRequest=key
+  const current=()=>goldUpgrade.open&&goldUpgrade.checkoutRequest===key
+  const code=()=>input.value.trim().toUpperCase()
+  let quote=null, count=0, submitting=false
   goldUpgrade.querySelector('#gold-upgrade-term').textContent=term
-  goldUpgrade.querySelector('#gold-upgrade-price').textContent=price
-  goldUpgrade.querySelector('#gold-promo-code').value=''
-  goldUpgrade.querySelector('#gold-promo-status').textContent=''
-  confirm.disabled=false
+  input.value=''; status.textContent=''; error.textContent='';priceNode.textContent=price
   confirm.textContent='Xác nhận và tạo đơn'
-  error.textContent=''
-  confirm.onclick=async()=>{
-    if(confirm.disabled || !goldUpgrade.open || goldUpgrade.checkoutRequest!==key) return
-    confirm.disabled=true
-    confirm.textContent='Đang tạo đơn…'
-    error.textContent=''
+  apply.disabled=input.disabled=false
+  async function reload(notice=''){
+    const promo=code()
+    const version=++count
+    quote=null;confirm.disabled=true
+    error.textContent='';status.textContent='Đang kiểm tra giá…'
     try {
-      const {goldOrderApi}=await import('/gold-order-client.mjs')
-      if(!goldUpgrade.open || goldUpgrade.checkoutRequest!==key) return
-      let pending=goldPending.get(plan)
-      if(!pending || Date.now()-pending.at>14*60*1000){
-        pending={id:crypto.randomUUID(),at:Date.now()}
-        goldPending.set(plan,pending)
-      }
-      const order=await goldOrderApi({action:'begin',plan,requestId:pending.id})
-      if(order.plan!==plan||order.amount!==goldPrices[plan]||!goldPath.test(order.checkoutPath))
-        throw new Error('gold_order_mismatch')
-      if(!goldUpgrade.open||goldUpgrade.checkoutRequest!==key) return
-      location.assign(goldPaymentOrigin+order.checkoutPath)
-      goldPending.delete(plan)
-    } catch {
-      if(!goldUpgrade.open||goldUpgrade.checkoutRequest!==key) return
+      const api=await getGoldApi()
+      const q=await api({action:'quote',plan,promo:promo||null})
+      if(!current()||version!==count||code()!==promo) return
+      if(!quoteValid(q)||q.plan!==plan||(q.promo??'')!==promo) throw Error('quote')
+      quote=q;priceNode.textContent=goldCurrency(q.amount)
+      status.textContent=notice||(q.discountAmount
+        ? 'Giảm '+goldCurrency(q.discountAmount)+(q.applied==='plan'&&promo?' · Đã chọn ưu đãi tốt hơn':'')
+        : '')
       confirm.disabled=false
+    } catch(e) {
+      if(!current()||version!==count||code()!==promo) return
+      status.textContent=''
+      error.textContent=e.code==='invalid_promo'
+        ? 'Mã không dùng được. Xóa mã để xem giá không áp dụng mã.'
+        : 'Chưa kiểm tra được giá. Bấm Áp dụng để thử lại.'
+    }
+  }
+  apply.onclick=()=>reload()
+  input.oninput=()=>{
+    ++count;quote=null;confirm.disabled=true
+    error.textContent='';status.textContent=code()?'Bấm Áp dụng để kiểm tra mã.':''
+    if(!code()) reload()
+  }
+  input.onkeydown=event=>{
+    if(event.key==='Enter'&&!event.isComposing) {event.preventDefault();if(!submitting) reload()}
+  }
+  confirm.onclick=async()=>{
+    if(confirm.disabled||submitting||!current()||!quote||(quote.promo??'')!==code()) return
+    submitting=true;confirm.disabled=apply.disabled=input.disabled=true
+    confirm.textContent='Đang tạo đơn…';error.textContent=''
+    const chosen=quote
+    const quoteKey=plan+'|'+(chosen.promo??'')+'|'+chosen.amount
+    try {
+      const api=await getGoldApi()
+      if(!current()) return
+      let pending=goldPending.get(quoteKey)
+      if(!pending||Date.now()-pending.at>14*60*1000){
+        pending={id:crypto.randomUUID(),at:Date.now()};goldPending.set(quoteKey,pending)
+      }
+      const order=await api({action:'begin',plan,promo:chosen.promo,expectedAmount:chosen.amount,requestId:pending.id})
+      if(!quoteValid(order)||order.plan!==plan||order.amount!==chosen.amount||!goldPath.test(order.checkoutPath))
+        throw Error('gold_order_mismatch')
+      if(!current()) return
+      location.assign(goldPaymentOrigin+order.checkoutPath)
+      goldPending.delete(quoteKey)
+      return
+    } catch(e) {
+      if(!current()) return
+      submitting=false;input.disabled=apply.disabled=false
       confirm.textContent='Xác nhận và tạo đơn'
-      error.textContent='Chưa mở được trang thanh toán. Bạn có thể thử lại, chưa cần chuyển khoản.'
+      if(e.code==='price_changed'||e.code==='invalid_promo'){
+        goldPending.delete(quoteKey)
+        reload('Giá đã cập nhật. Kiểm tra lại rồi bấm xác nhận.')
+      }else{
+        confirm.disabled=false
+        error.textContent='Chưa mở được trang thanh toán. Bạn có thể thử lại, chưa cần chuyển khoản.'
+      }
     }
   }
   goldUpgrade.showModal()
-}
-if(goldUpgrade) {
-  const promoInput=goldUpgrade.querySelector('#gold-promo-code')
-  const promoStatus=goldUpgrade.querySelector('#gold-promo-status')
-  function checkGoldPromo() {
-    promoStatus.textContent=promoInput.value.trim()
-      ? 'Hiện chưa có mã giảm giá áp dụng cho Gold. Giá gói không đổi.'
-      : 'Nhập mã giảm giá trước khi áp dụng.'
-    if(!promoInput.value.trim()) promoInput.focus()
-  }
-  goldUpgrade.querySelector('#gold-promo-check').addEventListener('click',checkGoldPromo)
-  promoInput.addEventListener('input',()=>{promoStatus.textContent=''})
-  promoInput.addEventListener('keydown',event=>{
-    if(event.key==='Enter'&&!event.isComposing) {event.preventDefault();checkGoldPromo()}
-  })
+  reload()
 }
 goldUpgrade?.addEventListener('click', event => {
   if (event.target === goldUpgrade) goldUpgrade.close()

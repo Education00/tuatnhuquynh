@@ -642,6 +642,7 @@ client.auth.onAuthStateChange((event,session) => {
   if (event === 'PASSWORD_RECOVERY' && session) sessionStorage.setItem(resetKey,session.user.id)
   if (event === 'SIGNED_OUT') {
     document.querySelector('#ha-private-dialog')?.remove()
+    document.querySelector('.ha-admin')?.haAdminClose?.()
     try {sessionStorage.removeItem(checkoutIntentKey)} catch {}
     show('email')
   }
@@ -709,7 +710,9 @@ async function loadWallet(reconcile = false) {
     const balance = unwrap(await client.rpc('my_wallet_balance'))
     const {data:debits} = await client.from('gold_wallet_debits').select('order_code,amount,created_at')
       .eq('user_id',owner).order('created_at',{ascending:false}).limit(30)
-    const movements = list.concat((debits??[]).map(row=>({...row,debit:true})))
+    const {data:credits} = await client.from('gold_wallet_admin_credits').select('id,amount,created_at')
+      .eq('user_id',owner).order('created_at',{ascending:false}).limit(30)
+    const movements = list.concat((debits??[]).map(row=>({...row,debit:true})),(credits??[]).map(row=>({...row,credit:true})))
       .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).slice(0,30)
     if (!current()) return
     haText('[data-wallet-balance]',walletMoney(balance))
@@ -718,9 +721,9 @@ async function loadWallet(reconcile = false) {
     for (const row of movements) {
       const entry = document.createElement('div'), title = document.createElement('strong'), detail = document.createElement('small')
       entry.className = 'wallet-entry'
-      const pending = !row.debit && !row.paid_at && Date.parse(row.expires_at) > Date.now()
-      title.textContent = row.debit ? '−'+walletMoney(row.amount)+' · Thanh toán Locket Gold' : walletMoney(row.amount) + ' · ' + (row.paid_at ? 'Đã cộng vào ví' : pending ? 'Chờ thanh toán' : 'Đã đóng')
-      detail.textContent = '#' + row.order_code + ' · ' + new Date(row.created_at).toLocaleString('vi-VN')
+      const pending = !row.debit && !row.credit && !row.paid_at && Date.parse(row.expires_at) > Date.now()
+      title.textContent = row.credit ? '+'+walletMoney(row.amount)+' · Số dư được cộng' : row.debit ? '−'+walletMoney(row.amount)+' · Thanh toán Locket Gold' : walletMoney(row.amount) + ' · ' + (row.paid_at ? 'Đã cộng vào ví' : pending ? 'Chờ thanh toán' : 'Đã đóng')
+      detail.textContent = (row.credit ? '' : '#' + row.order_code + ' · ') + new Date(row.created_at).toLocaleString('vi-VN')
       entry.append(title,detail)
       const url = checkoutAddress(row.checkout_url)
       if (pending && url) {
@@ -792,19 +795,78 @@ async function openOwnerConsole() {
   const owner=user?.id
   if (!owner || user.app_metadata?.role!=='admin' || user.app_metadata?.owner_console!==true || !user.email_confirmed_at) return
   try {
-    const snapshot=await privateAction('admin_snapshot')
-    if (user?.id!==owner || stage!=='profile') return
-    const {body}=privateDialog('Quản trị đơn Gold và Ví')
-    for (const [title,items,isTopup] of [['Đơn Gold gần đây',snapshot.orders,false],['Nạp ví gần đây',snapshot.topups,true]]) {
-      body.append(privateElement('h3',title))
-      const list=privateElement('ul')
-      for (const row of items??[]) {
-        const status=row.wallet_paid_at?'Đã trả bằng Ví':row.paid_at?(isTopup?'Đã nạp':'Đã trả bằng QR'):'Chưa thanh toán'
-        list.append(privateElement('li',String(row.order_code)+' · '+walletMoney(row.amount)+' · '+status))
+    const invoke=async(action,body={})=>{
+      if(user?.id!==owner || stage!=='profile') throw Error('Phiên quản trị đã đóng')
+      const {data,error}=await client.functions.invoke('owner-admin',{body:{action,...body}})
+      if(error) throw Error('Không thể tải khu quản trị. Vui lòng thử lại.')
+      if(data?.error) {
+        const messages={mfa_required:'Xác minh 2 bước để thực hiện thao tác này.',duplicate_coupon:'Mã này đã tồn tại.',invalid_coupon:'Kiểm tra mã, mức giảm, số lượt và ngày hết hạn.',request_conflict:'Yêu cầu không trùng giao dịch trước đó.',user_not_found:'Không tìm thấy tài khoản đã xác minh.',invalid_amount:'Số tiền phải từ 1 đến 10.000.000đ.',invalid_reason:'Nhập lý do từ 5 đến 240 ký tự.'}
+        throw Object.assign(Error(messages[data.error]??'Thao tác chưa được lưu. Vui lòng kiểm tra lại.'),{code:data.error})
       }
-      body.append(list.childElementCount?list:privateElement('p','Chưa có giao dịch'))
+      return data
     }
-  } catch { /* Do not render admin content before server authorization. */ }
+    const snapshot=await invoke('admin_snapshot')
+    if (user?.id!==owner || stage!=='profile') return
+    const {launchAdmin}=await import('/tai-khoan/owner-admin.mjs?v=1')
+    if (user?.id!==owner || stage!=='profile') return
+    await launchAdmin({invoke,email:user.email,snapshot,mfa:verifyOwnerTotp,onClose:()=>location.replace('/tai-khoan/')})
+  } catch {
+    if(user?.id===owner && stage==='profile'){
+      const {body}=privateDialog('Chưa mở được khu quản trị')
+      body.append(privateElement('p','Tải lại trang hoặc đăng nhập lại bằng đúng tài khoản quản trị.'))
+    }
+  }
+}
+function verifyOwnerTotp(){
+  return new Promise((resolve)=>{
+    const {dialog,body}=privateDialog('Xác minh 2 bước')
+    dialog.addEventListener('close',()=>resolve(false),{once:true})
+    const note=privateElement('p','Dùng ứng dụng xác thực để tiếp tục.')
+    note.setAttribute('aria-live','polite')
+    const start=privateElement('button','Bắt đầu xác minh')
+    start.type='button';start.className='btn btn-primary'
+    body.append(note,start)
+    start.onclick=async()=>{
+      start.disabled=true
+      try{
+        const {data:listed,error:listError}=await client.auth.mfa.listFactors()
+        if(listError) throw listError
+        let factor=listed.totp?.find(f=>f.status==='verified')?.id
+        if(!factor){
+          const {data,error}=await client.auth.mfa.enroll({factorType:'totp',issuer:'Ha Account',friendlyName:'Quản trị Ha Account'})
+          if(error||!data?.id||!data?.totp?.secret) throw Error('setup')
+          factor=data.id
+          note.textContent='Thêm khóa này vào ứng dụng xác thực của anh, rồi nhập mã 6 số. Không chia sẻ khóa hay mã.'
+          const key=privateElement('code',data.totp.secret)
+          key.style.overflowWrap='anywhere'
+          body.append(key)
+        }else note.textContent='Nhập mã 6 số từ ứng dụng xác thực.'
+        if(!dialog.open) return
+        const form=privateElement('form')
+        const input=privateElement('input')
+        input.inputMode='numeric';input.autocomplete='one-time-code';input.maxLength=6;input.required=true;input.pattern='[0-9]{6}'
+        input.setAttribute('aria-label','Mã xác thực 6 số')
+        const submit=privateElement('button','Xác minh')
+        submit.className='btn btn-primary';submit.type='submit'
+        form.append(input,submit);body.append(form);start.remove();input.focus()
+        form.onsubmit=async event=>{
+          event.preventDefault();if(submit.disabled) return
+          submit.disabled=true
+          try {
+            const {error}=await client.auth.mfa.challengeAndVerify({factorId:factor,code:input.value})
+            if(error) throw error
+            resolve(true);dialog.close()
+          } catch {
+            note.textContent='Không xác minh được mã. Anh thử mã mới trong ứng dụng xác thực.'
+            submit.disabled=false
+          }
+        }
+      }catch{
+        if(dialog.open) note.textContent='Chưa bắt đầu được xác minh 2 bước. Anh thử lại.'
+        start.disabled=false
+      }
+    }
+  })
 }
 function openGoldWallet() {
   const token=goldWalletToken
@@ -838,6 +900,7 @@ function openGoldWallet() {
       quote=await privateAction('gold_quote',{token})
       if(!current()) return
       if(quote.state==='paid'){location.replace(checkout);return}
+      if(quote.state==='wallet_frozen'){note.textContent='Ví đang tạm khóa. Anh có thể quay lại để chọn QR.';return}
       if(quote.state!=='ready'){note.textContent='Đơn không còn dùng được với Ví. Hãy quay lại trang thanh toán.';return}
       const valid=Object.hasOwn({'gold-1':1,'gold-3':1,'gold-6':1,'gold-12':1},quote.plan)
         && Number.isSafeInteger(quote.amount) && Number.isSafeInteger(Number(quote.balance))
@@ -858,7 +921,7 @@ function openGoldWallet() {
       const result=await privateAction('gold_pay',{token})
       if(!current()) return
       if(result.state==='paid'){location.replace(checkout);return}
-      note.textContent=result.state==='insufficient'?'Số dư không đủ. Vui lòng nạp thêm.':'Không thể trả đơn này bằng Ví. Vui lòng quay lại trang thanh toán.'
+      note.textContent=result.state==='wallet_frozen'?'Ví đang tạm khóa thanh toán. Bạn có thể quay lại chọn QR.':result.state==='insufficient'?'Số dư không đủ. Vui lòng nạp thêm.':'Không thể trả đơn này bằng Ví. Vui lòng quay lại trang thanh toán.'
     } catch {if(current()) note.textContent='Chưa kiểm tra được kết quả. Bấm Cập nhật số dư để xem lại trước khi thử tiếp.'}
     finally {busy=false;refresh.disabled=false}
   }

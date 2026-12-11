@@ -53,6 +53,9 @@ Deno.serve(async req => {
       if (order.paid_at || order.qr_claim_at || Date.parse(order.expires_at)<=Date.now()) return reply({state:"unavailable"});
       const {data:balance,error} = await c.db.rpc("my_wallet_balance_for_service",{p_owner:user.id});
       if (error) return reply({},503);
+      const {data:restriction,error:restrictionError}=await c.db.from("gold_wallet_restrictions").select("frozen").eq("user_id",user.id).maybeSingle();
+      if(restrictionError) return reply({},503);
+      if(restriction?.frozen) return reply({state:"wallet_frozen"});
       return reply({state:"ready",plan:order.plan,amount:order.amount,code:order.order_code,balance});
     }
     const table = c.db.from("wallet_topups");
@@ -74,6 +77,9 @@ Deno.serve(async req => {
       return reply({ok:true});
     }
     if (body.action !== "create" || !Number.isInteger(body.amount) || body.amount < 10000 || body.amount > 10000000) return reply({}, 400);
+    const {data:restriction,error:restrictionError}=await c.db.from("gold_wallet_restrictions").select("frozen").eq("user_id",user.id).maybeSingle();
+    if(restrictionError) return reply({},503);
+    if(restriction?.frozen) return reply({error:"wallet_frozen"},403);
     const { data: row, error: reserveError } = await c.db.rpc("reserve_wallet_topup", {owner_id:user.id, requested_amount:body.amount}).single();
     if (reserveError) return reply({}, reserveError.message.includes("topup_rate_limit") ? 429 : 503);
     if (row.checkout_url) return reply({url:row.checkout_url});

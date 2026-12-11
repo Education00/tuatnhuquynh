@@ -15,20 +15,42 @@ const fail = (status,error)=>body(status,{error})
   is required; the router never calls the Mod order API.
 */
 export function checkout({orders, provider, enabled = false, now = Date.now}) {
-  const summary = o => ({orderCode:String(o.code),plan:o.plan,amount:o.amount,months:catalog[o.plan].months})
+  const summary = o => ({orderCode:String(o.code),plan:o.plan,baseAmount:o.baseAmount,discountAmount:o.discountAmount,amount:o.amount,months:catalog[o.plan].months})
   const receipt = o => body(200,{...summary(o),state:'paid',method:o.walletPaid?'wallet':'qr',support})
-  const validOrder = o => o && validPlan(o.plan) && catalog[o.plan].amount===o.amount &&
+  const validOrder = o => o && validPlan(o.plan) && catalog[o.plan].amount===o.baseAmount &&
+    Number.isSafeInteger(o.amount)&&Number.isSafeInteger(o.discountAmount)&&o.amount>=2000&&
+    o.discountAmount>=0&&o.amount===o.baseAmount-o.discountAmount &&
     Number.isSafeInteger(o.code) && o.code>0 && uuid.test(o.token)
   return async function handle(a) {
-    if (!a || !['begin','read','confirm_qr'].includes(a.action)) return fail(400,'invalid_action')
+    if (!a || !['begin','quote','catalog','read','confirm_qr'].includes(a.action)) return fail(400,'invalid_action')
     if (!enabled && a.action!=='read') return fail(503,'gold_not_open')
     try {
-      if (a.action==='begin') {
-        if (!validPlan(a.plan)||typeof a.requestId!=='string'||!uuid.test(a.requestId))
+      if(a.action==='catalog') {
+        const plans=await Promise.all(Object.keys(catalog).map(plan=>orders.quote({plan,promo:null})))
+        if(plans.some(q=>!q||q.error)) throw Error('quote_unavailable')
+        return body(200,{plans})
+      }
+      if (a.action==='begin'||a.action==='quote') {
+        if (!validPlan(a.plan)||(a.promo!=null&&(typeof a.promo!=='string'||a.promo.length>40)))
           return fail(400,'invalid_order')
-        const spec=catalog[a.plan]
-        const o=await orders.reserve({requestId:a.requestId,plan:a.plan,amount:spec.amount})
-        if (!validOrder(o)||o.plan!==a.plan) return fail(409,'order_conflict')
+        const promo=a.promo?.trim().toUpperCase()||null
+        if(a.action==='quote'){
+          const q=await orders.quote({plan:a.plan,promo})
+          if(q?.error==='invalid_promo'||q?.error==='invalid_plan') return fail(400,q.error)
+          if(!q||q.error||q.plan!==a.plan) throw new Error('quote_unavailable')
+          return body(200,q)
+        }
+        if (typeof a.requestId!=='string'||!uuid.test(a.requestId)||
+            (a.expectedAmount!=null&&(!Number.isSafeInteger(a.expectedAmount)||a.expectedAmount<2000||a.expectedAmount>85000)))
+          return fail(400,'invalid_order')
+        const res=await orders.reserve({requestId:a.requestId,plan:a.plan,promo,expectedAmount:a.expectedAmount??null})
+        if(res?.error){
+          const statuses={invalid_promo:400,invalid_plan:400,price_changed:409,order_conflict:409,rate_limit:429,gold_not_open:503}
+          if(Object.hasOwn(statuses,res.error)) return fail(statuses[res.error],res.error)
+          throw new Error('not_reserved')
+        }
+        const o=res?.order
+        if(!validOrder(o)||o.plan!==a.plan||o.promo!==promo) return fail(409,'order_conflict')
         return body(200,{...summary(o),checkoutPath:'/gold-payment.html#'+o.token})
       }
       if (typeof a.token!=='string'||!uuid.test(a.token)) return fail(400,'invalid_token')
