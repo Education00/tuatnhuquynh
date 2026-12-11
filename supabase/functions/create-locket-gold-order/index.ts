@@ -4,10 +4,10 @@ import { checkout } from "./checkout-core.mjs";
 
 const store = "https://www.huuanh.shop";
 const allowed = new Set([store, "https://huuanh.shop", "https://payment.huuanh.shop"]);
-const columns = "request_id,checkout_token,order_code,plan,amount,expires_at,paid_at,qr_claim_at,payment_link_id,qr,transfer_details";
+const columns = "request_id,checkout_token,order_code,plan,amount,expires_at,paid_at,wallet_paid_at,qr_claim_at,payment_link_id,qr,transfer_details";
 const row = (o: any) => o && ({
   token:o.checkout_token, plan:o.plan, amount:o.amount, code:Number(o.order_code),
-  expiresAt:Date.parse(o.expires_at), paidAt:o.paid_at,
+  expiresAt:Date.parse(o.expires_at), paidAt:o.paid_at??o.wallet_paid_at, walletPaid:Boolean(o.wallet_paid_at),
   payment:o.payment_link_id ? { id:o.payment_link_id, qr:o.qr, transfer:o.transfer_details } : null
 });
 Deno.serve(async req => {
@@ -25,9 +25,9 @@ Deno.serve(async req => {
     if(!url||!key||!clientId||!apiKey||!checksumKey) return reply({error:"unconfigured"},503);
     const db=createClient(url,key,{auth:{persistSession:false}});
     const payos=new PayOS({clientId,apiKey,checksumKey});
-    const {data:control,error:configError}=await db.from("gold_qr_checkout_control").select("enabled").eq("singleton",true).single();
+    const {data:control,error:configError}=await db.from("gold_qr_checkout_control").select("enabled,wallet_enabled").eq("singleton",true).single();
     if(configError || !control) throw new Error("control");
-    if(args?.action==="availability") return reply({enabled:control.enabled===true});
+    if(args?.action==="availability") return reply({enabled:control.enabled===true,walletEnabled:control.enabled===true && control.wallet_enabled===true});
     const table=()=>db.from("gold_qr_orders");
     const find=async(token:string)=>{
       const {data,error}=await table().select(columns).eq("checkout_token",token).maybeSingle();
@@ -43,7 +43,7 @@ Deno.serve(async req => {
       byToken:find,
       async ensurePayment(order:any, make:(x:any)=>Promise<{id:string,qr:string,transfer?:Record<string,string>}|null>){
         const {data,error}=await table().update({qr_claim_at:new Date().toISOString()}).eq("checkout_token",order.token)
-          .is("qr_claim_at",null).is("payment_link_id",null).gt("expires_at",new Date().toISOString()).select(columns).maybeSingle();
+          .is("qr_claim_at",null).is("payment_link_id",null).is("wallet_paid_at",null).gt("expires_at",new Date().toISOString()).select(columns).maybeSingle();
         if(error) throw error;
         if(!data) {
           const latest=await find(order.token);
@@ -69,7 +69,7 @@ Deno.serve(async req => {
       get(id:string){return payos.paymentRequests.get(id);}
     };
     const result=await checkout({orders,provider,enabled:control.enabled===true})(args);
-    return reply(result.data,result.status);
+    return reply(result.data.state==="choose" ? {...result.data,walletEnabled:control.enabled===true && control.wallet_enabled===true} : result.data,result.status);
   } catch {
     return reply({error:"payment_unavailable"},503);
   }

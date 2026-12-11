@@ -58,13 +58,13 @@ function showSummary(plan,amount) {
   document.querySelector('#order-price').textContent=format(amount)
   document.querySelector('#order-summary').hidden=false
 }
-function showPaymentMethods(selected=false,locked=false){
+function showPaymentMethods(selected=false,locked=false,walletEnabled=false){
   const methods=node('fieldset','','gold-payment-methods')
   methods.append(node('legend','Phương thức thanh toán'))
-  let qr
+  const radios={}
   for(const [value,title,subtitle,available] of [
     ['qr','Mã QR','Chuyển khoản VietQR',true],
-    ['wallet','Ví số dư','Chưa mở',false]
+    ['wallet','Ví số dư',walletEnabled?'Dùng số dư Ha Account':'Chưa mở',walletEnabled]
   ]){
     const label=node('label','','gold-payment-method')
     const radio=node('input')
@@ -72,22 +72,22 @@ function showPaymentMethods(selected=false,locked=false){
     radio.name='gold-payment-method'
     radio.value=value
     radio.disabled=locked||!available
-    radio.checked=selected&&available
-    if(available) qr=radio
+    radio.checked=selected&&value==='qr'
+    radios[value]=radio
     const copy=node('span')
     copy.append(node('strong',title),node('small',subtitle))
     label.append(radio,copy)
     methods.append(label)
   }
   panel.append(methods)
-  return qr
+  return radios
 }
-function chooseMethod(plan,amount,token,orderCode) {
+function chooseMethod(plan,amount,token,orderCode,walletEnabled) {
   showSummary(plan,amount)
   card('Thanh toán','Thông tin thanh toán',orderCode
     ? 'Mã đơn '+orderCode+' · '+format(amount)
     : 'Locket Gold · '+plan.slice(5)+' tháng · '+format(amount))
-  const qr=showPaymentMethods()
+  const {qr,wallet}=showPaymentMethods(false,false,walletEnabled)
   const requestId=token ? null
     : history.state?.goldPlan===plan && tokenPattern.test(history.state.goldRequestId)
       ? history.state.goldRequestId : crypto.randomUUID()
@@ -95,9 +95,10 @@ function chooseMethod(plan,amount,token,orderCode) {
   const error=node('p','','gold-order-error')
   error.hidden=true
   const confirm=button('Xác nhận',async()=>{
-    if(!qr.checked||confirm.disabled) return
+    if((!qr.checked&&!wallet.checked)||confirm.disabled) return
     confirm.disabled=true
-    confirm.textContent='Đang tạo mã QR…'
+    const useWallet=wallet.checked && walletEnabled
+    confirm.textContent=useWallet?'Đang mở ví…':'Đang tạo mã QR…'
     error.hidden=true
     try {
       if(!token){
@@ -107,6 +108,10 @@ function chooseMethod(plan,amount,token,orderCode) {
         token=hash
         history.replaceState(null,'','/gold-payment.html#'+token)
       }
+      if(useWallet){
+        location.assign('https://www.huuanh.shop/tai-khoan/#goldWallet='+token)
+        return
+      }
       const o=await api({action:'confirm_qr',token})
       if(!validSummary(o)||o.plan!==plan||o.amount!==amount||(orderCode&&o.orderCode!==orderCode)||o.state==='choose')
         throw Error('order mismatch')
@@ -114,12 +119,15 @@ function chooseMethod(plan,amount,token,orderCode) {
     } catch {
       confirm.disabled=false
       confirm.textContent='Xác nhận'
-      error.textContent='Chưa tạo được mã QR. Bạn có thể thử lại, chưa cần chuyển khoản.'
+      error.textContent=useWallet?'Chưa mở được ví. Bạn có thể thử lại.':'Chưa tạo được mã QR. Bạn có thể thử lại, chưa cần chuyển khoản.'
       error.hidden=false
     }
   })
   confirm.disabled=true
-  qr.addEventListener('change',()=>{confirm.disabled=!qr.checked})
+  for(const radio of [qr,wallet]) radio.addEventListener('change',()=>{
+    confirm.disabled=!qr.checked&&!wallet.checked
+    confirm.textContent=wallet.checked?'Tiếp tục với Ví':'Xác nhận'
+  })
   panel.append(error)
 }
 let poll,lastState='',reading=false
@@ -129,12 +137,12 @@ function renderOrder(o,token) {
     showSummary(o.plan,o.amount)
     if(o.state==='choose') {
       lastState='choose'
-      chooseMethod(o.plan,o.amount,token,o.orderCode)
+      chooseMethod(o.plan,o.amount,token,o.orderCode,o.walletEnabled===true)
       return
     }
     if(o.state==='paid') {
       clearTimeout(poll)
-      card('VietQR','Thanh toán thành công','Mã đơn '+o.orderCode)
+      card(o.method==='wallet'?'Ví số dư':'VietQR','Thanh toán thành công','Mã đơn '+o.orderCode)
       panel.insertBefore(successMark(),panel.querySelector('h2'))
       const link=node('a','Liên hệ Zalo để kích hoạt Gold','gold-primary gold-contact')
       link.href='https://zalo.me/0369587039'
@@ -206,7 +214,7 @@ if(tokenPattern.test(token)) {
 else if(Object.hasOwn(priceByPlan,plan)){
   card('VietQR','Đang kiểm tra gói','')
   api({action:'availability'}).then(r=>{
-    if(r.enabled===true) chooseMethod(plan,priceByPlan[plan],null,null)
+    if(r.enabled===true) chooseMethod(plan,priceByPlan[plan],null,null,r.walletEnabled===true)
     else card('VietQR','Gold chưa mở thanh toán','Chưa tạo đơn và không cần chuyển khoản.')
   }).catch(()=>card('VietQR','Chưa mở được trang thanh toán','Chưa tạo đơn và không cần chuyển khoản.'))
 }

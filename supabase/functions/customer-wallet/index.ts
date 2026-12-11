@@ -20,6 +20,41 @@ Deno.serve(async req => {
     const { data: { user }, error } = await c.db.auth.getUser(token);
     if (error || !user) return reply({}, 401);
     const body = await req.json().catch(() => ({}));
+    if (["admin_snapshot","gold_quote","gold_pay"].includes(body.action) && req.headers.get("Origin") !== "https://www.huuanh.shop") return reply({},404);
+    if (body.action === "admin_snapshot") {
+      if (user.app_metadata?.role !== "admin" || user.app_metadata?.owner_console !== true || !user.email_confirmed_at) return reply({}, 404);
+      const [topups, orders] = await Promise.all([
+        c.db.from("wallet_topups").select("order_code,amount,created_at,paid_at").order("created_at",{ascending:false}).limit(30),
+        c.db.from("gold_qr_orders").select("order_code,plan,amount,created_at,paid_at,wallet_paid_at").order("created_at",{ascending:false}).limit(30)
+      ]);
+      if (topups.error || orders.error) return reply({},503);
+      return reply({topups:topups.data,orders:orders.data});
+    }
+    if (body.action === "gold_quote" || body.action === "gold_pay") {
+      if (!user.email_confirmed_at || !/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(body.token??"")) return reply({},400);
+      if (body.action === "gold_pay") {
+        const {data,error} = await c.db.rpc("pay_gold_from_wallet",{p_token:body.token,p_owner:user.id});
+        if (error) return reply({},503);
+        return reply(data);
+      }
+      const {data:control,error:controlError} = await c.db.from("gold_qr_checkout_control").select("enabled,wallet_enabled").eq("singleton",true).single();
+      if (controlError) return reply({},503);
+      if (!control?.enabled || !control?.wallet_enabled) return reply({state:"disabled"});
+      const {data:order,error:orderError} = await c.db.from("gold_qr_orders")
+        .select("order_code,plan,amount,paid_at,wallet_paid_at,qr_claim_at,expires_at")
+        .eq("checkout_token",body.token).maybeSingle();
+      if (orderError) return reply({},503);
+      if (!order) return reply({state:"unavailable"});
+      if (order.wallet_paid_at) {
+        const {data:receipt,error} = await c.db.from("gold_wallet_debits").select("order_code").eq("order_code",order.order_code).eq("user_id",user.id).maybeSingle();
+        if (error) return reply({},503);
+        return reply({state:receipt?"paid":"unavailable"});
+      }
+      if (order.paid_at || order.qr_claim_at || Date.parse(order.expires_at)<=Date.now()) return reply({state:"unavailable"});
+      const {data:balance,error} = await c.db.rpc("my_wallet_balance_for_service",{p_owner:user.id});
+      if (error) return reply({},503);
+      return reply({state:"ready",plan:order.plan,amount:order.amount,code:order.order_code,balance});
+    }
     const table = c.db.from("wallet_topups");
     if (body.action === "refresh" && Number.isSafeInteger(body.code)) {
       const { data: row, error } = await table.select("*").eq("user_id", user.id).eq("order_code", body.code).maybeSingle();

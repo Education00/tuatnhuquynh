@@ -258,7 +258,11 @@ async function loadProfile(message='', afterSignup=false) {
       show('signup-success')
       $('#title').focus({preventScroll:true})
       window.scrollTo(0,0)
-    } else show('profile',message)
+    } else {
+      show('profile',message)
+      if (goldWalletToken) openGoldWallet()
+      else if (adminRequested) openOwnerConsole()
+    }
   } catch (error) {
     if (error.status === 401 || error.status === 403 || error.name === 'AuthSessionMissingError') {
       await client.auth.signOut({scope:'local'})
@@ -636,7 +640,11 @@ for (const link of document.querySelectorAll('a[href="/"]')) link.addEventListen
 
 client.auth.onAuthStateChange((event,session) => {
   if (event === 'PASSWORD_RECOVERY' && session) sessionStorage.setItem(resetKey,session.user.id)
-  if (event === 'SIGNED_OUT') show('email')
+  if (event === 'SIGNED_OUT') {
+    document.querySelector('#ha-private-dialog')?.remove()
+    try {sessionStorage.removeItem(checkoutIntentKey)} catch {}
+    show('email')
+  }
 })
 async function init() {
   try {
@@ -658,6 +666,22 @@ async function init() {
     else {clearChallenge();show('email')}
   } catch (error) { show('retry',explain(error)) }
 }
+const checkoutIntentKey='ha-private-checkout-intent'
+const isOrderToken = t => typeof t==='string' && /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(t)
+const activeToken=new URLSearchParams(location.hash.slice(1)).get('goldWallet')
+const activeAdmin=new URLSearchParams(location.search).get('view')==='admin'
+let intent
+try {
+  if (isOrderToken(activeToken) || activeAdmin) {
+    intent={token:isOrderToken(activeToken)?activeToken:null,admin:activeAdmin,at:Date.now()}
+    sessionStorage.setItem(checkoutIntentKey,JSON.stringify(intent))
+  } else if(new URLSearchParams(location.search).has('code')) {
+    const previous=JSON.parse(sessionStorage.getItem(checkoutIntentKey))
+    if(previous && Date.now()-previous.at<15*60000) intent=previous
+  }
+} catch {}
+const goldWalletToken=isOrderToken(intent?.token)?intent.token:null
+const adminRequested=intent?.admin===true
 const walletRequested = location.hash.startsWith('#wallet') || new URLSearchParams(location.search).get('view') === 'wallet'
 const walletMoney = n => Number(n).toLocaleString('vi-VN') + ' ₫'
 let walletVersion = 0
@@ -683,15 +707,19 @@ async function loadWallet(reconcile = false) {
       if (!error) return loadWallet()
     }
     const balance = unwrap(await client.rpc('my_wallet_balance'))
+    const {data:debits} = await client.from('gold_wallet_debits').select('order_code,amount,created_at')
+      .eq('user_id',owner).order('created_at',{ascending:false}).limit(30)
+    const movements = list.concat((debits??[]).map(row=>({...row,debit:true})))
+      .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).slice(0,30)
     if (!current()) return
     haText('[data-wallet-balance]',walletMoney(balance))
     historyBox.replaceChildren()
-    if (!list.length) historyBox.textContent = 'Bạn chưa có giao dịch nạp tiền.'
-    for (const row of list) {
+    if (!movements.length) historyBox.textContent = 'Bạn chưa có giao dịch ví.'
+    for (const row of movements) {
       const entry = document.createElement('div'), title = document.createElement('strong'), detail = document.createElement('small')
       entry.className = 'wallet-entry'
-      const pending = !row.paid_at && Date.parse(row.expires_at) > Date.now()
-      title.textContent = walletMoney(row.amount) + ' · ' + (row.paid_at ? 'Đã cộng vào ví' : pending ? 'Chờ thanh toán' : 'Đã đóng')
+      const pending = !row.debit && !row.paid_at && Date.parse(row.expires_at) > Date.now()
+      title.textContent = row.debit ? '−'+walletMoney(row.amount)+' · Thanh toán Locket Gold' : walletMoney(row.amount) + ' · ' + (row.paid_at ? 'Đã cộng vào ví' : pending ? 'Chờ thanh toán' : 'Đã đóng')
       detail.textContent = '#' + row.order_code + ' · ' + new Date(row.created_at).toLocaleString('vi-VN')
       entry.append(title,detail)
       const url = checkoutAddress(row.checkout_url)
@@ -731,3 +759,109 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && haView === 'wallet' && stage === 'profile') loadWallet(true)
 })
 init()
+
+function privateElement(tag,text='') {
+  return Object.assign(document.createElement(tag),{textContent:text})
+}
+function privateDialog(title) {
+  document.querySelector('#ha-private-dialog')?.remove()
+  const dialog=privateElement('dialog')
+  dialog.id='ha-private-dialog'
+  dialog.style.cssText='width:min(92vw,580px);max-height:80dvh;overflow:auto;border:1px solid #ddd;border-radius:22px;padding:20px;background:#fff;color:#20251f;line-height:1.5'
+  const heading=privateElement('h2',title)
+  heading.id='ha-private-title'
+  dialog.setAttribute('aria-labelledby',heading.id)
+  const close=privateElement('button','Đóng')
+  close.className='btn btn-secondary'
+  close.type='button'
+  close.onclick=()=>dialog.close()
+  dialog.append(heading)
+  const body=privateElement('div')
+  dialog.append(body,close)
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true})
+  document.body.append(dialog)
+  dialog.showModal()
+  return {dialog,body}
+}
+async function privateAction(action,extra={}) {
+  const {data,error}=await client.functions.invoke('customer-wallet',{body:{action,...extra}})
+  if(error) throw error
+  return data
+}
+async function openOwnerConsole() {
+  const owner=user?.id
+  if (!owner || user.app_metadata?.role!=='admin' || user.app_metadata?.owner_console!==true || !user.email_confirmed_at) return
+  try {
+    const snapshot=await privateAction('admin_snapshot')
+    if (user?.id!==owner || stage!=='profile') return
+    const {body}=privateDialog('Quản trị đơn Gold và Ví')
+    for (const [title,items,isTopup] of [['Đơn Gold gần đây',snapshot.orders,false],['Nạp ví gần đây',snapshot.topups,true]]) {
+      body.append(privateElement('h3',title))
+      const list=privateElement('ul')
+      for (const row of items??[]) {
+        const status=row.wallet_paid_at?'Đã trả bằng Ví':row.paid_at?(isTopup?'Đã nạp':'Đã trả bằng QR'):'Chưa thanh toán'
+        list.append(privateElement('li',String(row.order_code)+' · '+walletMoney(row.amount)+' · '+status))
+      }
+      body.append(list.childElementCount?list:privateElement('p','Chưa có giao dịch'))
+    }
+  } catch { /* Do not render admin content before server authorization. */ }
+}
+function openGoldWallet() {
+  const token=goldWalletToken
+  const checkout='https://payment.huuanh.shop/gold-payment.html#'+token
+  if (!/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(token??'')) return
+  const owner=user?.id
+  const {dialog,body}=privateDialog('Thanh toán bằng Ví')
+  const current=()=>dialog.open && user?.id===owner && stage==='profile'
+  const note=privateElement('p','Đang kiểm tra đơn và số dư…')
+  note.setAttribute('aria-live','polite')
+  const details=privateElement('p')
+  const approve=privateElement('button','Xác nhận thanh toán')
+  const refresh=privateElement('button','Cập nhật số dư')
+  const topup=privateElement('a','Mở Ví để nạp thêm')
+  const back=privateElement('a','Quay lại trang thanh toán')
+  approve.type=refresh.type='button'
+  approve.className='btn btn-primary'
+  refresh.className='btn btn-secondary'
+  approve.disabled=true
+  topup.href='/tai-khoan/?view=wallet';topup.target='_blank';topup.rel='noopener noreferrer'
+  back.href=checkout;back.referrerPolicy='no-referrer'
+  const actions=privateElement('p');actions.append(topup,privateElement('span',' · '),back)
+  body.append(details,note,approve,refresh,actions)
+  let busy=false
+  let quote
+  async function check(){
+    if(busy) return
+    busy=true
+    approve.disabled=refresh.disabled=true
+    try {
+      quote=await privateAction('gold_quote',{token})
+      if(!current()) return
+      if(quote.state==='paid'){location.replace(checkout);return}
+      if(quote.state!=='ready'){note.textContent='Đơn không còn dùng được với Ví. Hãy quay lại trang thanh toán.';return}
+      const valid=Object.hasOwn({'gold-1':1,'gold-3':1,'gold-6':1,'gold-12':1},quote.plan)
+        && Number.isSafeInteger(quote.amount) && Number.isSafeInteger(Number(quote.balance))
+      if(!valid) throw Error('invalid quote')
+      details.textContent='Locket Gold '+quote.plan.slice(5)+' tháng · '+walletMoney(quote.amount)
+      note.textContent='Số dư của bạn: '+walletMoney(quote.balance)
+      if(Number(quote.balance)<quote.amount) note.textContent+=' · Không đủ số dư'
+      approve.disabled=Number(quote.balance)<quote.amount
+      approve.textContent='Xác nhận trừ '+walletMoney(quote.amount)
+    } catch {if(current()) note.textContent='Chưa kiểm tra được số dư. Bạn có thể thử lại.'}
+    finally {busy=false;refresh.disabled=false}
+  }
+  approve.onclick=async()=>{
+    if(busy || approve.disabled || !current() || quote?.state!=='ready') return
+    busy=true;approve.disabled=refresh.disabled=true
+    note.textContent='Đang xử lý thanh toán…'
+    try {
+      const result=await privateAction('gold_pay',{token})
+      if(!current()) return
+      if(result.state==='paid'){location.replace(checkout);return}
+      note.textContent=result.state==='insufficient'?'Số dư không đủ. Vui lòng nạp thêm.':'Không thể trả đơn này bằng Ví. Vui lòng quay lại trang thanh toán.'
+    } catch {if(current()) note.textContent='Chưa kiểm tra được kết quả. Bấm Cập nhật số dư để xem lại trước khi thử tiếp.'}
+    finally {busy=false;refresh.disabled=false}
+  }
+  refresh.onclick=check
+  check()
+}

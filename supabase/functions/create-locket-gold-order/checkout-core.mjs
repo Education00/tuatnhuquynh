@@ -16,7 +16,7 @@ const fail = (status,error)=>body(status,{error})
 */
 export function checkout({orders, provider, enabled = false, now = Date.now}) {
   const summary = o => ({orderCode:String(o.code),plan:o.plan,amount:o.amount,months:catalog[o.plan].months})
-  const receipt = o => body(200,{...summary(o),state:'paid',support})
+  const receipt = o => body(200,{...summary(o),state:'paid',method:o.walletPaid?'wallet':'qr',support})
   const validOrder = o => o && validPlan(o.plan) && catalog[o.plan].amount===o.amount &&
     Number.isSafeInteger(o.code) && o.code>0 && uuid.test(o.token)
   return async function handle(a) {
