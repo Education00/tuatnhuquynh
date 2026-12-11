@@ -6,9 +6,9 @@
   <meta name="referrer" content="no-referrer">
   <title>Tài khoản Hữu Anh</title>
   <link rel="stylesheet" href="/tai-khoan/account.css?v=page-flow-1">
-  <link rel="stylesheet" href="/tai-khoan/dashboard.css?v=ha-4">
+  <link rel="stylesheet" href="/tai-khoan/dashboard.css?v=wallet-1">
   <script defer src="/assets/vendor/supabase-js-2.120.0.js"></script>
-  <script defer src="/tai-khoan/auth.js?v=ha-5"></script>
+  <script defer src="/tai-khoan/auth.js?v=wallet-1"></script>
 </head>
 <body data-account-stage="loading" data-dashboard-view="home">
 <header><a href="/" class="home" id="account-home"><span aria-hidden="true">←</span> Trang chủ</a><button type="button" class="home" id="signup-back" hidden><span class="back-control-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m13.5 5.5-6.5 6.5 6.5 6.5"/><path d="M7 12h12"/></svg></span><span class="back-control-text">Quay lại</span></button><img src="/assets/logos/ha-noel.webp" width="72" height="34" alt="Hữu Anh"></header>
@@ -132,7 +132,7 @@
       <div class="avatar round-avatar" aria-hidden="true"><span id="account-initials"></span><img id="account-avatar" alt="" hidden></div>
       <span class="role-badge" id="account-role" data-account-role="member" lang="en">Member</span>
     </div>
-    <section class="balance-tile" aria-label="Số dư"><button type="button" class="balance-detail" data-go="wallet">Số dư <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"></path></svg></button><p class="balance-demo-note">Chưa khả dụng</p></section>
+    <section class="balance-tile" aria-label="Số dư"><button type="button" class="balance-detail" data-go="wallet">Số dư <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"></path></svg></button><p class="balance-demo-note" data-wallet-balance>Đang tải…</p></section>
   </div>
 </section>
 <div class="grid">
@@ -145,9 +145,18 @@
 <section class="panel rows"><h3 class="card-title">Thiết bị &amp; cảnh báo</h3><p class="pending-note">Trang tài khoản chưa hỗ trợ xác thực 2 lớp, lịch sử thiết bị hoặc cảnh báo đăng nhập.</p></section></div>
 </section>
 <section data-view="wallet" class="stack" hidden="" aria-label="Số dư">
-<div class="section-intro"><h2 class="subhead" tabindex="-1">Số dư &amp; giao dịch</h2><p class="note">Ví chưa được kết nối với tài khoản.</p></div>
-<div class="panel wallet"><h3 class="card-title">Số dư</h3><p class="pending-note">Chưa hỗ trợ nạp tiền hoặc thanh toán bằng số dư.</p></div>
-<section class="panel rows"><h3 class="card-title">Lịch sử giao dịch</h3><p class="pending-note">Lịch sử giao dịch chưa khả dụng.</p></section>
+<div class="section-intro"><h2 class="subhead" tabindex="-1">Ví của tôi</h2></div>
+<section class="panel wallet-form">
+  <small>Số dư khả dụng</small><strong class="wallet-total" data-wallet-balance>Đang tải…</strong>
+  <form id="wallet-form">
+    <label for="wallet-amount">Số tiền nạp (đồng)</label>
+    <input id="wallet-amount" type="number" inputmode="numeric" required min="10000" max="10000000" step="1" value="50000">
+    <small>Từ 10.000 đến 10.000.000 đồng mỗi lần nạp.</small>
+    <button type="submit">Nạp tiền qua VietQR</button>
+  </form>
+  <p id="wallet-message" role="status"></p>
+</section>
+<section class="panel wallet-form"><h3>Lịch sử nạp tiền</h3><div id="wallet-history"></div><button id="wallet-refresh" type="button">Cập nhật giao dịch</button></section>
 </section>
 <section data-view="orders" class="stack" hidden="" aria-label="Đơn hàng">
 <div class="section-intro"><h2 class="subhead" tabindex="-1">Đơn hàng của bạn</h2><p class="note">Đơn hàng chưa được liên kết với trang tài khoản.</p></div>

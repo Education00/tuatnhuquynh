@@ -1,3 +1,5 @@
+const walletReturn = new URLSearchParams(location.search).get('walletOrder')
+if (walletReturn && /^\d+$/.test(walletReturn)) history.replaceState(null,'',location.pathname + '#wallet')
 const authUrl = 'https://kvhqzctzfaukormgtbov.supabase.co'
 const publicKey = 'sb_publishable_3vAcVmxLsy0T3rFACzDzUg_zqy71KVe'
 const client = window.supabase.createClient(authUrl, publicKey, {
@@ -503,11 +505,16 @@ function setDashboardProfile(profile) {
   role.dataset.accountRole = admin ? 'admin' : 'member'
   role.textContent = admin ? 'Admin' : 'Member'
   haHistory = []
-  renderHaView('home')
+  haText('[data-wallet-balance]', 'Đang tải…')
+  $('#wallet-history').replaceChildren()
+  $('#wallet-message').textContent = ''
+  renderHaView(walletRequested ? 'wallet' : 'home')
+  if (!walletRequested) loadWallet()
 }
 function renderHaView(next) {
   for (const el of haViews) el.hidden = el.dataset.view !== next
   haView = next
+  if (next === 'wallet') loadWallet(true)
   document.body.dataset.dashboardView = next
   haBack.hidden = next === 'home'
   haLogout.hidden = next !== 'home'
@@ -651,4 +658,76 @@ async function init() {
     else {clearChallenge();show('email')}
   } catch (error) { show('retry',explain(error)) }
 }
+const walletRequested = location.hash.startsWith('#wallet') || new URLSearchParams(location.search).get('view') === 'wallet'
+const walletMoney = n => Number(n).toLocaleString('vi-VN') + ' ₫'
+let walletVersion = 0
+function checkoutAddress(value) {
+  try {
+    const u = new URL(value)
+    if (u.protocol === 'https:' && (u.hostname === 'payos.vn' || u.hostname.endsWith('.payos.vn'))) return u.href
+  } catch {}
+  return null
+}
+async function loadWallet(reconcile = false) {
+  if (!user) return
+  const owner = user.id, version = ++walletVersion
+  const current = () => user?.id === owner && version === walletVersion
+  const historyBox = $('#wallet-history')
+  try {
+    const list = unwrap(await client.from('wallet_topups').select('order_code,amount,created_at,expires_at,checkout_url,paid_at').eq('user_id',owner).order('created_at',{ascending:false}).limit(30))
+    if (!current()) return
+    const awaiting = list.find(row => !row.paid_at && String(row.order_code) === walletReturn) || list.find(row => !row.paid_at && row.checkout_url && Date.parse(row.expires_at) > Date.now())
+    if (reconcile && awaiting) {
+      const {error} = await client.functions.invoke('customer-wallet',{body:{action:'refresh',code:awaiting.order_code}})
+      if (!current()) return
+      if (!error) return loadWallet()
+    }
+    const balance = unwrap(await client.rpc('my_wallet_balance'))
+    if (!current()) return
+    haText('[data-wallet-balance]',walletMoney(balance))
+    historyBox.replaceChildren()
+    if (!list.length) historyBox.textContent = 'Bạn chưa có giao dịch nạp tiền.'
+    for (const row of list) {
+      const entry = document.createElement('div'), title = document.createElement('strong'), detail = document.createElement('small')
+      entry.className = 'wallet-entry'
+      const pending = !row.paid_at && Date.parse(row.expires_at) > Date.now()
+      title.textContent = walletMoney(row.amount) + ' · ' + (row.paid_at ? 'Đã cộng vào ví' : pending ? 'Chờ thanh toán' : 'Đã đóng')
+      detail.textContent = '#' + row.order_code + ' · ' + new Date(row.created_at).toLocaleString('vi-VN')
+      entry.append(title,detail)
+      const url = checkoutAddress(row.checkout_url)
+      if (pending && url) {
+        const link = document.createElement('a')
+        link.href = url
+        link.textContent = 'Mở mã QR'
+        entry.append(link)
+      }
+      historyBox.append(entry)
+    }
+  } catch {
+    if (!current()) return
+    haText('[data-wallet-balance]','Chưa tải được')
+    historyBox.textContent = 'Chưa tải được lịch sử. Vui lòng cập nhật lại.'
+  }
+}
+$('#wallet-refresh').onclick = () => loadWallet(true)
+$('#wallet-form').onsubmit = async event => {
+  event.preventDefault()
+  const button = event.currentTarget.querySelector('button')
+  if (button.disabled || !user) return
+  const owner = user.id
+  button.disabled = true
+  $('#wallet-message').textContent = 'Đang tạo mã thanh toán…'
+  try {
+    const {data,error} = await client.functions.invoke('customer-wallet',{body:{action:'create',amount:Number($('#wallet-amount').value)}})
+    if (user?.id !== owner) return
+    const url = checkoutAddress(data?.url)
+    if (error || !url) throw error
+    location.assign(url)
+  } catch (error) {
+    if (user?.id === owner) $('#wallet-message').textContent = error?.context?.status === 429 ? 'Bạn đã tạo nhiều yêu cầu. Vui lòng dùng mã đang chờ hoặc thử lại sau.' : 'Chưa mở được mã QR. Vui lòng thử lại.'
+  } finally { button.disabled = false }
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && haView === 'wallet' && stage === 'profile') loadWallet(true)
+})
 init()
