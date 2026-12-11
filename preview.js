@@ -113,72 +113,46 @@ const goldPaymentOrigin='https://payment.huuanh.shop'
 const goldPrices = {'gold-1':10000,'gold-3':25000,'gold-6':50000,'gold-12':85000}
 const goldPath = /^\/gold-payment\.html#[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
-async function openGoldUpgrade(term,plan,price) {
-  if (!goldUpgrade || goldUpgrade.open) return
-  const label=goldUpgrade.querySelector('#gold-upgrade-term')
+function openGoldUpgrade(term,plan,price) {
+  if (!goldUpgrade || goldUpgrade.open || !Object.hasOwn(goldPrices,plan)) return
   const confirm=goldUpgrade.querySelector('#gold-checkout-start')
   const error=goldUpgrade.querySelector('#gold-modal-error')
-  const close=goldUpgrade.querySelector('button.gold-upgrade-done')
-  const note=goldUpgrade.querySelector('#gold-upgrade-note')
-  const heading=note.querySelector('strong')
-  const detail=note.querySelector('p')
   const key=Symbol()
   goldUpgrade.checkoutRequest=key
-  label.textContent=term
+  goldUpgrade.querySelector('#gold-upgrade-term').textContent=term
   goldUpgrade.querySelector('#gold-upgrade-price').textContent=price
   goldUpgrade.querySelector('#gold-promo-code').value=''
   goldUpgrade.querySelector('#gold-promo-status').textContent=''
-  confirm.hidden=true
   confirm.disabled=false
-  confirm.onclick=null
   confirm.textContent='Xác nhận và tạo đơn'
   error.textContent=''
-  close.hidden=false
-  note.hidden=true
-  goldUpgrade.removeAttribute('aria-describedby')
-  heading.textContent='Chưa mở đặt mua trên web'
-  detail.textContent='Bạn có thể mở app Locket để xem gói và giá thực tế trên tài khoản của mình.'
-  goldUpgrade.showModal()
-  function showUnavailable() {
-    if (!goldUpgrade.open||goldUpgrade.checkoutRequest!==key) return
-    note.hidden=false
-    goldUpgrade.setAttribute('aria-describedby','gold-upgrade-note')
-  }
-  if(!/^gold-(1|3|6|12)$/.test(plan)) return showUnavailable()
-  try {
-    const {goldOrderApi}=await import('/gold-order-client.mjs')
-    const ready=await goldOrderApi({action:'availability'})
-    if(!goldUpgrade.open||goldUpgrade.checkoutRequest!==key) return
-    if(ready.enabled!==true) return showUnavailable()
-    if(!Object.hasOwn(goldPrices,plan)) return showUnavailable()
-    confirm.hidden=false
-    close.hidden=true
-    confirm.onclick=async()=>{
-      if(confirm.disabled) return
-      confirm.disabled=true
-      confirm.textContent='Đang tạo đơn…'
-      error.textContent=''
+  confirm.onclick=async()=>{
+    if(confirm.disabled || !goldUpgrade.open || goldUpgrade.checkoutRequest!==key) return
+    confirm.disabled=true
+    confirm.textContent='Đang tạo đơn…'
+    error.textContent=''
+    try {
+      const {goldOrderApi}=await import('/gold-order-client.mjs')
+      if(!goldUpgrade.open || goldUpgrade.checkoutRequest!==key) return
       let pending=goldPending.get(plan)
       if(!pending || Date.now()-pending.at>14*60*1000){
         pending={id:crypto.randomUUID(),at:Date.now()}
         goldPending.set(plan,pending)
       }
-      try {
-        const order=await goldOrderApi({action:'begin',plan,requestId:pending.id})
-        if(order.plan!==plan||order.amount!==goldPrices[plan]||!goldPath.test(order.checkoutPath))
-          throw new Error('gold_order_mismatch')
-        if(!goldUpgrade.open||goldUpgrade.checkoutRequest!==key) return
-        goldPending.delete(plan)
-        location.assign(goldPaymentOrigin+order.checkoutPath)
-      } catch {
-        if(!goldUpgrade.open||goldUpgrade.checkoutRequest!==key) return
-        confirm.disabled=false
-        confirm.textContent='Xác nhận và tạo đơn'
-        error.textContent='Chưa tạo được đơn. A có thể thử lại, chưa cần chuyển khoản.'
-          .replace('A có thể','Bạn có thể')
-      }
+      const order=await goldOrderApi({action:'begin',plan,requestId:pending.id})
+      if(order.plan!==plan||order.amount!==goldPrices[plan]||!goldPath.test(order.checkoutPath))
+        throw new Error('gold_order_mismatch')
+      if(!goldUpgrade.open||goldUpgrade.checkoutRequest!==key) return
+      location.assign(goldPaymentOrigin+order.checkoutPath)
+      goldPending.delete(plan)
+    } catch {
+      if(!goldUpgrade.open||goldUpgrade.checkoutRequest!==key) return
+      confirm.disabled=false
+      confirm.textContent='Xác nhận và tạo đơn'
+      error.textContent='Chưa mở được trang thanh toán. Bạn có thể thử lại, chưa cần chuyển khoản.'
     }
-  } catch {showUnavailable()}
+  }
+  goldUpgrade.showModal()
 }
 if(goldUpgrade) {
   const promoInput=goldUpgrade.querySelector('#gold-promo-code')
