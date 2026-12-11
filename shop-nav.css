@@ -241,3 +241,37 @@ html:has(#shop-menu[open]) {overflow:hidden}
 .shop-bar .shop-account {display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:36px;border-radius:50%;color:#244c3e;background:#e8ecdf}
 .shop-account .nav-icon {width:19px;height:19px}
 .shop-night .shop-account {background:#253c30;color:#e9ecd9}
+
+/* Storefront menu motion: no offscreen drawer travel; animate opacity and transforms only. */
+.shop-menu-glyph{display:block;position:relative;width:19px;height:19px;color:inherit}
+.shop-menu-glyph span{position:absolute;left:0;right:0;top:9px;height:2px;border-radius:99px;background:currentColor;transform-origin:center}
+.shop-menu-glyph span:nth-child(1){transform:translateY(-5px)}
+.shop-menu-glyph span:nth-child(3){transform:translateY(5px)}
+#shop-toggle[aria-expanded=true] .shop-menu-glyph span:nth-child(1),
+#shop-menu.shop-menu-motion.is-visible [data-dismiss] .shop-menu-glyph span:nth-child(1){transform:rotate(45deg)}
+#shop-toggle[aria-expanded=true] .shop-menu-glyph span:nth-child(2),
+#shop-menu.shop-menu-motion.is-visible [data-dismiss] .shop-menu-glyph span:nth-child(2){transform:scaleX(0);opacity:0}
+#shop-toggle[aria-expanded=true] .shop-menu-glyph span:nth-child(3),
+#shop-menu.shop-menu-motion.is-visible [data-dismiss] .shop-menu-glyph span:nth-child(3){transform:rotate(-45deg)}
+@media(prefers-reduced-motion:no-preference){
+  .shop-menu-glyph span{transition:transform 300ms cubic-bezier(.2,.75,.25,1),opacity 200ms ease}
+  #shop-menu.shop-menu-motion[open]{
+    opacity:0;transform:none;
+    transition:opacity 210ms ease-out;
+  }
+  #shop-menu.shop-menu-motion[open].is-visible{
+    opacity:1;transform:none;transition:opacity 500ms cubic-bezier(.16,1,.3,1);
+  }
+  #shop-menu.shop-menu-motion::backdrop{transition:opacity 240ms ease-out}
+  #shop-menu.shop-menu-motion.is-visible::backdrop{transition-duration:440ms;transition-timing-function:cubic-bezier(.16,1,.3,1)}
+  #shop-menu.shop-menu-motion[open] nav a{
+    animation:none;opacity:0;transform:translateY(14px);
+    transition:transform 210ms ease-out,opacity 160ms ease-out;
+  }
+  #shop-menu.shop-menu-motion[open].is-visible nav a{
+    opacity:1;transform:translateY(0);
+    transition:transform 500ms cubic-bezier(.16,1,.3,1),opacity 380ms ease-out;
+    transition-delay:var(--reveal-delay,85ms);
+  }
+  #shop-menu.shop-menu-motion .menu-head::after{animation:none}
+}

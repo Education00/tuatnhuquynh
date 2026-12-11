@@ -18,9 +18,10 @@ positionShopBar()
 const toggle = one('#shop-toggle')
 const menu = one('#shop-menu')
 menu.querySelectorAll('nav a').forEach((link, index) => {
-  link.style.setProperty('--reveal-delay', (45 + index * 15) + 'ms')
+  link.style.setProperty('--reveal-delay', (85 + Math.min(index, 7) * 28) + 'ms')
 })
 toggle.onclick = () => {
+  if(menu.open) return
   const section = location.pathname + location.hash
   for (const link of menu.querySelectorAll('nav a')) {
     if (link.getAttribute('href') === section) {
@@ -30,10 +31,11 @@ toggle.onclick = () => {
     }
   }
   menu.showModal()
-  // Establish the offscreen position before starting the entrance transition.
+  // Commit the closed appearance before starting the entrance transition.
   menu.getBoundingClientRect()
   menu.classList.add('is-visible')
   toggle.setAttribute('aria-expanded','true')
+  toggle.setAttribute('aria-label','Đóng menu')
 }
 function visitWithinHome(destination) {
   const url = new URL(destination,location.href)
@@ -55,15 +57,17 @@ one('.shop-brand')?.addEventListener('click',event => {
   if (ordinaryLink(event,link) && visitWithinHome(link.href)) event.preventDefault()
 })
 async function closeShopMenu(destination) {
-  if (!menu.classList.contains('is-visible')) return
+  if (!menu.open || !menu.classList.contains('is-visible')) return
   menu.classList.remove('is-visible')
-  if (destination && visitWithinHome(destination)) { menu.close(); return }
-  const slide = menu.getAnimations().find(animation => animation.transitionProperty === 'transform')
-  if (slide) await slide.finished.catch(() => {})
+  const fade = menu.getAnimations().find(animation => animation.transitionProperty === 'opacity')
+  if (fade) await fade.finished.catch(() => {})
   menu.close()
-  if (destination) location.assign(destination)
+  if (destination && !visitWithinHome(destination)) location.assign(destination)
 }
-menu.onclose = () => toggle.setAttribute('aria-expanded', String(menu.open))
+menu.onclose = () => {
+  toggle.setAttribute('aria-expanded',String(menu.open))
+  toggle.setAttribute('aria-label',menu.open?'Đóng menu':'Mở menu')
+}
 menu.addEventListener('cancel', event => {
   event.preventDefault()
   closeShopMenu()
