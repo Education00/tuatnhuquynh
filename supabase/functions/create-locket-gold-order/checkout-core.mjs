@@ -20,8 +20,8 @@ export function checkout({orders, provider, enabled = false, now = Date.now}) {
   const validOrder = o => o && validPlan(o.plan) && catalog[o.plan].amount===o.amount &&
     Number.isSafeInteger(o.code) && o.code>0 && uuid.test(o.token)
   return async function handle(a) {
-    if (!enabled) return fail(503,'gold_not_open')
-    if (!a || !['begin','read'].includes(a.action)) return fail(400,'invalid_action')
+    if (!a || !['begin','read','confirm_qr'].includes(a.action)) return fail(400,'invalid_action')
+    if (!enabled && a.action!=='read') return fail(503,'gold_not_open')
     try {
       if (a.action==='begin') {
         if (!validPlan(a.plan)||typeof a.requestId!=='string'||!uuid.test(a.requestId))
@@ -37,6 +37,7 @@ export function checkout({orders, provider, enabled = false, now = Date.now}) {
       if (!validOrder(o)||o.token!==a.token) return fail(409,'order_conflict')
       if (o.paidAt) return receipt(o)
       if (!o.payment && o.expiresAt<=now()) return body(200,{...summary(o),state:'expired'})
+      if (!o.payment && a.action==='read') return body(200,{...summary(o),state:'choose'})
       const payment=o.payment ?? await orders.ensurePayment(o, async locked => {
         if (locked.expiresAt<=now()) return null
         const q=await provider.create({

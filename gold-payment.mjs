@@ -34,9 +34,10 @@ function showSummary(plan,amount) {
   document.querySelector('#order-price').textContent=format(amount)
   document.querySelector('#order-summary').hidden=false
 }
-function showPaymentMethods(){
+function showPaymentMethods(selected=false,locked=false){
   const methods=node('fieldset','','gold-payment-methods')
   methods.append(node('legend','Phương thức thanh toán'))
+  let qr
   for(const [value,title,subtitle,available] of [
     ['qr','Mã QR','Chuyển khoản VietQR',true],
     ['wallet','Ví số dư','Chưa mở',false]
@@ -46,46 +47,67 @@ function showPaymentMethods(){
     radio.type='radio'
     radio.name='gold-payment-method'
     radio.value=value
-    radio.disabled=!available
-    radio.checked=available
+    radio.disabled=locked||!available
+    radio.checked=selected&&available
+    if(available) qr=radio
     const copy=node('span')
     copy.append(node('strong',title),node('small',subtitle))
     label.append(radio,copy)
     methods.append(label)
   }
   panel.append(methods)
+  return qr
 }
-function confirm(plan) {
-  const amount=priceByPlan[plan]
+function chooseMethod(plan,amount,token,orderCode) {
   showSummary(plan,amount)
-  card('VietQR','Thông tin thanh toán','Locket Gold · '+plan.slice(5)+' tháng · '+format(amount))
-  showPaymentMethods()
-  const requestId=history.state?.goldPlan===plan?history.state.goldRequestId:crypto.randomUUID()
-  history.replaceState({goldPlan:plan,goldRequestId:requestId},'')
-  const confirmButton=button('Xác nhận và tạo đơn',async()=>{
-    confirmButton.disabled=true
+  card('Thanh toán','Thông tin thanh toán',orderCode
+    ? 'Mã đơn '+orderCode+' · '+format(amount)
+    : 'Locket Gold · '+plan.slice(5)+' tháng · '+format(amount))
+  const qr=showPaymentMethods()
+  const requestId=token ? null
+    : history.state?.goldPlan===plan && tokenPattern.test(history.state.goldRequestId)
+      ? history.state.goldRequestId : crypto.randomUUID()
+  if(!token) history.replaceState({goldPlan:plan,goldRequestId:requestId},'')
+  const error=node('p','','gold-order-error')
+  error.hidden=true
+  const confirm=button('Xác nhận',async()=>{
+    if(!qr.checked||confirm.disabled) return
+    confirm.disabled=true
+    confirm.textContent='Đang tạo mã QR…'
+    error.hidden=true
     try {
-      const o=await api({action:'begin',plan,requestId})
-      const hash=o.checkoutPath?.slice('/gold-payment.html#'.length)
-      if (o.plan!==plan||o.amount!==amount||!o.checkoutPath?.startsWith('/gold-payment.html#')||!tokenPattern.test(hash)) throw Error('order mismatch')
-      history.replaceState(null,'','/gold-payment.html#'+hash)
-      read(hash)
+      if(!token){
+        const o=await api({action:'begin',plan,requestId})
+        const hash=o.checkoutPath?.slice('/gold-payment.html#'.length)
+        if (o.plan!==plan||o.amount!==amount||!o.checkoutPath?.startsWith('/gold-payment.html#')||!tokenPattern.test(hash)) throw Error('order mismatch')
+        token=hash
+        history.replaceState(null,'','/gold-payment.html#'+token)
+      }
+      const o=await api({action:'confirm_qr',token})
+      if(!validSummary(o)||o.plan!==plan||o.amount!==amount||(orderCode&&o.orderCode!==orderCode)||o.state==='choose')
+        throw Error('order mismatch')
+      renderOrder(o,token)
     } catch {
-      confirmButton.disabled=false
-      const error=panel.querySelector('.gold-order-error') ?? node('p','','gold-order-error')
-      error.textContent='Chưa tạo được đơn Gold. Bạn có thể thử lại.'
-      if(!error.isConnected) panel.append(error)
+      confirm.disabled=false
+      confirm.textContent='Xác nhận'
+      error.textContent='Chưa tạo được mã QR. Bạn có thể thử lại, chưa cần chuyển khoản.'
+      error.hidden=false
     }
   })
+  confirm.disabled=true
+  qr.addEventListener('change',()=>{confirm.disabled=!qr.checked})
+  panel.append(error)
 }
 let poll,lastState='',reading=false
-async function read(token) {
-  if(reading) return
-  reading=true
-  try {
-    const o=await api({action:'read',token})
-    if (!Object.hasOwn(priceByPlan,o.plan)||o.amount!==priceByPlan[o.plan]|| !/^\d+$/.test(o.orderCode)) throw Error('order mismatch')
+const validSummary=o=>o&&Object.hasOwn(priceByPlan,o.plan)&&o.amount===priceByPlan[o.plan]&&typeof o.orderCode==='string'&&/^\d+$/.test(o.orderCode)
+function renderOrder(o,token) {
+    clearTimeout(poll)
     showSummary(o.plan,o.amount)
+    if(o.state==='choose') {
+      lastState='choose'
+      chooseMethod(o.plan,o.amount,token,o.orderCode)
+      return
+    }
     if(o.state==='paid') {
       clearTimeout(poll)
       card('VietQR','Thanh toán thành công','Mã đơn '+o.orderCode)
@@ -99,7 +121,7 @@ async function read(token) {
     if(o.state==='pending'&&typeof o.qr==='string'&&o.qr&&Number.isFinite(o.expiresAt)&&o.expiresAt>Date.now()) {
       if(lastState!=='pending') {
         card('VietQR','Đơn đang chờ thanh toán','Mã đơn '+o.orderCode+' · '+format(o.amount))
-        showPaymentMethods()
+        showPaymentMethods(true,true)
         const q=window.qrcode(0,'M');q.addData(o.qr);q.make()
         const img=node('img');img.alt='Mã QR của đơn '+o.orderCode;img.src=q.createDataURL(7,28)
         const download=node('a');download.download='QR-'+o.orderCode+'.gif';download.href=img.src;download.append(img)
@@ -132,6 +154,14 @@ async function read(token) {
       button('Kiểm tra lại',()=>read(token));lastState='expired';return
     }
     poll=setTimeout(()=>read(token),5000)
+}
+async function read(token) {
+  if(reading) return
+  reading=true
+  try {
+    const o=await api({action:'read',token})
+    if (!validSummary(o)) throw Error('order mismatch')
+    renderOrder(o,token)
   } catch {
     card('VietQR','Chưa kiểm tra được đơn','Nếu đã chuyển tiền, bạn không cần thanh toán lại.')
     button('Thử lại',()=>read(token))
@@ -140,11 +170,14 @@ async function read(token) {
 }
 const plan=new URLSearchParams(location.search).get('plan')
 const token=location.hash.slice(1)
-if(tokenPattern.test(token)) read(token)
+if(tokenPattern.test(token)) {
+  card('Thanh toán','Đang tải thông tin đơn','')
+  read(token)
+}
 else if(Object.hasOwn(priceByPlan,plan)){
   card('VietQR','Đang kiểm tra gói','')
   api({action:'availability'}).then(r=>{
-    if(r.enabled===true) confirm(plan)
+    if(r.enabled===true) chooseMethod(plan,priceByPlan[plan],null,null)
     else card('VietQR','Gold chưa mở thanh toán','Chưa tạo đơn và không cần chuyển khoản.')
   }).catch(()=>card('VietQR','Chưa mở được trang thanh toán','Chưa tạo đơn và không cần chuyển khoản.'))
 }

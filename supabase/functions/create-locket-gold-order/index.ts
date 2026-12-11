@@ -68,7 +68,7 @@ Deno.serve(async req => {
       create(o:any){return payos.paymentRequests.create({...o,returnUrl:store+"/#pricing",cancelUrl:store+"/#pricing"});},
       get(id:string){return payos.paymentRequests.get(id);}
     };
-    const result=await checkout({orders,provider,enabled:control.enabled===true || args?.action==="read"})(args);
+    const result=await checkout({orders,provider,enabled:control.enabled===true})(args);
     return reply(result.data,result.status);
   } catch {
     return reply({error:"payment_unavailable"},503);
