@@ -168,3 +168,15 @@
 #gold-upgrade-dialog .gold-promo-row button{padding:6px 10px;min-height:42px;border:1px solid var(--gold-dialog-border);border-radius:12px;background:var(--gold-dialog-tile);font-size:13px;font-weight:850;color:inherit;cursor:pointer}
 #gold-upgrade-dialog #gold-promo-status{margin:5px 0 0;font-size:13px;color:var(--gold-dialog-muted)}
 #gold-upgrade-dialog #gold-promo-status:empty{display:none}
+
+#gold-upgrade-dialog .gold-modal-methods{border:0;margin:0;padding:0;min-width:0;text-align:left;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#gold-upgrade-dialog .gold-modal-methods legend{font-size:14px;font-weight:850;padding:0;margin:0 0 6px}
+#gold-upgrade-dialog .gold-modal-methods label{display:flex;align-items:center;gap:6px;padding:8px 9px;min-height:47px;border:1px solid var(--gold-dialog-border);border-radius:12px;color:var(--gold-dialog-ink);background:var(--gold-dialog-bg)}
+#gold-upgrade-dialog .gold-modal-methods label:has(input:checked){border-color:#789b88;background:#edf6ef;color:#1b4637}
+#gold-upgrade-dialog .gold-modal-methods label:has(input:disabled){opacity:.83}
+#gold-upgrade-dialog .gold-modal-methods input{width:15px;height:15px;margin:0;flex:none;accent-color:#265a44}
+#gold-upgrade-dialog .gold-modal-methods strong,#gold-upgrade-dialog .gold-modal-methods small{display:block;line-height:1.25}
+#gold-upgrade-dialog .gold-modal-methods strong{font-size:14px}#gold-upgrade-dialog .gold-modal-methods small{font-size:12px;margin-top:2px}
+#gold-upgrade-dialog .gold-modal-error{margin:6px 0 0;text-align:left;font-size:13px;color:var(--gold-dialog-muted)}
+#gold-upgrade-dialog .gold-modal-error:empty,#gold-upgrade-dialog .gold-modal-methods[hidden]{display:none}
+#gold-upgrade-dialog #gold-checkout-start:disabled{opacity:.68;cursor:wait}
