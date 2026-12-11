@@ -48,7 +48,10 @@ export function checkout({orders, provider, enabled = false, now = Date.now}) {
             typeof q.paymentLinkId!=='string'||!q.paymentLinkId||
             typeof q.qrCode!=='string'||!q.qrCode)
           throw new Error('payment_mismatch')
-        return {id:q.paymentLinkId,qr:q.qrCode}
+        const str = (v, n) => typeof v==='string' ? v.trim().slice(0,n) : ''
+        const bin=str(q.bin,12),account=str(q.accountNumber,36),
+          name=str(q.accountName,100),description=str(q.description,100)
+        return {id:q.paymentLinkId,qr:q.qrCode,transfer:{bin,account,name,description}}
       })
       if (!payment) return body(200,{...summary(o),state:'expired'})
       const s=await provider.get(payment.id)
@@ -64,7 +67,7 @@ export function checkout({orders, provider, enabled = false, now = Date.now}) {
       if (o.expiresAt<=now()||['EXPIRED','CANCELLED','FAILED'].includes(s.status))
         return body(200,{...summary(o),state:'expired'})
       if (s.status!=='PENDING') return fail(502,'payment_unavailable')
-      return body(200,{...summary(o),state:'pending',qr:payment.qr,expiresAt:o.expiresAt})
+      return body(200,{...summary(o),state:'pending',qr:payment.qr,transfer:payment.transfer??null,expiresAt:o.expiresAt})
     } catch {
       return fail(503,'payment_unavailable')
     }

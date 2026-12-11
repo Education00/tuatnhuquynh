@@ -1,4 +1,14 @@
 import {goldOrderApi as api} from './gold-order-client.mjs'
+import {transferRows} from './transfer-details.mjs'
+
+const canonical='https://payment.huuanh.shop'
+const hosts=['www.huuanh.shop','huuanh.shop']
+if(hosts.includes(location.hostname)){
+  location.replace(canonical+location.pathname+location.search+location.hash)
+} else {
+  renderGoldPayment()
+}
+function renderGoldPayment() {
 // Staged Gold client. Keep separate from payment.js and its Mod order API.
 const priceByPlan = {'gold-1':10000,'gold-3':25000,'gold-6':50000,'gold-12':85000}
 const format = n => new Intl.NumberFormat('vi-VN').format(n)+'đ'
@@ -72,7 +82,23 @@ async function read(token) {
         const download=node('a');download.download='QR-'+o.orderCode+'.gif';download.href=img.src;download.append(img)
         const figure=node('figure','','transfer-qr')
         figure.append(node('strong','VietQR','vietqr-word'),download,node('figcaption','Chạm mã QR để lưu ảnh'))
-        panel.append(figure,node('p','Quét mã bằng app ngân hàng. Không chuyển khoản hai lần.'))
+        panel.append(node('p','Mở app ngân hàng để quét mã VietQR hoặc dùng thông tin chuyển khoản bên dưới.','transfer-guide'),figure)
+        const rows=node('div','','gold-rows')
+        for(const [label,value,copy] of transferRows(o)){
+          const row=node('div')
+          row.append(node('span',label),node('strong',label==='Số tiền'?format(Number(value)):value))
+          if(copy){
+            const b=node('button','Sao chép','gold-copy')
+            b.type='button'
+            b.addEventListener('click',async()=>{
+              try{await navigator.clipboard.writeText(value);b.textContent='Đã chép'}
+              catch{b.textContent='Chép thủ công'}
+            })
+            row.append(b)
+          }
+          rows.append(row)
+        }
+        panel.append(rows,node('p','Chuyển đúng số tiền và nội dung. Không chuyển khoản hai lần.'))
       }
       lastState='pending'
     } else if(o.state==='review'){
@@ -100,3 +126,5 @@ else if(Object.hasOwn(priceByPlan,plan)){
   }).catch(()=>card('VietQR','Chưa mở được trang thanh toán','Chưa tạo đơn và không cần chuyển khoản.'))
 }
 else card('VietQR','Chưa chọn gói Gold','Quay lại bảng giá để chọn gói.')
+
+}

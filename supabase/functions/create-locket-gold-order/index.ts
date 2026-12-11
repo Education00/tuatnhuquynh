@@ -4,11 +4,11 @@ import { checkout } from "./checkout-core.mjs";
 
 const store = "https://www.huuanh.shop";
 const allowed = new Set([store, "https://huuanh.shop", "https://payment.huuanh.shop"]);
-const columns = "request_id,checkout_token,order_code,plan,amount,expires_at,paid_at,qr_claim_at,payment_link_id,qr";
+const columns = "request_id,checkout_token,order_code,plan,amount,expires_at,paid_at,qr_claim_at,payment_link_id,qr,transfer_details";
 const row = (o: any) => o && ({
   token:o.checkout_token, plan:o.plan, amount:o.amount, code:Number(o.order_code),
   expiresAt:Date.parse(o.expires_at), paidAt:o.paid_at,
-  payment:o.payment_link_id ? { id:o.payment_link_id, qr:o.qr } : null
+  payment:o.payment_link_id ? { id:o.payment_link_id, qr:o.qr, transfer:o.transfer_details } : null
 });
 Deno.serve(async req => {
   const origin = req.headers.get("Origin");
@@ -41,7 +41,7 @@ Deno.serve(async req => {
         return row(data);
       },
       byToken:find,
-      async ensurePayment(order:any, make:(x:any)=>Promise<{id:string,qr:string}|null>){
+      async ensurePayment(order:any, make:(x:any)=>Promise<{id:string,qr:string,transfer?:Record<string,string>}|null>){
         const {data,error}=await table().update({qr_claim_at:new Date().toISOString()}).eq("checkout_token",order.token)
           .is("qr_claim_at",null).is("payment_link_id",null).gt("expires_at",new Date().toISOString()).select(columns).maybeSingle();
         if(error) throw error;
@@ -53,7 +53,7 @@ Deno.serve(async req => {
         }
         const result=await make(row(data));
         if(!result) return null;
-        const saved=await table().update({payment_link_id:result.id,qr:result.qr}).eq("checkout_token",order.token)
+        const saved=await table().update({payment_link_id:result.id,qr:result.qr,transfer_details:result.transfer ?? null}).eq("checkout_token",order.token)
           .is("payment_link_id",null).select("checkout_token").single();
         if(saved.error||!saved.data) throw new Error("qr_not_recorded");
         return result;

@@ -135,7 +135,7 @@ async function openGoldUpgrade(term,plan,price) {
     if(!goldUpgrade.open||goldUpgrade.checkoutRequest!==key||ready.enabled!==true) return
     heading.textContent='Thanh toán bằng mã QR'
     detail.textContent='Sau khi thanh toán, gửi mã đơn qua Zalo để được kích hoạt Gold. Không cần nhập username hay link Locket.'
-    link.href='/gold-payment.html?plan='+encodeURIComponent(plan)
+    link.href='https://payment.huuanh.shop/gold-payment.html?plan='+encodeURIComponent(plan)
     link.hidden=false
     close.hidden=true
   } catch {}
