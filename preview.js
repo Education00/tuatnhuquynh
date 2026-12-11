@@ -108,7 +108,7 @@ if (one('#mod-plans') && new URLSearchParams(location.search).get('plan') === 't
 }
 one('[aria-label="Scroll down"]')?.addEventListener('click', () => one('#shortcuts').scrollIntoView())
 const goldUpgrade = one('#gold-upgrade-dialog')
-async function openGoldUpgrade(term,plan) {
+async function openGoldUpgrade(term,plan,price) {
   if (!goldUpgrade || goldUpgrade.open) return
   const label=goldUpgrade.querySelector('#gold-upgrade-term')
   const link=goldUpgrade.querySelector('#gold-checkout-start')
@@ -119,6 +119,9 @@ async function openGoldUpgrade(term,plan) {
   const key=Symbol()
   goldUpgrade.checkoutRequest=key
   label.textContent=term
+  goldUpgrade.querySelector('#gold-upgrade-price').textContent=price
+  goldUpgrade.querySelector('#gold-promo-code').value=''
+  goldUpgrade.querySelector('#gold-promo-status').textContent=''
   link.hidden=true
   link.removeAttribute('href')
   close.hidden=false
@@ -137,6 +140,21 @@ async function openGoldUpgrade(term,plan) {
     close.hidden=true
   } catch {}
 }
+if(goldUpgrade) {
+  const promoInput=goldUpgrade.querySelector('#gold-promo-code')
+  const promoStatus=goldUpgrade.querySelector('#gold-promo-status')
+  function checkGoldPromo() {
+    promoStatus.textContent=promoInput.value.trim()
+      ? 'Hiện chưa có mã giảm giá áp dụng cho Gold. Giá gói không đổi.'
+      : 'Nhập mã giảm giá trước khi áp dụng.'
+    if(!promoInput.value.trim()) promoInput.focus()
+  }
+  goldUpgrade.querySelector('#gold-promo-check').addEventListener('click',checkGoldPromo)
+  promoInput.addEventListener('input',()=>{promoStatus.textContent=''})
+  promoInput.addEventListener('keydown',event=>{
+    if(event.key==='Enter'&&!event.isComposing) {event.preventDefault();checkGoldPromo()}
+  })
+}
 goldUpgrade?.addEventListener('click', event => {
   if (event.target === goldUpgrade) goldUpgrade.close()
 })
@@ -146,7 +164,7 @@ all('.plan button').forEach(button => {
   const product = title.dataset.plan
   button.addEventListener('click', async () => {
     if (button.classList.contains('official-upgrade-btn')) {
-      openGoldUpgrade(plan.getAttribute('aria-label'),button.dataset.goldPlan)
+      openGoldUpgrade(plan.getAttribute('aria-label'),button.dataset.goldPlan,plan.querySelector('.price').textContent.trim())
       return
     }
     if (!product) {
