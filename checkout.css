@@ -92,8 +92,9 @@
 .official-tier-footer{max-width:680px;margin:15px auto 0;text-align:center;color:#49574a;font-size:12px;line-height:1.5}
 .official-tier-swipe{display:none}
 @media(max-width:969px){
- #pricing .official-tier-rail{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;margin:0 -16px;max-width:none;padding:15px 16px 18px;scroll-padding-inline:16px;align-items:stretch}
- #pricing .official-tier{flex:0 0 min(79vw,306px);scroll-snap-align:start;max-width:none}
+ #pricing .official-tier-rail{--gold-card-width:min(79%,306px);--gold-card-gap:13px;box-sizing:border-box;display:flex;width:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;margin:0 auto;max-width:none;padding:15px 0 18px;scroll-padding-inline:0;align-items:stretch;gap:var(--gold-card-gap)}
+ #pricing .official-tier-rail::before,#pricing .official-tier-rail::after{content:"";display:block;flex:0 0 max(0px,calc((100% - var(--gold-card-width))/2 - var(--gold-card-gap)));pointer-events:none}
+ #pricing .official-tier{flex:0 0 var(--gold-card-width);scroll-snap-align:center;max-width:none}
  #pricing .official-tier .price{font-size:36px}
  .official-tier-swipe{display:block;color:#496657;text-align:center;font-size:12px;margin:-5px 0 2px}
 }
