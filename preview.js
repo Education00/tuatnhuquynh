@@ -112,6 +112,10 @@ all('.plan button').forEach(button => {
   const title = plan.querySelector('.pname')
   const product = title.dataset.plan
   button.addEventListener('click', async () => {
+    if (button.classList.contains('official-upgrade-btn')) {
+      showInfo('Locket Gold · ' + plan.getAttribute('aria-label'), 'Web chưa mở đặt mua Gold. Bạn có thể mở app Locket để xem các gói và giá thực tế trên tài khoản của mình.')
+      return
+    }
     if (!product) {
       showInfo(title.textContent, plan.querySelector('.pdesc').textContent)
       return

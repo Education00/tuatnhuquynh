@@ -327,26 +327,3 @@ for (const button of productButtons) {
     }
   })
 }
-
-const originalNext = document.querySelector('#original-next')
-const originalStatus = document.querySelector('#original-status')
-originalNext?.addEventListener('click', async () => {
-  if (!originalNext.dataset.connected) {
-    originalNext.dataset.connected = 'true'
-    originalStatus.textContent = 'Đã chọn tài khoản mẫu admin.'
-    originalNext.textContent = 'Thử kích hoạt Locket Gốc'
-    return
-  }
-  const term = document.querySelector('#original-term')
-  term.disabled = originalNext.disabled = true
-  originalStatus.replaceChildren(checkoutSkeleton('Đang tải kết quả thử'))
-  try {
-    const response = await fetch('/api/locket-original-demo', {method:'POST', headers:{'X-Demo-Months':term.value}})
-    if (!response.ok) throw new Error()
-    const demo = await response.json()
-    originalStatus.textContent = 'Đã mô phỏng kích hoạt gói '+demo.months+' tháng · Mã thử '+demo.reference
-  } catch {
-    originalStatus.textContent = 'Chưa kết nối được máy chủ. Bạn có thể thử lại.'
-    term.disabled = originalNext.disabled = false
-  }
-})
