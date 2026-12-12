@@ -170,7 +170,7 @@ function confirmAction(root, title, description, label) {
 
 // invoke must remain same-origin and use the existing authenticated owner session.
 // Terms and amounts in the UI are advisory; authorization/limits are server-side.
-export async function launchAdmin({ invoke, email, onClose, mfa } = {}) {
+export async function launchAdmin({ invoke, email, onClose, mfa, standalone = false } = {}) {
   if (typeof invoke !== 'function') throw new Error('admin_api_missing')
   let snapshot = await invoke('admin_snapshot', {})
   if (!Array.isArray(snapshot?.orders) || !Array.isArray(snapshot?.topups) || snapshot?.error)
@@ -191,23 +191,62 @@ export async function launchAdmin({ invoke, email, onClose, mfa } = {}) {
   const nav = el('nav', 'ha-admin-nav')
   nav.setAttribute('aria-label', 'Điều hướng quản trị')
   const header = el('header', 'ha-admin-head')
-  const branding = el('div', 'ha-admin-brand')
-  const eyebrow = el('span', 'ha-admin-eyebrow', 'Hữu Anh')
-  const heading = el('h1', '', 'Trang quản trị')
+  const brand = el('div', 'shop-mark')
+  brand.append(el('span', '', 'HA'), 'Hữu Anh')
+  const heading = el('h1')
   heading.tabIndex = -1
-  branding.append(eyebrow, heading)
   const owner = el('div', 'ha-admin-owner')
-  owner.append(pill('Chỉ chủ cửa hàng', 'ok'))
+  owner.append(el('strong', '', 'Chủ cửa hàng'))
   if (email) owner.append(el('span', 'ha-admin-email', email))
-  const exit = button('Về tài khoản', 'quiet')
-  header.append(branding, owner, exit)
+  const exit = button(standalone ? 'Đăng xuất' : 'Về tài khoản', 'quiet')
+  const tools = el('div', 'ha-admin-actions')
+  const refresh = button('Làm mới')
+  const theme = button('Giao diện tối')
+  const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
+  function setTheme(next) {
+    const update = () => {
+      root.classList.toggle('night', next)
+      theme.textContent = next ? 'Giao diện sáng' : 'Giao diện tối'
+    }
+    if (
+      root.isConnected &&
+      document.startViewTransition &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      document.startViewTransition(update)
+    } else update()
+  }
+  setTheme(dark)
+  theme.onclick = () => setTheme(!root.classList.contains('night'))
+  const refreshStatus = status()
+  let loaded = new Date()
+  refresh.onclick = async () => {
+    if (writing || refresh.disabled) return
+    refresh.disabled = true
+    resultMessage(refreshStatus, 'Đang tải dữ liệu…')
+    try {
+      await verifiedRefresh()
+      if (!ended) await route(current)
+    } catch (error) {
+      resultMessage(refreshStatus, errorMessage(error), true)
+    } finally {
+      refresh.disabled = false
+    }
+  }
+  const title = el('div')
+  title.append(heading, refreshStatus)
+  tools.append(refresh, theme, exit)
+  header.append(title, tools)
   const main = el('main', 'ha-admin-main')
   const notice = el('div', 'ha-admin-notice')
   const pane = el('div', 'ha-admin-pane')
-  main.append(notice, pane)
+  const filters = el('div', 'ha-admin-filters')
+  main.append(header, notice, filters, pane)
+  const side = el('aside', 'ha-admin-side')
+  side.append(brand, nav, owner)
   const shell = el('div', 'ha-admin-shell')
-  shell.append(nav, main)
-  root.append(header, shell)
+  shell.append(side, main)
+  root.append(shell)
   function close(notify = true) {
     if (ended) return
     ended = true
@@ -235,6 +274,7 @@ export async function launchAdmin({ invoke, email, onClose, mfa } = {}) {
     if (!Array.isArray(result?.orders) || !Array.isArray(result?.topups))
       throw new Error('admin_snapshot_failed')
     snapshot = result
+    loaded = new Date()
   }
   const live = (token) => !ended && token === turn
   function renderNotice() {
@@ -245,12 +285,8 @@ export async function launchAdmin({ invoke, email, onClose, mfa } = {}) {
     }
     const text = el('div')
     text.append(
-      el('strong', '', 'Chế độ xem'),
-      el(
-        'div',
-        'ha-admin-muted',
-        'Xác minh hai bước trên thiết bị này để cập nhật ví, giá bán hoặc mã giảm giá.'
-      )
+      el('strong', '', 'Chỉ xem'),
+      el('div', 'ha-admin-muted', 'Xác minh để cập nhật ví và ưu đãi.')
     )
     notice.append(text)
     if (typeof mfa === 'function') {
@@ -295,7 +331,15 @@ export async function launchAdmin({ invoke, email, onClose, mfa } = {}) {
     } catch (error) {
       if (['mfa_required', 'aal2_required'].includes(error?.code ?? error?.error ?? error?.message)) {
         snapshot = { ...snapshot, capabilities: { ...snapshot.capabilities, write: false } }
-        if (!ended) renderNotice()
+        if (!ended) {
+          renderNotice()
+          for (const field of pane.querySelectorAll(
+            '.ha-admin-rule, .ha-admin-form, .ha-admin-coupon-list'
+          )) {
+            for (const input of field.querySelectorAll('input, textarea, select, button'))
+              input.disabled = true
+          }
+        }
       }
       resultMessage(message, errorMessage(error), true)
     } finally {
@@ -303,59 +347,111 @@ export async function launchAdmin({ invoke, email, onClose, mfa } = {}) {
       control.disabled = !ownerWrite(snapshot)
     }
   }
-  function showOverview(token) {
-    const head = section('Tổng quan', 'Đơn Gold và lượt nạp ví gần đây')
-    const refresh = button('Tải lại')
-    const msg = status()
-    head.append(refresh, msg)
-    refresh.addEventListener('click', async () => {
-      refresh.disabled = true
-      resultMessage(msg, 'Đang tải…')
-      try {
-        await verifiedRefresh()
-        if (live(token)) await route('overview')
-      } catch (error) {
-        resultMessage(msg, errorMessage(error), true)
-      } finally {
-        refresh.disabled = false
-      }
-    })
-    const orders = section('Đơn Gold gần đây')
-    const topups = section('Giao dịch nạp ví gần đây')
-    const orderState = (o) =>
-      o.wallet_paid_at
-        ? pill('Đã trả bằng ví', 'ok')
-        : o.paid_at
-          ? pill('Đã thanh toán', 'ok')
-          : pill('Chưa ghi nhận thanh toán', 'wait')
-    const depositState = (o) =>
-      o.paid_at ? pill('Đã thanh toán', 'ok') : pill('Chưa ghi nhận thanh toán', 'wait')
-    orders.append(
-      table(
-        ['Mã đơn', 'Gói', 'Tổng tiền', 'Trạng thái', 'Thời gian'],
-        array(snapshot.orders).map((o) => [
-          o.order_code,
-          PLAN_NAMES.get(o.plan) || o.plan,
-          money(o.amount),
-          orderState(o),
-          date(o.created_at)
-        ]),
-        'Chưa có đơn Gold'
-      )
+  const paid = (o) => Boolean(o.wallet_paid_at || o.paid_at)
+  const sum = (rows) => rows.reduce((total, o) => total + Number(o.amount), 0)
+  function orderTable(rows) {
+    return table(
+      ['Mã đơn', 'Gói', 'Tổng tiền', 'Thanh toán', 'Tạo lúc'],
+      rows.map((o) => [
+        o.order_code,
+        PLAN_NAMES.get(o.plan) || o.plan,
+        money(o.amount),
+        o.wallet_paid_at
+          ? pill('Bằng ví', 'ok')
+          : o.paid_at
+            ? pill('Đã trả', 'ok')
+            : pill('Chưa ghi nhận', 'wait'),
+        date(o.created_at)
+      ]),
+      'Chưa có đơn Gold phù hợp'
     )
+  }
+  function showOverview() {
+    const { orders, topups } = snapshot
+    const completed = orders.filter(paid)
+    const deposits = topups.filter(paid)
+    const metrics = el('div', 'ha-admin-metrics')
+    for (const [label, value, dest] of [
+      ['Đơn Gold', orders.length, 'orders'],
+      ['Đơn đã trả', completed.length, 'paid'],
+      ['Giá trị đơn đã trả', money(sum(completed)), 'paid'],
+      ['Nạp ví thành công', money(sum(deposits)), 'wallet']
+    ]) {
+      const item = button('', 'metric')
+      item.append(el('span', '', label), el('strong', '', value))
+      item.onclick = () => route(dest)
+      metrics.append(item)
+    }
+    pane.append(
+      el('p', 'ha-admin-muted', 'Tính trên tối đa 30 đơn Gold và 30 lượt nạp ví gần nhất.'),
+      metrics
+    )
+    const charts = el('div', 'ha-admin-charts')
+    const plans = section('Đơn theo gói', 'Số đơn Gold đã tạo')
+    const breakdown = section('Thanh toán', 'Tỷ lệ đơn đã trả')
+    if (orders.length) {
+      const bars = el('div', 'ha-bars')
+      const counts = PLANS.map(([id]) => orders.filter((o) => o.plan === id).length)
+      PLANS.forEach(([, label], i) => {
+        const row = el('div')
+        const track = el('span')
+        const bar = el('i')
+        bar.style.width = (counts[i] / Math.max(1, ...counts)) * 100 + '%'
+        track.append(bar)
+        row.append(label, track, el('strong', '', counts[i]))
+        bars.append(row)
+      })
+      plans.append(bars)
+      const rate = (completed.length / orders.length) * 100
+      const ring = el('div', 'ha-ring')
+      ring.style.setProperty('--rate', rate + '%')
+      ring.append(el('strong', '', Math.round(rate) + '%'))
+      const legend = el('div', 'ha-legend')
+      legend.append(
+        ring,
+        el('div', '', completed.length + ' đã trả · ' + (orders.length - completed.length) + ' chưa ghi nhận')
+      )
+      breakdown.append(legend)
+    } else {
+      for (const block of [plans, breakdown])
+        block.append(el('p', 'ha-admin-empty', 'Chưa có đơn Gold để thống kê'))
+    }
+    charts.append(plans, breakdown)
+    const latest = section('Đơn Gold mới nhất')
+    const all = button('Xem đơn hàng →')
+    all.onclick = () => route('orders')
+    latest.append(orderTable(orders.slice(0, 5)), all)
+    pane.append(charts, latest)
+  }
+  function showWallet() {
+    const topups = section('Lịch sử nạp ví', 'Tối đa 30 lượt nạp gần nhất')
+    const lookup = button('Tra số dư theo tài khoản →')
+    lookup.onclick = () => route('users')
     topups.append(
+      lookup,
       table(
-        ['Mã giao dịch', 'Số tiền', 'Trạng thái', 'Thời gian'],
-        array(snapshot.topups).map((o) => [
+        ['Mã giao dịch', 'Số tiền', 'Trạng thái', 'Tạo lúc'],
+        snapshot.topups.map((o) => [
           o.order_code,
           money(o.amount),
-          depositState(o),
+          o.paid_at ? pill('Đã thanh toán', 'ok') : pill('Chưa ghi nhận', 'wait'),
           date(o.created_at)
         ]),
         'Chưa có lượt nạp ví'
       )
     )
-    pane.append(head, orders, topups)
+    pane.append(topups)
+  }
+  function showSecurity() {
+    const access = section('Quyền của phiên hiện tại', email)
+    access.append(
+      el(
+        'p',
+        '',
+        'Chỉ chủ cửa hàng đã xác minh email mới có thể xem dữ liệu. Mỗi lần xác minh bằng ứng dụng cho phép cập nhật trong tối đa 15 phút. Máy chủ kiểm tra lại quyền khi lưu.'
+      )
+    )
+    pane.append(access)
     if (Array.isArray(snapshot.audit)) {
       const audit = section('Lịch sử thao tác', 'Các thay đổi gần đây trong khu quản trị')
       const names = {
@@ -856,19 +952,62 @@ export async function launchAdmin({ invoke, email, onClose, mfa } = {}) {
     return list
   }
 
+  const pages = [
+    ['overview', 'Tổng quan', 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
+    [
+      'users',
+      'Người dùng',
+      'M3 21v-2a6 6 0 0112 0v2M9 3a4 4 0 100 8 4 4 0 000-8M16 4a4 4 0 010 7M18 14q4 1 3 7'
+    ],
+    ['wallet', 'Ví số dư', 'M20 8H5a2 2 0 010-4h13v4M3 6v12q0 2 2 2h15V8M21 12h-5a2 2 0 000 4h5z'],
+    ['orders', 'Đơn hàng', 'M5 7h14l2 14H3zM9 10V6a3 3 0 016 0v4'],
+    ['discounts', 'Ưu đãi', 'M3 3h9l10 10-9 9L3 12zM8 8h.1'],
+    ['security', 'Bảo mật', 'M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6']
+  ]
+  const orderViews = [
+    ['orders', 'Tất cả'],
+    ['paid', 'Đã trả'],
+    ['unpaid', 'Chưa ghi nhận']
+  ]
+  const promoViews = [
+    ['discounts', 'Giảm theo gói'],
+    ['coupons', 'Mã ưu đãi']
+  ]
   async function route(dest) {
-    if (ended) return
+    if (ended || writing) return
     const token = ++turn
     current = dest
-    for (const [id, b] of tabs) b.setAttribute('aria-current', id === dest ? 'page' : 'false')
+    const choices = [orderViews, promoViews].find((group) => group.some(([id]) => id === dest))
+    const parent = choices?.[0][0] ?? dest
+    heading.textContent = pages.find(([id]) => id === parent)[1]
+    resultMessage(refreshStatus, 'Cập nhật ' + date(loaded))
+    for (const [id, b] of tabs) b.setAttribute('aria-current', id === parent ? 'page' : 'false')
+    filters.replaceChildren()
+    for (const [id, label] of choices ?? []) {
+      const tab = button(label, 'quiet')
+      tab.setAttribute('aria-pressed', String(id === dest))
+      tab.onclick = () => route(id)
+      filters.append(tab)
+    }
     pane.replaceChildren()
     renderNotice()
-    if (dest === 'overview') {
-      showOverview(token)
-      return
-    }
-    if (dest === 'users') {
-      showUsers(token)
+    root.scrollTop = 0
+    if (dest === 'overview') return showOverview()
+    if (dest === 'users') return showUsers(token)
+    if (dest === 'security') return showSecurity()
+    if (dest === 'wallet') return showWallet()
+    if (parent === 'orders') {
+      const orders = section('Đơn Gold', 'Lọc trong 30 đơn gần nhất')
+      const query = input('search', { placeholder: 'Nhập mã đơn' })
+      const list = el('div', 'ha-order-list')
+      const rows = snapshot.orders.filter((o) => dest === 'orders' || paid(o) === (dest === 'paid'))
+      query.oninput = () =>
+        list.replaceChildren(
+          orderTable(rows.filter((o) => String(o.order_code).includes(query.value.trim())))
+        )
+      query.oninput()
+      orders.append(field('Tìm theo mã', query), list)
+      pane.append(orders)
       return
     }
     const pending = status('Đang tải cấu hình…')
@@ -883,20 +1022,20 @@ export async function launchAdmin({ invoke, email, onClose, mfa } = {}) {
       if (live(token)) resultMessage(pending, errorMessage(error), true)
     }
   }
-  for (const [tab, label] of [
-    ['overview', 'Tổng quan'],
-    ['users', 'Người dùng'],
-    ['discounts', 'Giảm giá'],
-    ['coupons', 'Mã ưu đãi']
-  ]) {
+  for (const [tab, label, path] of pages) {
     const b = button(label, 'tab')
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    icon.setAttribute('viewBox', '0 0 24 24')
+    icon.setAttribute('aria-hidden', 'true')
+    const line = document.createElementNS(icon.namespaceURI, 'path')
+    line.setAttribute('d', path)
+    icon.append(line)
+    b.prepend(icon)
     tabs.set(tab, b)
     nav.append(b)
-    b.addEventListener('click', () => {
-      if (!writing) void route(tab)
-    })
+    b.onclick = () => route(tab)
   }
-  heading.focus({ preventScroll: true })
   await route('overview')
+  heading.focus({ preventScroll: true })
   return { close: () => close(false) }
 }

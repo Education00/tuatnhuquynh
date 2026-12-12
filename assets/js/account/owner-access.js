@@ -1,7 +1,7 @@
 import { client } from './client.js'
 import { privateElement, privateDialog } from './dialogs.js'
 
-export async function openOwnerConsole(state) {
+export async function openOwnerConsole(state, onExit) {
   const owner = state.user?.id
   if (
     !owner ||
@@ -9,11 +9,13 @@ export async function openOwnerConsole(state) {
     state.user.app_metadata?.owner_console !== true ||
     !state.user.email_confirmed_at
   )
-    return
+    return false
   try {
     const invoke = async (action, body = {}) => {
       if (state.user?.id !== owner || state.stage !== 'profile') throw Error('Phiên quản trị đã đóng')
       const { data, error } = await client.functions.invoke('owner-admin', { body: { action, ...body } })
+      if (state.user?.id !== owner || state.stage !== 'profile') throw Error('Phiên quản trị đã đóng')
+      if (error?.context?.status === 404 || error?.context?.status === 401) onExit?.()
       if (error) throw Error('Không thể tải trang quản trị. Vui lòng thử lại.')
       if (data?.error) {
         const messages = {
@@ -38,9 +40,12 @@ export async function openOwnerConsole(state) {
       invoke,
       email: state.user.email,
       mfa: verifyOwnerTotp,
-      onClose: () => location.replace('/tai-khoan/')
+      standalone: Boolean(onExit),
+      onClose: onExit ?? (() => location.replace('/tai-khoan/'))
     })
+    return true
   } catch {
+    if (onExit) return false
     if (state.user?.id === owner && state.stage === 'profile') {
       const { body } = privateDialog('Chưa mở được trang quản trị')
       body.append(privateElement('p', 'Tải lại trang hoặc đăng nhập lại bằng đúng tài khoản quản trị.'))

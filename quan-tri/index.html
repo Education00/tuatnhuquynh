@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Đăng nhập quản trị · Hữu Anh</title>
+    <link rel="stylesheet" href="/assets/css/owner-admin.css" />
+    <script defer src="/assets/vendor/supabase-js-2.120.0.js"></script>
+    <script type="module" src="/assets/js/account/admin-login.js"></script>
+  </head>
+  <body class="admin-entry">
+    <main id="login">
+      <div class="shop-mark"><span>HA</span> Hữu Anh</div>
+      <h1>Đăng nhập quản trị</h1>
+      <p role="status" id="message">Đang kiểm tra địa chỉ truy cập…</p>
+      <form hidden>
+        <label
+          >Email<input name="email" type="email" autocomplete="username" required maxlength="254"
+        /></label>
+        <label
+          >Mật khẩu<input name="password" type="password" autocomplete="current-password" required
+        /></label>
+        <label hidden
+          >Mã từ email<input
+            name="otp"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            pattern="[0-9]{6,10}"
+            maxlength="10"
+            disabled
+            required
+        /></label>
+        <button type="submit">Đăng nhập</button>
+        <button type="button" id="email-code">Nhận mã qua email</button>
+      </form>
+      <a href="https://www.huuanh.shop/tai-khoan/">Khôi phục mật khẩu tại trang tài khoản ↗</a>
+      <noscript>Bật JavaScript để đăng nhập.</noscript>
+    </main>
+  </body>
+</html>

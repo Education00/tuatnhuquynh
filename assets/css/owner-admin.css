@@ -1,12 +1,12 @@
 .ha-admin {
-  --ha-a-bg: #f5f7f6;
-  --ha-a-card: #fff;
-  --ha-a-ink: #1b2b26;
-  --ha-a-muted: #4c645c;
+  --ha-a-bg: #faf0e2;
+  --ha-a-card: #fff9ef;
+  --ha-a-ink: #242820;
+  --ha-a-muted: #596152;
   --ha-a-primary: #165444;
   --ha-a-primary-hover: #0d4034;
-  --ha-a-bound: #dae4e0;
-  --ha-a-soft: #edf4f1;
+  --ha-a-bound: #e3dbcd;
+  --ha-a-soft: #e8ecdd;
   --ha-a-ok: #155b42;
   --ha-a-ok-bg: #e6f5ed;
   --ha-a-wait: #734d02;
@@ -20,7 +20,8 @@
   background: var(--ha-a-bg);
   color: var(--ha-a-ink);
   font:
-    400 15px/1.48 system-ui,
+    400 15px/1.48 ShopRound,
+    system-ui,
     -apple-system,
     sans-serif;
   text-align: left;
@@ -50,64 +51,6 @@
   font-size: clamp(17px, 2vw, 21px);
   line-height: 1.3;
   letter-spacing: -0.012em;
-}
-.ha-admin .ha-admin-head {
-  max-width: 1320px;
-  margin: auto;
-  padding: 22px clamp(14px, 4vw, 42px);
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  border-bottom: 1px solid var(--ha-a-bound);
-}
-.ha-admin .ha-admin-brand {
-  flex: 1;
-  min-width: 0;
-}
-.ha-admin .ha-admin-eyebrow {
-  display: block;
-  color: var(--ha-a-primary);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.13em;
-  font-weight: 750;
-  margin-bottom: 5px;
-}
-.ha-admin .ha-admin-owner {
-  display: grid;
-  justify-items: end;
-  gap: 4px;
-  min-width: 0;
-}
-.ha-admin .ha-admin-email {
-  color: var(--ha-a-muted);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-.ha-admin .ha-admin-shell {
-  max-width: 1320px;
-  margin: auto;
-  display: grid;
-  grid-template-columns: 185px minmax(0, 1fr);
-  gap: 20px;
-  padding: 20px clamp(14px, 4vw, 42px) 36px;
-}
-.ha-admin .ha-admin-nav {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-  padding: 5px 0;
-}
-.ha-admin .ha-admin-nav button {
-  text-align: left;
-  justify-content: flex-start;
-  color: var(--ha-a-muted);
-  white-space: nowrap;
-}
-.ha-admin .ha-admin-nav button[aria-current='page'] {
-  background: var(--ha-a-primary);
-  color: #fff;
 }
 .ha-admin .ha-admin-main,
 .ha-admin .ha-admin-pane {
@@ -369,40 +312,6 @@
   gap: 8px;
 }
 @media (max-width: 760px) {
-  .ha-admin .ha-admin-shell {
-    display: block;
-    padding-block: 0 25px;
-  }
-  .ha-admin .ha-admin-nav {
-    flex-direction: row;
-    overflow: auto;
-    gap: 5px;
-    padding: 11px 0;
-    margin-bottom: 3px;
-  }
-  .ha-admin .ha-admin-nav button {
-    font-size: 13px;
-    padding-inline: 9px;
-  }
-  .ha-admin .ha-admin-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 7px;
-  }
-  .ha-admin .ha-admin-owner {
-    grid-row: 2;
-    grid-column: 1/-1;
-    justify-items: start;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .ha-admin .ha-admin-head > .ha-admin-button {
-    grid-column: 2;
-    grid-row: 1;
-    padding-inline: 9px;
-    font-size: 13px;
-  }
   .ha-admin .ha-admin-rule {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -423,30 +332,508 @@
     font-size: 12px;
   }
 }
-@media (prefers-color-scheme: dark) {
-  .ha-admin {
-    --ha-a-bg: #12201d;
-    --ha-a-card: #1b2d27;
-    --ha-a-ink: #e8f4ef;
-    --ha-a-muted: #b0c7bd;
-    --ha-a-primary: #82cdb4;
-    --ha-a-primary-hover: #a6e0cd;
-    --ha-a-bound: #395249;
-    --ha-a-soft: #274039;
-    --ha-a-ok: #b2ebd2;
-    --ha-a-ok-bg: #23493c;
-    --ha-a-wait: #ffe2a4;
-    --ha-a-wait-bg: #513a1b;
-    --ha-a-error: #ff9da6;
-    color-scheme: dark;
-  }
-  .ha-admin .ha-admin-button.ha-admin-primary,
-  .ha-admin .ha-admin-nav button[aria-current='page'],
-  .ha-admin .ha-admin-user button[aria-pressed='true'] {
-    color: #102a21;
-  }
+.ha-admin.night {
+  --ha-a-bg: #12201d;
+  --ha-a-card: #1b2d27;
+  --ha-a-ink: #e8f4ef;
+  --ha-a-muted: #b0c7bd;
+  --ha-a-primary: #82cdb4;
+  --ha-a-primary-hover: #a6e0cd;
+  --ha-a-bound: #395249;
+  --ha-a-soft: #274039;
+  --ha-a-ok: #b2ebd2;
+  --ha-a-ok-bg: #23493c;
+  --ha-a-wait: #ffe2a4;
+  --ha-a-wait-bg: #513a1b;
+  --ha-a-error: #ff9da6;
+  color-scheme: dark;
+}
+.ha-admin.night .ha-admin-button.ha-admin-primary,
+.ha-admin.night .ha-admin-user button[aria-pressed='true'] {
+  color: #102a21;
 }
 
 .ha-admin .ha-admin-user .ha-admin-pill {
   margin: 3px 5px 0 0;
+}
+@font-face {
+  font-family: ShopRound;
+  src: url('/fonts/SF-Pro-Rounded-Regular.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: ShopRound;
+  src: url('/fonts/SF-Pro-Rounded-Bold.woff2') format('woff2');
+  font-weight: 600 900;
+  font-display: swap;
+}
+.admin-entry {
+  background:
+    radial-gradient(ellipse at 16% 15%, #d2dfc5, transparent 43%),
+    radial-gradient(ellipse at 88% 92%, #fac9b6, transparent 40%), #faf0e2;
+  margin: 0;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  font:
+    16px/1.5 ShopRound,
+    system-ui,
+    sans-serif;
+  color: #242820;
+}
+#login {
+  background: #fff9ef;
+  padding: clamp(22px, 5vw, 42px);
+  border-radius: 30px;
+  width: min(92vw, 410px);
+  box-sizing: border-box;
+  box-shadow: 0 20px 60px #50342212;
+}
+#login h1 {
+  font-size: 29px;
+  margin: 24px 0 0;
+  line-height: 1.2;
+}
+#login p {
+  margin: 10px 0 18px;
+  color: #596152;
+}
+#login a {
+  font-size: 14px;
+  color: #235642;
+  display: block;
+  margin-top: 20px;
+}
+#login form:not([hidden]),
+.admin-entry #ha-private-dialog form {
+  display: grid;
+  gap: 12px;
+}
+#login label {
+  font-weight: 700;
+  font-size: 14px;
+}
+#login input,
+.admin-entry #ha-private-dialog input {
+  padding: 12px;
+  border-radius: 12px;
+  background: white;
+  font:
+    16px ShopRound,
+    sans-serif;
+  margin-top: 5px;
+  border: 1px solid #c1c7b9;
+  width: 100%;
+  box-sizing: border-box;
+}
+#login button,
+.admin-entry #ha-private-dialog button {
+  border: none;
+  background: #215747;
+  color: white;
+  border-radius: 14px;
+  font:
+    700 16px ShopRound,
+    sans-serif;
+  padding: 14px;
+  cursor: pointer;
+  margin-top: 5px;
+}
+#login button:disabled {
+  opacity: 0.6;
+}
+#login #email-code,
+.admin-entry #ha-private-dialog .btn-secondary {
+  background: #e8ecdd;
+  color: #215747;
+  margin-top: 0;
+}
+.admin-entry #ha-private-dialog .btn-secondary {
+  margin-top: 16px;
+}
+#ha-private-dialog::backdrop {
+  background: #12241b88;
+}
+.ha-admin .shop-mark,
+#login .shop-mark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 21px;
+  font-weight: 700;
+}
+.shop-mark span {
+  background: #275944;
+  color: #fff3df;
+  display: grid;
+  place-items: center;
+  border-radius: 50% 50% 28% 50%;
+  width: 42px;
+  height: 42px;
+  font-size: 16px;
+}
+.ha-admin {
+  --side: #cedac4;
+  --accent: #dd775d;
+  --track: #e6e7d7;
+  color-scheme: light;
+}
+.ha-admin.night {
+  --side: #1e352f;
+  --track: #41544b;
+  color-scheme: dark;
+}
+.ha-admin .ha-admin-shell {
+  max-width: 1500px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: 222px minmax(0, 1fr);
+  padding: 16px;
+  gap: clamp(18px, 3vw, 48px);
+  align-items: start;
+}
+.ha-admin .ha-admin-side {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 32px);
+  border-radius: 25px;
+  padding: 22px 14px;
+  background: var(--side);
+  gap: 32px;
+}
+.ha-admin .shop-mark {
+  padding-left: 8px;
+}
+.ha-admin .ha-admin-nav {
+  display: grid;
+  gap: 8px;
+}
+.ha-admin .ha-admin-tab {
+  color: var(--ha-a-ink);
+  justify-content: start;
+  gap: 12px;
+  border-radius: 13px;
+  min-height: 47px;
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+.ha-admin .ha-admin-tab svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ha-admin .ha-admin-tab[aria-current='page'] {
+  background: var(--ha-a-bg);
+  box-shadow: 0 3px 8px #1526180a;
+}
+.ha-admin .ha-admin-tab[aria-current='page']::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-left: auto;
+  background: var(--accent);
+}
+.ha-admin .ha-admin-owner {
+  display: grid;
+  margin-top: auto;
+  padding: 16px 10px 4px;
+  border-top: 1px solid #63775d44;
+  overflow-wrap: anywhere;
+}
+.ha-admin .ha-admin-email {
+  font-size: 13px;
+}
+.ha-admin .ha-admin-main {
+  padding: 14px 2vw 32px 0;
+}
+.ha-admin .ha-admin-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.ha-admin .ha-admin-head .ha-admin-status {
+  color: var(--ha-a-muted);
+  margin-top: 5px;
+}
+.ha-admin .ha-admin-notice {
+  padding: 10px 16px;
+  border-radius: 18px;
+}
+.ha-admin .ha-admin-notice > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.ha-admin .ha-admin-notice > div strong:before {
+  content: '●';
+  color: var(--accent);
+  margin-right: 8px;
+}
+.ha-admin .ha-admin-notice button {
+  background: #f9c8b7;
+  color: #52281c;
+}
+.ha-admin .ha-admin-filters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ha-admin .ha-admin-filters:empty {
+  display: none;
+}
+.ha-admin .ha-admin-filters [aria-pressed='true'] {
+  background: var(--ha-a-ink);
+  color: var(--ha-a-bg);
+}
+.ha-admin .ha-admin-button {
+  border-radius: 14px;
+}
+.ha-admin .ha-admin-metrics,
+.ha-admin .ha-admin-charts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.ha-admin .ha-admin-charts {
+  grid-template-columns: minmax(0, 1.75fr) minmax(220px, 1fr);
+}
+.ha-admin .ha-admin-card {
+  border: 0;
+  border-radius: 21px;
+  align-content: start;
+  gap: 10px;
+}
+.ha-admin .ha-admin-metric {
+  display: grid;
+  align-content: space-between;
+  justify-content: start;
+  gap: 12px;
+  padding: 18px;
+  text-align: left;
+  background: #dce2bd;
+  color: #242820;
+  border-radius: 19px;
+  transition: transform 0.2s ease;
+  overflow-wrap: anywhere;
+}
+.ha-admin .ha-admin-metric:nth-child(2) {
+  background: #f7c6b5;
+}
+.ha-admin .ha-admin-metric:nth-child(3) {
+  background: #ffe3ad;
+}
+.ha-admin .ha-admin-metric:nth-child(4) {
+  background: #d1dce4;
+}
+.ha-admin .ha-admin-metric strong {
+  font-size: clamp(19px, 2vw, 30px);
+  line-height: 1.15;
+}
+.ha-admin .ha-bars {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  margin-block: 10px;
+}
+.ha-admin .ha-bars div {
+  display: grid;
+  grid-template-columns: 102px 1fr 24px;
+  align-items: center;
+  gap: 10px;
+}
+.ha-admin .ha-bars span,
+.ha-admin .ha-bars i {
+  display: block;
+  background: var(--track);
+  border-radius: 10px;
+  height: 13px;
+}
+.ha-admin .ha-bars i {
+  background: var(--accent);
+  transform-origin: left;
+}
+.ha-admin .ha-bars strong {
+  text-align: right;
+}
+.ha-admin .ha-legend {
+  justify-self: center;
+  text-align: center;
+  font-size: 14px;
+}
+.ha-admin .ha-ring {
+  display: grid;
+  place-items: center;
+  width: 128px;
+  height: 128px;
+  margin: 0 auto 8px;
+  background: conic-gradient(var(--ha-a-primary) var(--rate), var(--track) 0);
+  border-radius: 50%;
+}
+.ha-admin .ha-ring strong {
+  display: grid;
+  place-items: center;
+  background: var(--ha-a-card);
+  border-radius: 50%;
+  width: 96px;
+  height: 96px;
+  font-size: 26px;
+}
+.ha-admin .ha-order-list,
+.ha-admin .ha-admin-card > div {
+  min-width: 0;
+  width: 100%;
+}
+.ha-admin .ha-admin-card,
+.ha-admin .ha-admin-coupon-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ha-admin .ha-admin-table td:last-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 120px;
+}
+@media (hover: hover) {
+  .ha-admin .ha-admin-metric:hover,
+  .ha-admin .ha-admin-tab:hover {
+    transform: translateY(-2px);
+  }
+  .ha-admin .ha-admin-tab:hover {
+    background: var(--ha-a-soft);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ha-admin .ha-admin-pane > * {
+    animation: ha-enter 0.26s ease-out both;
+  }
+  .ha-admin .ha-admin-pane > :nth-child(2) {
+    animation-delay: 0.04s;
+  }
+  .ha-admin .ha-admin-pane > :nth-child(3) {
+    animation-delay: 0.08s;
+  }
+  .ha-admin .ha-bars i {
+    animation: ha-grow 0.48s ease-out both;
+  }
+  @keyframes ha-enter {
+    from {
+      opacity: 0;
+      transform: translateY(7px);
+    }
+  }
+  @keyframes ha-grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes ha-reveal {
+    from {
+      clip-path: circle(0 at 87% 6%);
+    }
+    to {
+      clip-path: circle(150% at 87% 6%);
+    }
+  }
+  html:has(.ha-admin)::view-transition-new(root) {
+    animation: ha-reveal 0.45s ease-out;
+  }
+  html:has(.ha-admin)::view-transition-old(root) {
+    animation: none;
+  }
+}
+@media (max-width: 1050px) {
+  .ha-admin .ha-admin-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ha-admin .ha-admin-shell {
+    grid-template-columns: 185px minmax(0, 1fr);
+  }
+  .ha-admin .ha-admin-main {
+    padding-right: 0;
+  }
+}
+@media (max-width: 820px) {
+  .ha-admin .ha-admin-shell {
+    display: block;
+    padding: 10px 12px 36px;
+  }
+  .ha-admin .ha-admin-side {
+    min-height: 0;
+    padding: 6px;
+    top: 0;
+    z-index: 2;
+    border-radius: 18px;
+  }
+  .ha-admin .ha-admin-owner,
+  .ha-admin .shop-mark,
+  .ha-admin .ha-admin-tab[aria-current='page']::after {
+    display: none;
+  }
+  .ha-admin .ha-admin-nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .ha-admin .ha-admin-tab {
+    min-height: 41px;
+    font-size: 13px;
+    padding: 5px 1px;
+    justify-content: center;
+    gap: 5px;
+  }
+  .ha-admin .ha-admin-tab svg {
+    width: 16px;
+    height: 16px;
+  }
+  .ha-admin .ha-admin-main,
+  .ha-admin .ha-admin-pane,
+  .ha-admin .ha-admin-charts,
+  .ha-admin .ha-admin-metrics {
+    gap: 10px;
+  }
+  .ha-admin .ha-admin-head .ha-admin-actions {
+    gap: 5px;
+  }
+  .ha-admin .ha-admin-head button,
+  .ha-admin .ha-admin-filters button {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  .ha-admin .ha-admin-metric {
+    padding: 14px;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .ha-admin .ha-admin-notice {
+    padding: 12px;
+  }
+  .ha-admin .ha-admin-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ha-admin .ha-admin-notice button {
+    width: 100%;
+  }
+  .ha-admin .ha-admin-search {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ha-admin .ha-admin-card {
+    padding: 14px;
+  }
+}
+@media (max-width: 370px) {
+  .ha-admin .ha-admin-tab svg {
+    display: none;
+  }
+  .ha-admin .ha-admin-metric {
+    padding: 12px;
+  }
 }

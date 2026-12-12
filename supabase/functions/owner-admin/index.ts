@@ -1,18 +1,22 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { recentMfa, ownerAllowed } from "./gates.mjs";
 
-const origin = "https://www.huuanh.shop";
-const headers = {
-  "Access-Control-Allow-Origin": origin,
+const allowedOrigins = new Set(["https://www.huuanh.shop", "https://adminhuuanh.huuanh.shop"]);
+const baseHeaders = {
+  "Vary": "Origin",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Cache-Control": "private, no-store",
   "X-Content-Type-Options": "nosniff",
 };
-const reply = (data:unknown, status=200) => Response.json(data,{headers,status});
 const actions = new Set(["admin_snapshot","admin_users","admin_pricing","admin_credit","admin_wallet_state","admin_set_discount","admin_save_coupon","admin_deactivate_coupon"]);
 Deno.serve(async request => {
-  if (request.headers.get("Origin") !== origin) return reply({error:"not_found"},404);
+  const origin = request.headers.get("Origin");
+  if (!origin || !allowedOrigins.has(origin)) {
+    return Response.json({ error: "not_found" }, { headers: baseHeaders, status: 404 });
+  }
+  const headers = { ...baseHeaders, "Access-Control-Allow-Origin": origin };
+  const reply = (data:unknown, status=200) => Response.json(data,{headers,status});
   if (request.method === "OPTIONS") return new Response(null,{headers});
   if (request.method !== "POST") return reply({error:"not_found"},404);
   const token=request.headers.get("Authorization")?.match(/^Bearer ([A-Za-z0-9_.-]{1,16384})$/i)?.[1];
