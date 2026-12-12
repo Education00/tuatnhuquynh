@@ -1,51 +1,48 @@
 <!doctype html>
 <html lang="vi">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="referrer" content="no-referrer">
-  <title>Thanh toán · Locket Gold</title>
-  <link rel="stylesheet" href="/checkout.css?v=gold-qr-1">
-  <link rel="stylesheet" href="/payment.css?v=redirect-10">
-  <script defer src="/assets/vendor/qrcode.js"></script>
-  <script type="module" src="/gold-payment.mjs?v=gold-pricing-1"></script>
-  <style>
-  .gold-payment-methods{border:0;padding:0;margin:14px 0 16px;min-width:0;text-align:left;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .gold-payment-methods legend{font-size:14px;font-weight:800;padding:0;margin:0 0 7px;color:#204a3b}
-  .gold-payment-method{display:flex;align-items:center;gap:7px;padding:9px 10px;min-height:54px;border:1px solid #e4dfd1;border-radius:13px;background:#faf8f3;color:#574f40;cursor:pointer}
-  .gold-payment-method:has(input:checked){border-color:#78a08d;background:#edf6ef;color:#1b4637}
-  .gold-payment-method:has(input:disabled){opacity:.75;cursor:not-allowed}
-  .gold-payment-method input{width:16px;height:16px;flex:none;margin:0;accent-color:#265a44}
-  .gold-payment-method strong,.gold-payment-method small{display:block;line-height:1.25}
-  .gold-payment-method strong{font-size:14px}.gold-payment-method small{font-size:12px;margin-top:2px}
-
-  .gold-checkout .gold-payment-checking{display:flex;align-items:center;gap:9px;width:fit-content;border-radius:999px;background:#e9f3ec;padding:6px 11px;margin:0 0 14px;color:#245741;font-size:13px;font-weight:700;line-height:1.35}
-  .gold-payment-spinner{display:block;width:14px;height:14px;box-sizing:border-box;flex:none;border:2px solid #a6c6b1;border-top-color:#276548;border-radius:50%;animation:gold-payment-spin 1s linear infinite}
-  .gold-payment-success-mark{display:grid;place-items:center;width:56px;height:56px;margin:13px 0 7px;border-radius:50%;background:#e3f6e9;color:#237646;animation:gold-payment-pop .42s cubic-bezier(.22,1,.35,1) both}
-  .gold-payment-success-mark svg{display:block;width:31px;height:31px}
-  .gold-payment-success-mark path{stroke-dasharray:1;stroke-dashoffset:0;animation:gold-payment-draw .38s .12s ease-out both}
-  @keyframes gold-payment-spin{to{transform:rotate(360deg)}}
-  @keyframes gold-payment-pop{0%{transform:scale(.74);opacity:0}65%{transform:scale(1.08);opacity:1}100%{transform:scale(1);opacity:1}}
-  @keyframes gold-payment-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-  @media(prefers-reduced-motion:reduce){.gold-payment-spinner,.gold-payment-success-mark,.gold-payment-success-mark path{animation:none}}
-  </style>
-</head>
-<body class="payment-shell">
-  <header class="payment-header"><div>
-    <strong><img src="/assets/logos/flat_yellow.webp" alt="">Locket</strong>
-  </div></header>
-  <main id="payment-page">
-    <a id="back-to-plans" href="https://huuanh.shop/#pricing">← Quay lại chọn gói</a>
-    <h1>Thanh toán</h1>
-    <div class="payment-layout">
-      <aside id="order-summary" hidden>
-        <h2>Đơn hàng của bạn</h2>
-        <div class="order-product"><img src="/assets/logos/gold_on_black.webp" alt=""><div><strong id="order-name"></strong><small id="order-duration"></small></div></div>
-        <div class="order-total"><span>Tổng cộng</span><strong id="order-price"></strong></div>
-      </aside>
-      <div id="checkout-content"><div class="ha-load-block ha-load-card" role="status" aria-label="Đang tải đơn thanh toán"><span class="ha-load-line ha-load-short" aria-hidden="true"></span><span class="ha-load-line ha-load-title" aria-hidden="true"></span><span class="ha-load-line ha-load-wide" aria-hidden="true"></span><span class="ha-load-square" aria-hidden="true"></span><span class="ha-load-line ha-load-wide" aria-hidden="true"></span><span class="ha-load-line ha-load-short" aria-hidden="true"></span></div></div>
-    </div>
-  </main>
-
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Thanh toán · Locket Gold</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/webp" href="/assets/logos/flat-yellow.webp" />
+    <link rel="stylesheet" href="/assets/css/checkout.css" />
+    <link rel="stylesheet" href="/assets/css/payment.css" />
+    <script defer src="/assets/vendor/qrcode.js"></script>
+    <script type="module" src="/assets/js/payment/gold-payment.mjs"></script>
+    <link rel="stylesheet" href="/assets/css/gold-payment.css" />
+  </head>
+  <body class="payment-shell">
+    <header class="payment-header">
+      <div>
+        <strong><img src="/assets/logos/flat-yellow.webp" alt="" />Uplocket</strong>
+        <a class="zalo-fab" href="https://zalo.me/0369587039">Hỗ trợ qua Zalo ↗</a>
+      </div>
+    </header>
+    <main id="payment-page">
+      <a id="back-to-plans" href="https://huuanh.shop/#pricing">← Chọn gói khác</a>
+      <h1>Thanh toán</h1>
+      <div class="payment-layout">
+        <aside id="order-summary" hidden>
+          <h2>Đơn hàng của bạn</h2>
+          <div class="order-product">
+            <img src="/assets/logos/gold-on-black.webp" alt="" />
+            <div><strong id="order-name"></strong><small id="order-duration"></small></div>
+          </div>
+          <div class="order-total"><span>Tổng cộng</span><strong id="order-price"></strong></div>
+        </aside>
+        <div id="checkout-content">
+          <div class="ha-load-block ha-load-card" role="status" aria-label="Đang tải đơn thanh toán">
+            <span class="ha-load-line ha-load-short" aria-hidden="true"></span
+            ><span class="ha-load-line ha-load-title" aria-hidden="true"></span
+            ><span class="ha-load-line ha-load-wide" aria-hidden="true"></span
+            ><span class="ha-load-square" aria-hidden="true"></span
+            ><span class="ha-load-line ha-load-wide" aria-hidden="true"></span
+            ><span class="ha-load-line ha-load-short" aria-hidden="true"></span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </body>
 </html>

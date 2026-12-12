@@ -1,0 +1,937 @@
+.gold-checkout {
+  box-sizing: border-box;
+  width: min(calc(100% - 28px), 440px);
+  max-width: none;
+  position: relative;
+  scroll-margin-top: 100px;
+  margin: 20px auto;
+  padding: 24px;
+  border: 1px solid #fff9;
+  border-radius: 30px;
+  background: #f6f5f3;
+  color: #201b14;
+  text-align: center;
+  box-shadow: 0 16px 60px #231b1530;
+  font: inherit;
+}
+.gold-checkout h2 {
+  font-size: clamp(22px, 5vw, 28px);
+  line-height: 1.15;
+  margin: 22px 0 12px;
+}
+.gold-checkout p,
+.gold-checkout small {
+  color: #655f58;
+  line-height: 1.5;
+}
+.gold-checkout p {
+  margin: 12px 0 16px;
+}
+.gold-checkout button,
+.gold-checkout input {
+  font: inherit;
+}
+.gold-checkout button {
+  border: 0;
+  cursor: pointer;
+}
+.gold-tag,
+.gold-close {
+  background: #fff0c6;
+  border-radius: 24px;
+  padding: 6px 12px;
+  font-weight: 800;
+}
+.gold-close {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  width: 40px;
+  height: 40px;
+  font-size: 22px;
+}
+.gold-checkout input,
+.gold-card,
+.gold-rows {
+  box-sizing: border-box;
+  background: #fffdf8;
+  border: 1px solid #dedbd5;
+  border-radius: 16px;
+  width: 100%;
+  padding: 15px;
+  margin: 8px 0;
+}
+.gold-checkout input {
+  font-size: 16px;
+  text-align: left;
+}
+.gold-card,
+.gold-rows > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+}
+.gold-card small {
+  display: block;
+}
+.gold-card strong,
+.gold-rows strong {
+  overflow-wrap: anywhere;
+}
+.gold-primary {
+  display: block;
+  width: 100%;
+  background: #ffbc25;
+  color: #201709;
+  font-weight: 800 !important;
+  padding: 15px;
+  border-radius: 22px;
+  margin-top: 14px;
+}
+.gold-link,
+.gold-copy {
+  background: transparent;
+  color: #49443b;
+  text-decoration: underline;
+  padding: 8px;
+}
+.gold-checkout img {
+  background: white;
+  display: block;
+  width: min(100%, 265px);
+  height: auto;
+  margin: 16px auto;
+  border-radius: 16px;
+  image-rendering: pixelated;
+}
+.gold-rows > div {
+  padding: 10px 0;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #e8e5de;
+}
+.gold-rows > div:last-child {
+  border: 0;
+}
+.gold-rows span {
+  margin-right: auto;
+}
+.gold-copy {
+  border-radius: 15px;
+  background: #eeeae4;
+  text-decoration: none;
+}
+.verified-profile .profile-avatar {
+  position: relative;
+  flex: 0 0 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #fff0c6;
+  font-weight: 800;
+}
+.verified-profile .profile-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  margin: 0;
+  border-radius: 50%;
+  image-rendering: auto;
+}
+.verified-profile .profile-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.profile-tier {
+  font-size: 0.8rem;
+  padding: 5px 9px;
+  border-radius: 12px;
+  background: #fff0c6;
+  font-weight: 700;
+}
+
+.gold-checkout a.gold-contact {
+  box-sizing: border-box;
+  text-decoration: none;
+  text-align: center;
+}
+
+.lookup-panel {
+  width: min(680px, calc(100% - 32px));
+  box-sizing: border-box;
+  margin: 24px auto 40px;
+  padding: clamp(16px, 4vw, 34px);
+  border: 2px solid #efb318;
+  border-radius: 23px;
+  background: linear-gradient(135deg, #fff 15%, #fffcf2 65%, #eef8ff);
+  color: #172033;
+  box-shadow: 0 10px 32px #ba902015;
+}
+.lookup-icon {
+  display: block;
+  object-fit: contain;
+  margin-bottom: 14px;
+}
+.lookup-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.lookup-tags span {
+  border: 1px solid;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.lookup-tags span {
+  color: #855506;
+  background: #fff4d5;
+  border-color: #f6d370;
+  text-transform: uppercase;
+}
+.lookup-tags span + span {
+  color: #196637;
+  background: #def9e8;
+  border-color: #9cdeb2;
+}
+.lookup-panel h2 {
+  margin: 12px 0 6px;
+  font-size: clamp(21px, 3vw, 29px);
+  line-height: 1.2;
+  font-weight: 800;
+}
+.lookup-panel p {
+  color: #505f72;
+  line-height: 1.55;
+  margin: 0;
+}
+#profile-lookup {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0 12px;
+}
+#profile-lookup input {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #bac3ce;
+  border-radius: 15px;
+  background: white;
+  color: #172033;
+  font-size: 16px;
+}
+#profile-lookup button {
+  background: linear-gradient(105deg, #ffbf00, #f5a307);
+  border-radius: 30px;
+  color: #211c16;
+  padding: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+#profile-lookup button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+#lookup-response:not(:empty) {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+  border-top: 1px solid #ded8c5;
+  padding-top: 15px;
+  overflow-wrap: anywhere;
+}
+#lookup-response img {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.lookup-details {
+  min-width: 0;
+}
+.lookup-details a {
+  display: inline-block;
+  margin-top: 6px;
+  color: #795000;
+  text-decoration: underline;
+}
+
+.product-switch {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 16px;
+}
+.product-switch button {
+  padding: 9px 18px;
+  border-radius: 22px;
+  border: 1px solid #d4b45f;
+  cursor: pointer;
+}
+.product-switch button[aria-pressed='true'] {
+  background: #ffc425;
+  color: #231c0d;
+}
+#pricing [hidden] {
+  display: none;
+}
+
+#payment-page {
+  max-width: 600px;
+  margin: 32px auto;
+  padding: 0 16px;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  color: #241d13;
+}
+#payment-page a {
+  color: #795000;
+}
+#payment-page .gold-checkout {
+  width: 100%;
+}
+
+/* In-place loading placeholders, with no simulated payment information. */
+.ha-load-block {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  --ha-load-color: #dbe4d8;
+}
+.ha-load-line,
+.ha-load-square,
+.ha-load-avatar {
+  display: block;
+  border-radius: 999px;
+  background: var(--ha-load-color);
+  height: 12px;
+}
+.ha-load-short {
+  width: min(33%, 135px);
+  min-width: 55px;
+}
+.ha-load-wide {
+  width: 76%;
+}
+.ha-load-title {
+  width: 54%;
+  height: 17px;
+}
+.ha-load-square {
+  width: min(100%, 220px);
+  height: auto;
+  aspect-ratio: 1;
+  margin: 5px auto;
+  border-radius: 21px;
+}
+.ha-load-avatar {
+  width: 48px;
+  height: 48px;
+}
+.ha-load-card {
+  box-sizing: border-box;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px;
+  border: 1px solid #dce3d8;
+  border-radius: 25px;
+  background: #fffdf7;
+}
+.ha-load-lookup {
+  grid-template-columns: 48px 1fr;
+  align-items: center;
+}
+.ha-load-lookup .ha-load-avatar {
+  grid-row: span 3;
+}
+.ha-load-qr {
+  margin-block: 8px;
+}
+.shop-night .ha-load-block {
+  --ha-load-color: #3d5046;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ha-load-block {
+    animation: ha-wait-fade 1.5s 0.28s ease-in-out infinite alternate;
+  }
+}
+@keyframes ha-wait-fade {
+  from {
+    opacity: 0.62;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Official Gold comparison; no on-site Gold orders. */
+.official-tiers {
+  width: 100%;
+  margin: 22px auto 0;
+  color: #214233;
+}
+.official-tiers-head {
+  text-align: center;
+  margin: 0 auto 18px;
+}
+.official-tiers-badge {
+  display: inline-block;
+  border-radius: 999px;
+  background: #e3edde;
+  color: #174a3a;
+  padding: 4px 11px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.075em;
+}
+.official-tiers-head h3 {
+  font-size: clamp(25px, 4vw, 34px);
+  line-height: 1.12;
+  font-weight: 850;
+  margin: 7px 0;
+}
+.official-tiers-head p {
+  font-size: 15px;
+  color: #40564a;
+  margin: 0;
+}
+#pricing .official-tier-rail {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 13px;
+  max-width: 1110px;
+}
+#pricing .official-tier {
+  min-width: 0;
+  padding: 25px 16px 17px;
+  display: flex;
+  flex-direction: column;
+}
+#pricing .official-tier .ptop {
+  align-items: center;
+}
+#pricing .official-tier .pname {
+  font-size: 16px;
+  margin: 0;
+  font-weight: 850;
+}
+#pricing .official-tier .pdesc {
+  font-size: 13px;
+  margin: 0;
+}
+#pricing .official-tier .price {
+  font-size: clamp(26px, 3.5vw, 39px);
+  line-height: 1.16;
+  margin-top: 12px;
+}
+#pricing .official-tier .official-tier-price-note {
+  font-size: 12px;
+  color: #584f3b;
+  margin: 0 0 9px;
+}
+#pricing .official-tier ul {
+  margin: 2px 0 12px;
+}
+#pricing .official-tier li {
+  font-size: 13px;
+  line-height: 1.35;
+}
+#pricing .official-tier .btn {
+  margin-top: auto;
+  text-decoration: none;
+  text-align: center;
+  min-height: 42px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.official-tier-footer {
+  max-width: 680px;
+  margin: 15px auto 0;
+  text-align: center;
+  color: #49574a;
+  font-size: 12px;
+  line-height: 1.5;
+}
+@media (max-width: 969px) {
+  #pricing .official-tier-rail {
+    --gold-card-width: min(79%, 306px);
+    --gold-card-gap: 13px;
+    box-sizing: border-box;
+    display: flex;
+    width: 100%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    margin: 0 auto;
+    max-width: none;
+    padding: 15px 0 18px;
+    scroll-padding-inline: 0;
+    align-items: stretch;
+    gap: var(--gold-card-gap);
+  }
+  #pricing .official-tier-rail::before,
+  #pricing .official-tier-rail::after {
+    content: '';
+    display: block;
+    flex: 0 0 max(0px, calc((100% - var(--gold-card-width)) / 2 - var(--gold-card-gap)));
+    pointer-events: none;
+  }
+  #pricing .official-tier {
+    flex: 0 0 var(--gold-card-width);
+    scroll-snap-align: center;
+    max-width: none;
+  }
+  #pricing .official-tier .price {
+    font-size: 36px;
+  }
+}
+#pricing #original-plan.official-tiers {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#pricing:has(#original-plan:not([hidden])) .plan-after {
+  display: none;
+}
+.official-tier-footer {
+  padding-inline: 10px;
+}
+
+#pricing #original-plan .official-tier .official-upgrade-btn {
+  background: #ffc526;
+  color: #261a07;
+  opacity: 1;
+  cursor: pointer;
+  border: 0;
+}
+
+#pricing #original-plan .official-tier {
+  background: #fffaf0;
+  color: #312617;
+  border-color: #e3d6bc;
+  box-shadow: none;
+}
+#pricing #original-plan .official-tier.hot {
+  background: linear-gradient(140deg, #fff8e2, #f7e5ba);
+  border-color: #b4893e;
+  box-shadow: inset 0 0 0 1px #c5a053;
+}
+#pricing #original-plan .official-tier .price {
+  color: #241b09;
+}
+#pricing #original-plan .official-tier .pdesc {
+  color: #6a5d45;
+}
+#pricing #original-plan .official-tier-features {
+  list-style: none;
+  padding: 13px 0 0;
+  margin: 12px 0 16px;
+  border-top: 1px dashed #e4d4ac;
+  display: grid;
+  gap: 9px;
+}
+#pricing #original-plan .official-tier-features li {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  color: #312617;
+  font-weight: 630;
+}
+#pricing #original-plan .official-tier-features li::before {
+  content: '✓';
+  position: static;
+  transform: none;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #ffbc1a;
+  color: #2b220f;
+  font-size: 11px;
+  font-weight: 850;
+}
+#pricing #original-plan .official-tier .official-upgrade-btn:focus-visible,
+#pricing #original-plan .official-tier-rail:focus-visible {
+  outline: 2px solid #285d49;
+  outline-offset: 3px;
+}
+.shop-night #pricing #original-plan .official-tiers-head h3,
+.shop-night #pricing #original-plan .official-tiers-head p,
+.shop-night #pricing #original-plan .official-tier-footer {
+  color: #e6ecdb;
+}
+
+#pricing #original-plan .official-tier-features .feature-highlight {
+  min-width: 0;
+  align-items: flex-start;
+  border: 1px solid;
+  padding: 8px;
+  border-radius: 11px;
+  font-size: 13px;
+}
+#pricing #original-plan .official-tier-features .feature-highlight strong {
+  font-weight: 850;
+}
+#pricing #original-plan .official-tier-features .feature-official {
+  background: #fff0bf;
+  border-color: #e8c760;
+  color: #533a08;
+}
+#pricing #original-plan .official-tier-features .feature-badge {
+  background: #e4f1e7;
+  border-color: #bdd7c4;
+  color: #184b37;
+}
+#pricing #original-plan .official-tier-features .feature-badge::before {
+  background: #25634b;
+  color: #fff;
+}
+
+#pricing #original-plan .gold-benefit-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  min-width: 0;
+}
+#pricing #original-plan .gold-benefit-badge {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 19px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: linear-gradient(155deg, #fff1c7 3%, #ffdb73 40%, #ffbb1d 88%);
+  box-shadow: inset 0 1px 1px #fffae4b3;
+  color: #382e24;
+}
+
+/* On touch, Safari can focus the scroll rail during a swipe. Keep the
+   button focus indicator and suppress the outline on the rail only. */
+@media (hover: none) and (pointer: coarse) {
+  #pricing #original-plan .official-tier-rail:focus,
+  #pricing #original-plan .official-tier-rail:focus-visible {
+    outline: none;
+  }
+  #pricing #original-plan .official-tier-rail {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Dedicated official Gold info dialog. Does not change Mod or #info. */
+#gold-upgrade-dialog {
+  --gold-dialog-bg: #fffcf4;
+  --gold-dialog-ink: #261e12;
+  --gold-dialog-muted: #674e24;
+  --gold-dialog-tile: #fff0c6;
+  --gold-dialog-border: #ecd59b;
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(390px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 28px;
+  background: var(--gold-dialog-bg);
+  color: var(--gold-dialog-ink);
+  box-shadow: 0 18px 50px #3023124d;
+  text-align: center;
+}
+#gold-upgrade-dialog::backdrop {
+  background: #211a1359;
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
+#gold-upgrade-dialog[open] {
+  animation: gold-dialog-in 180ms cubic-bezier(0.2, 0.72, 0.3, 1) both;
+}
+@keyframes gold-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #gold-upgrade-dialog[open] {
+    animation: none;
+  }
+}
+#gold-upgrade-dialog .gold-upgrade-panel {
+  position: relative;
+  padding: 24px 20px 20px;
+  margin: 0;
+}
+#gold-upgrade-dialog .gold-upgrade-close {
+  position: absolute;
+  inset: 12px 12px auto auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+#gold-upgrade-dialog .gold-upgrade-close:hover {
+  background: var(--gold-dialog-tile);
+}
+#gold-upgrade-dialog .gold-upgrade-icon {
+  display: block;
+  margin: 0 auto 10px;
+  border-radius: 14px;
+  box-shadow: 0 5px 14px #2b1b151f;
+}
+#gold-upgrade-dialog h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.16;
+  outline: none;
+}
+#gold-upgrade-dialog .gold-upgrade-term {
+  display: inline-block;
+  margin: 7px 0 15px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: var(--gold-dialog-muted);
+  background: var(--gold-dialog-tile);
+  font-size: 13px;
+  font-weight: 850;
+}
+#gold-upgrade-dialog .gold-upgrade-note {
+  padding: 12px 14px;
+  border: 1px solid var(--gold-dialog-border);
+  border-radius: 15px;
+  text-align: left;
+  background: var(--gold-dialog-tile);
+  color: var(--gold-dialog-ink);
+  font-size: 14px;
+  line-height: 1.45;
+}
+#gold-upgrade-dialog .gold-upgrade-note p {
+  margin: 4px 0 0;
+}
+#gold-upgrade-dialog .gold-upgrade-done {
+  margin: 14px 0 0;
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffc526;
+  color: #271a05;
+  font-size: 15px;
+  font-weight: 900;
+  cursor: pointer;
+}
+#gold-upgrade-dialog button:focus-visible {
+  outline: 2px solid var(--gold-dialog-muted);
+  outline-offset: 2px;
+}
+#gold-upgrade-dialog button:active {
+  transform: scale(0.98);
+}
+.shop-night #gold-upgrade-dialog {
+  --gold-dialog-bg: #27251f;
+  --gold-dialog-ink: #fff6e1;
+  --gold-dialog-muted: #ffe0a2;
+  --gold-dialog-tile: #3a3223;
+  --gold-dialog-border: #5d4d31;
+}
+
+#gold-upgrade-dialog .gold-checkout-start:not([hidden]) {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+#gold-upgrade-dialog [hidden] {
+  display: none;
+}
+
+#gold-upgrade-dialog .gold-review-price {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid var(--gold-dialog-border);
+  border-radius: 14px;
+  padding: 9px 13px;
+  margin: 0 0 12px;
+  text-align: left;
+  font-size: 14px;
+}
+#gold-upgrade-dialog .gold-review-price strong {
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+#gold-upgrade-dialog .gold-promo {
+  text-align: left;
+  margin-bottom: 12px;
+}
+#gold-upgrade-dialog .gold-promo label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 850;
+  margin-bottom: 5px;
+}
+#gold-upgrade-dialog .gold-promo label small {
+  color: var(--gold-dialog-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+#gold-upgrade-dialog .gold-promo-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px;
+}
+#gold-upgrade-dialog .gold-promo-row input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 42px;
+  border: 1px solid var(--gold-dialog-border);
+  border-radius: 12px;
+  background: var(--gold-dialog-bg);
+  padding: 8px 10px;
+  font-size: 16px;
+  color: inherit;
+}
+#gold-upgrade-dialog .gold-promo-row button {
+  padding: 6px 10px;
+  min-height: 42px;
+  border: 1px solid var(--gold-dialog-border);
+  border-radius: 12px;
+  background: var(--gold-dialog-tile);
+  font-size: 13px;
+  font-weight: 850;
+  color: inherit;
+  cursor: pointer;
+}
+#gold-upgrade-dialog #gold-promo-status {
+  margin: 5px 0 0;
+  font-size: 13px;
+  color: var(--gold-dialog-muted);
+}
+#gold-upgrade-dialog #gold-promo-status:empty {
+  display: none;
+}
+
+#gold-upgrade-dialog .gold-modal-methods {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  text-align: left;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+#gold-upgrade-dialog .gold-modal-methods legend {
+  font-size: 14px;
+  font-weight: 850;
+  padding: 0;
+  margin: 0 0 6px;
+}
+#gold-upgrade-dialog .gold-modal-methods label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 9px;
+  min-height: 47px;
+  border: 1px solid var(--gold-dialog-border);
+  border-radius: 12px;
+  color: var(--gold-dialog-ink);
+  background: var(--gold-dialog-bg);
+}
+#gold-upgrade-dialog .gold-modal-methods label:has(input:checked) {
+  border-color: #789b88;
+  background: #edf6ef;
+  color: #1b4637;
+}
+#gold-upgrade-dialog .gold-modal-methods label:has(input:disabled) {
+  opacity: 0.83;
+}
+#gold-upgrade-dialog .gold-modal-methods input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  flex: none;
+  accent-color: #265a44;
+}
+#gold-upgrade-dialog .gold-modal-methods strong,
+#gold-upgrade-dialog .gold-modal-methods small {
+  display: block;
+  line-height: 1.25;
+}
+#gold-upgrade-dialog .gold-modal-methods strong {
+  font-size: 14px;
+}
+#gold-upgrade-dialog .gold-modal-methods small {
+  font-size: 12px;
+  margin-top: 2px;
+}
+#gold-upgrade-dialog .gold-modal-error {
+  margin: 6px 0 0;
+  text-align: left;
+  font-size: 13px;
+  color: var(--gold-dialog-muted);
+}
+#gold-upgrade-dialog .gold-modal-error:empty,
+#gold-upgrade-dialog .gold-modal-methods[hidden] {
+  display: none;
+}
+#gold-upgrade-dialog #gold-checkout-start:disabled {
+  opacity: 0.68;
+  cursor: wait;
+}
+
+/* Give the retained Gold intro a little more emphasis without changing the cards. */
+#pricing #original-plan .official-tiers-head .official-gold-intro {
+  max-width: 34ch;
+  margin: 10px auto 0;
+  padding: 0 7px;
+  font-size: clamp(16px, 2.7vw, 18px);
+  line-height: 1.45;
+  font-weight: 650;
+  color: #314d40;
+}
+#pricing #original-plan .official-gold-intro strong {
+  font-weight: 850;
+  color: #173f34;
+}
+.shop-night #pricing #original-plan .official-tiers-head .official-gold-intro {
+  color: #e6ecdb;
+}
+.shop-night #pricing #original-plan .official-gold-intro strong {
+  color: #ffe7aa;
+}

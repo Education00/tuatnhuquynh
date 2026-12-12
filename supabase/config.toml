@@ -1,0 +1,13 @@
+project_id = "tuatnhuquynh"
+
+[functions.customer-wallet]
+verify_jwt = false
+
+[functions.owner-admin]
+verify_jwt = false
+
+[functions.payos-webhook]
+verify_jwt = false
+
+[functions.reconcile-payments]
+verify_jwt = false

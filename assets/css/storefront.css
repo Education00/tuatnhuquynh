@@ -1,0 +1,497 @@
+html {
+  scroll-behavior: smooth;
+}
+[hidden] {
+  display: none !important;
+}
+:focus-visible {
+  outline: 3px solid #b47404;
+  outline-offset: 3px;
+}
+#pricing,
+#shortcuts,
+#reviews,
+.lk-steps {
+  scroll-margin-top: 85px;
+}
+#info {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(420px, calc(100% - 32px));
+  padding: 28px;
+  border: 0;
+  border-radius: 28px;
+  color: #271c05;
+  background: #fffdf7;
+  box-shadow: 0 20px 80px #33260033;
+}
+#info::backdrop {
+  background: #231a094d;
+  backdrop-filter: blur(5px);
+}
+#info h2 {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+#info p {
+  margin: 12px 0 24px;
+  line-height: 1.5;
+}
+#info button {
+  background: #ffb000;
+  border: 0;
+  padding: 10px 26px;
+  border-radius: 24px;
+  font-weight: 700;
+}
+.footer-note {
+  display: block;
+  text-align: center;
+  padding: 10px 0 20px;
+  color: #655c4b;
+  font-size: 13px;
+}
+body > section[aria-live='polite']:empty {
+  padding: 0;
+}
+@media (max-width: 719px) {
+  .site-index footer {
+    padding-bottom: max(22px, env(safe-area-inset-bottom));
+  }
+  .site-index footer .lk-wmwrap {
+    margin-inline: -22px;
+  }
+}
+.qr-tip {
+  opacity: 0;
+  transform: translateY(-50%) rotate(-5deg);
+  transition: opacity 0.18s;
+}
+.qr-card:hover + .qr-tip,
+.qr-card:focus-visible + .qr-tip {
+  opacity: 1;
+}
+@keyframes float-sticker {
+  from {
+    transform: translateY(-3px) rotate(-1deg);
+  }
+  to {
+    transform: translateY(4px) rotate(1deg);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-sticker {
+    animation: float-sticker 3.2s ease-in-out infinite alternate;
+  }
+  #top .absolute:nth-child(2n) .hero-sticker {
+    animation-delay: -1.6s;
+  }
+  .hero-reveal {
+    animation: reveal 0.65s ease-out both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+.phone-widget {
+  position: relative;
+  border-radius: 18%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  box-shadow: 0 6px 12px #0002;
+}
+.widget-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.widget-meta {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  padding: 6%;
+  display: flex;
+  align-items: end;
+  gap: 3%;
+}
+.widget-avatar {
+  width: 16%;
+  border-radius: 50%;
+}
+.widget-caption {
+  max-width: 64%;
+}
+.widget-label {
+  font-size: min(3cqw, 12px);
+  color: white;
+  text-align: center;
+  font-weight: 600;
+  margin-top: 4px;
+}
+.qr-card {
+  border-radius: 12%;
+  background: white;
+  transform: rotate(6deg);
+  transition: scale 0.2s;
+}
+.qr-card:hover {
+  scale: 1.05;
+}
+@media (max-width: 719px) {
+  #top .stickers {
+    inset: auto;
+    top: var(--stack-top);
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(var(--phone-vw), var(--phone-svh));
+    aspect-ratio: 1400/1761;
+  }
+  .stickers > div {
+    display: none;
+  }
+  .stickers > div:has(img[src*='bff']) {
+    display: block;
+    left: 13% !important;
+    top: 52% !important;
+    width: 16.5%;
+  }
+  .stickers > div:has(img[src*='heart-flat']) {
+    display: block;
+    left: 85% !important;
+    top: 39% !important;
+    width: 12.2%;
+  }
+  .stickers .hero-sticker div[style*='vmin'] {
+    width: 100% !important;
+  }
+}
+
+#opening-screen {
+  display: none;
+}
+.intro-words {
+  pointer-events: none;
+  width: min(78vw, 560px);
+}
+.intro-words img {
+  height: auto;
+}
+.intro-best {
+  width: 58.69%;
+  --tilt: -3deg;
+  --start-tilt: -17deg;
+  --offset: -3%;
+  --appear: 0.35s;
+}
+.intro-friends {
+  width: 100%;
+  --tilt: 1deg;
+  --start-tilt: 15deg;
+  --offset: 3%;
+  --appear: 0.8s;
+}
+.intro-first {
+  width: 66.25%;
+  --tilt: -2.5deg;
+  --start-tilt: -16.5deg;
+  --offset: -2%;
+  --appear: 1.25s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-index {
+    --hero-start: 0s;
+  }
+  html.site-index[data-home-intro] {
+    --hero-start: 2.076s;
+  }
+  html.site-index[data-home-intro] #opening-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483647;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    background: linear-gradient(to bottom, #ffe8ac, #fffbf1 60%);
+    animation: opening-screen-exit 0.321s 2.076s both;
+  }
+  #opening-screen .intro-words {
+    animation: intro-leave 0.647s 1.75s both;
+  }
+  .intro-words img {
+    animation: intro-word 0.65s var(--appear) both;
+  }
+  .intro-words .intro-best {
+    animation:
+      intro-word 0.65s var(--appear) both,
+      word-hop 0.35s 0.93s,
+      word-hop-again 0.35s 1.38s;
+  }
+  .intro-words .intro-friends {
+    animation:
+      intro-word 0.65s var(--appear) both,
+      word-hop 0.35s 1.38s;
+  }
+  html.site-index[data-home-intro] #opening-screen ~ .landing-scope {
+    animation: opening-content-enter 2.076s step-end backwards;
+  }
+  #top .hero-reveal {
+    animation-delay: var(--hero-start);
+  }
+  #top .relative.hero-reveal:has(.phone-widget) {
+    animation: phone-reveal 1s var(--hero-start) cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  #top .hero-reveal:has(> .hero-caption) {
+    animation: sticker-fade 0.8s calc(var(--hero-start) + 0.45s) both;
+  }
+  #top .stickers {
+    animation: sticker-fade 0.7s var(--hero-start) both;
+  }
+  #top [aria-label='Scroll down'] > div {
+    animation: scroll-nudge 2.8s calc(var(--hero-start) + 1.4s) ease-in-out infinite;
+  }
+}
+@keyframes intro-word {
+  0% {
+    opacity: 0;
+    transform: translateX(var(--offset)) rotate(var(--start-tilt)) scale(0);
+  }
+  20% {
+    opacity: 1;
+  }
+  42% {
+    transform: translateX(var(--offset)) rotate(var(--tilt)) scale(1.17);
+  }
+  72% {
+    transform: translateX(var(--offset)) rotate(var(--tilt)) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(var(--offset)) rotate(var(--tilt)) scale(1);
+  }
+}
+@keyframes word-hop {
+  50% {
+    translate: 0 -10px;
+    rotate: var(--tilt);
+  }
+}
+@keyframes word-hop-again {
+  50% {
+    translate: 0 -10px;
+    rotate: var(--tilt);
+  }
+}
+@keyframes intro-leave {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+  23% {
+    transform: scale(1.2);
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.55);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.12);
+    filter: blur(14px);
+  }
+}
+@keyframes opening-screen-exit {
+  from {
+    visibility: visible;
+    opacity: 1;
+  }
+  to {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+@keyframes opening-content-enter {
+  from {
+    visibility: hidden;
+    opacity: 0;
+  }
+  to {
+    visibility: visible;
+    opacity: 1;
+  }
+}
+@keyframes sticker-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes phone-reveal {
+  from {
+    opacity: 0;
+    transform: rotate(-10deg) scale(0.45);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes scroll-nudge {
+  0%,
+  22%,
+  100% {
+    translate: 0 0;
+  }
+  11% {
+    translate: 0 7px;
+  }
+}
+
+#shortcuts .shortcut-icon {
+  width: 8rem;
+  height: 8rem;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+@media (max-width: 719px) {
+  #shortcuts .shortcut-icon {
+    width: 100%;
+    height: 100%;
+  }
+  .site-index #shortcuts {
+    padding: 0 1rem 1.5rem;
+    gap: 0.75rem;
+  }
+
+  #shortcuts > a {
+    display: grid;
+    grid-template-columns: clamp(3rem, 14vw, 4rem) minmax(0, 1fr);
+    align-items: center;
+    gap: 0.875rem;
+    min-height: 6.5rem;
+    padding: 1rem;
+    border-radius: 1.5rem;
+  }
+
+  #shortcuts > a > div:first-child {
+    height: 4rem;
+  }
+
+  #shortcuts > a > div:last-child {
+    gap: 0.25rem;
+    overflow-wrap: anywhere;
+  }
+
+  #shortcuts h3 {
+    font-size: 1.125rem;
+    line-height: 1.25;
+  }
+
+  #shortcuts p {
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+}
+
+.widget-previous-photo,
+.widget-reactions {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.widget-reactions {
+  overflow: hidden;
+}
+.widget-reactions span {
+  position: absolute;
+  top: 100%;
+  font-size: clamp(16px, 7cqw, 29px);
+  animation: widget-reaction-rise 1.6s ease-in-out both;
+}
+@keyframes widget-reaction-rise {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 -260px;
+  }
+}
+
+/* On return, render the final home scene immediately. Ambient decorations remain. */
+html.site-index:not([data-home-intro]) #top :is(.hero-reveal, .stickers, .holiday-lights, .holiday-snow) {
+  animation: none !important;
+}
+
+footer .lk-wm {
+  background-image: linear-gradient(90deg, #b7ca88, #f5d788, #b7ca88) !important;
+  -webkit-mask-image:
+    url('/assets/index/best.svg'), url('/assets/index/friends.svg'), url('/assets/index/first.svg') !important;
+  mask-image:
+    url('/assets/index/best.svg'), url('/assets/index/friends.svg'), url('/assets/index/first.svg') !important;
+  -webkit-mask-size:
+    27% 100%,
+    42% 100%,
+    27% 100% !important;
+  mask-size:
+    27% 100%,
+    42% 100%,
+    27% 100% !important;
+  -webkit-mask-position: left, center, right;
+  mask-position: left, center, right;
+  opacity: 0.38;
+}
+#review-summary {
+  text-wrap: pretty;
+}
+#shortcuts h3 {
+  text-wrap: balance;
+}
+#lookup-title {
+  scroll-margin-top: 125px;
+}
+#mod-plans .plan ul {
+  margin-top: 16px;
+}
+
+.site-index footer .footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 28px;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  color: inherit;
+}
+.site-index :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+.site-index :is(#reviews, #pricing, #shortcuts, #lookup-title) {
+  scroll-margin-top: 106px;
+}
+@media (max-width: 600px) {
+  body:has(#lookup-input:focus) .zalo-fab {
+    visibility: hidden;
+  }
+  body:has(.cs-dock) .zalo-fab {
+    bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+}

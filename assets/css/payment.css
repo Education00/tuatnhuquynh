@@ -1,0 +1,324 @@
+@font-face {
+  font-family: Locket;
+  src: url('/fonts/SF-Pro-Rounded-Regular.woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Locket;
+  src: url('/fonts/SF-Pro-Rounded-Bold.woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+.payment-shell {
+  --pine: #164d3e;
+  --berry: #a82e44;
+  --paper: #fffdf7;
+  --brass: #ddc380;
+  margin: 0;
+  min-height: 100vh;
+  color: #233c31;
+  background-color: #faf7ed;
+  background-image:
+    radial-gradient(ellipse at 100% 3rem, #dcebe2, transparent 36rem),
+    radial-gradient(ellipse at 0 18rem, #ffedc6, transparent 30rem);
+  font:
+    17px/1.5 Locket,
+    system-ui,
+    sans-serif;
+}
+.payment-header {
+  color: var(--paper);
+  background: linear-gradient(110deg, #113d32, #1a5343 65%, #143e34);
+  border-bottom: 2px solid var(--brass);
+}
+.payment-header > div,
+#payment-page {
+  box-sizing: border-box;
+  max-width: 1060px;
+  margin: auto;
+  padding: 20px 32px;
+}
+.payment-header > div,
+.payment-header strong,
+.order-product,
+.order-total {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.payment-header > div,
+.order-total {
+  justify-content: space-between;
+}
+.payment-header strong {
+  font-size: 29px;
+  letter-spacing: -1px;
+}
+.payment-header img {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+}
+.payment-header a {
+  color: inherit;
+  font-size: 16px;
+  text-underline-offset: 0.2em;
+}
+#payment-page {
+  font: inherit;
+  color: #233c31;
+  padding-top: 36px;
+  padding-bottom: 60px;
+}
+#back-to-plans {
+  font-size: 15px;
+  text-decoration: none;
+}
+#payment-page a {
+  color: var(--pine);
+}
+#payment-page h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--pine);
+  font-size: clamp(36px, 6vw, 58px);
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  margin: 18px 0 28px;
+}
+#payment-page h1::after {
+  content: '';
+  width: 1.35em;
+  height: 1.2em;
+  background: url('/assets/seasonal/noel/bells.webp') center / contain no-repeat;
+  transform: rotate(8deg);
+}
+.payment-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 24px;
+}
+.payment-layout:has(#order-summary[hidden]) {
+  grid-template-columns: 1fr;
+}
+#order-summary,
+#payment-page .gold-checkout,
+#checkout-content ul {
+  box-sizing: border-box;
+  margin: 0;
+  border: 1px solid #d9d8c6;
+  border-radius: 24px;
+  padding: clamp(18px, 3vw, 32px);
+}
+#order-summary {
+  color: var(--paper);
+  border-color: var(--pine);
+  background:
+    radial-gradient(circle at 92% 40%, #f4e3b1 0 1px, transparent 2px),
+    radial-gradient(circle at 56% 13%, #e9cb9040 0 1.5px, transparent 2.5px),
+    linear-gradient(120deg, #10382f, var(--pine) 62%, #285e47);
+}
+#order-summary h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 18px;
+  font-size: 21px;
+}
+#order-summary h2::after {
+  content: '';
+  flex: 0 0 64px;
+  height: 50px;
+  background: url('/assets/seasonal/noel/gifts.webp') center / 76px no-repeat;
+}
+.order-product img {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+}
+.order-product small {
+  display: block;
+  color: #d7e7db;
+}
+.order-total {
+  border-top: 1px dashed #96b3a0;
+  margin-top: 24px;
+  padding-top: 16px;
+}
+.order-total strong {
+  font-size: 28px;
+  color: #ffe2a0;
+}
+
+#payment-page .gold-checkout,
+#checkout-content ul {
+  background: white;
+  border-top: 4px solid var(--brass);
+  box-shadow: 0 8px 28px #213c2e0d;
+  text-align: left;
+}
+#checkout-content h2 {
+  color: var(--pine);
+}
+#checkout-content ul {
+  list-style: none;
+}
+#checkout-content li a {
+  display: block;
+  padding: 14px 0;
+}
+#checkout-content li + li {
+  border-top: 1px solid #e8e5de;
+}
+#checkout-content .gold-tag {
+  background: #f6e8cc;
+  color: #604520;
+}
+#checkout-content .gold-close {
+  background: #f6eeea;
+  color: var(--berry);
+}
+#checkout-content .gold-primary {
+  box-sizing: border-box;
+  background: var(--berry);
+  color: white;
+}
+.payment-shell :focus-visible {
+  outline: 3px solid #a97412;
+  outline-offset: 3px;
+}
+.payment-pending {
+  display: grid;
+  gap: 2px;
+  margin: 16px 0;
+  padding: 12px 16px;
+  border-left: 4px solid #bc810c;
+  border-radius: 8px;
+  background: #fff4d0;
+  color: #694700;
+}
+.payment-pending .pending-expiry,
+#checkout-content .gold-rows {
+  font-variant-numeric: tabular-nums;
+}
+
+.transfer-guide,
+.transfer-qr {
+  text-align: center;
+}
+.transfer-guide {
+  font-weight: bold;
+}
+.transfer-qr {
+  margin: 20px auto 24px;
+}
+.vietqr-word {
+  font: bold 30px system-ui;
+  color: #ba2337;
+}
+.vietqr-word span {
+  color: #17365e;
+}
+.transfer-qr a {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+}
+.transfer-qr a img {
+  box-sizing: border-box;
+  width: clamp(180px, 52vw, 264px);
+  max-width: 100%;
+  border: 2px solid #304563;
+  border-radius: 0;
+  margin: 8px auto;
+}
+.transfer-qr .transfer-bank-logo {
+  border: 0;
+  border-radius: 0;
+  width: 62px;
+  height: auto;
+  margin: 10px auto;
+  image-rendering: auto;
+}
+.transfer-qr figcaption {
+  color: #586568;
+  font-size: 14px;
+}
+#checkout-content .gold-rows {
+  background: white;
+  border: 0;
+  padding: 0;
+}
+#checkout-content .gold-rows > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  border: 0;
+  padding: 8px 0;
+}
+.gold-rows span,
+.gold-rows strong {
+  grid-column: 1;
+}
+.gold-rows span {
+  color: #665f53;
+  font-size: 0.94em;
+}
+#checkout-content .gold-rows .gold-copy {
+  grid-column: 2;
+  grid-row: 1/3;
+  border-radius: 7px;
+  padding: 5px 10px;
+  align-self: center;
+  background: #e6f4ed;
+  color: #195c44;
+}
+
+@media (max-width: 700px) {
+  .payment-layout {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .payment-header > div,
+  #payment-page {
+    padding: 16px;
+  }
+  #order-summary h2 {
+    margin-bottom: 12px;
+  }
+  .order-total {
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+}
+
+#payment-page .payment-redirect-notice {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #e8f2ec;
+  color: #164d3e;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 12px;
+}
+.receipt-actions .gold-link {
+  min-height: 44px;
+  color: #18523e;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.gold-checkout h2[tabindex='-1']:focus {
+  outline: none;
+}

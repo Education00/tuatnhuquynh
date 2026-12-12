@@ -16,11 +16,74 @@
     {
       "source": "/o/:token",
       "destination": "/payment.html"
+    },
+    {
+      "source": "/assets/img-locket/float-1.webp",
+      "destination": "/assets/index/bubbles/float-1.webp"
+    },
+    {
+      "source": "/assets/logos/flat_yellow.webp",
+      "destination": "/assets/logos/flat-yellow.webp"
+    },
+    {
+      "source": "/assets/logos/gold_on_black.webp",
+      "destination": "/assets/logos/gold-on-black.webp"
     }
   ],
   "headers": [
     {
       "source": "/o/:token",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/payment.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/gold-payment.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/tai-khoan/:path*",
       "headers": [
         {
           "key": "Cache-Control",

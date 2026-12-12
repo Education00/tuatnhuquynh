@@ -1,0 +1,10 @@
+supabase/.temp/
+.env
+.env.*
+!.env.example
+node_modules/
+
+.ruff_cache/
+__pycache__/
+*.pyc
+.vercel/

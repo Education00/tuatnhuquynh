@@ -1,0 +1,138 @@
+.gold-payment-methods {
+  border: 0;
+  padding: 0;
+  margin: 14px 0 16px;
+  min-width: 0;
+  text-align: left;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.gold-payment-methods legend {
+  font-size: 14px;
+  font-weight: 800;
+  padding: 0;
+  margin: 0 0 7px;
+  color: #204a3b;
+}
+.gold-payment-method {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 10px;
+  min-height: 54px;
+  border: 1px solid #e4dfd1;
+  border-radius: 13px;
+  background: #faf8f3;
+  color: #574f40;
+  cursor: pointer;
+}
+.gold-payment-method:has(input:checked) {
+  border-color: #78a08d;
+  background: #edf6ef;
+  color: #1b4637;
+}
+.gold-payment-method:has(input:disabled) {
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+.gold-payment-method input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
+  accent-color: #265a44;
+}
+.gold-payment-method strong,
+.gold-payment-method small {
+  display: block;
+  line-height: 1.25;
+}
+.gold-payment-method strong {
+  font-size: 14px;
+}
+.gold-payment-method small {
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.gold-checkout .gold-payment-checking {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  border-radius: 999px;
+  background: #e9f3ec;
+  padding: 6px 11px;
+  margin: 0 0 14px;
+  color: #245741;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.gold-payment-spinner {
+  display: block;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  flex: none;
+  border: 2px solid #a6c6b1;
+  border-top-color: #276548;
+  border-radius: 50%;
+  animation: gold-payment-spin 1s linear infinite;
+}
+.gold-payment-success-mark {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 13px 0 7px;
+  border-radius: 50%;
+  background: #e3f6e9;
+  color: #237646;
+  animation: gold-payment-pop 0.42s cubic-bezier(0.22, 1, 0.35, 1) both;
+}
+.gold-payment-success-mark svg {
+  display: block;
+  width: 31px;
+  height: 31px;
+}
+.gold-payment-success-mark path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: gold-payment-draw 0.38s 0.12s ease-out both;
+}
+@keyframes gold-payment-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes gold-payment-pop {
+  0% {
+    transform: scale(0.74);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes gold-payment-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gold-payment-spinner,
+  .gold-payment-success-mark,
+  .gold-payment-success-mark path {
+    animation: none;
+  }
+}

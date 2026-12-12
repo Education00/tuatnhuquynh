@@ -1,0 +1,75 @@
+import { checkoutSkeleton } from './loading.js'
+
+export let lastLookupHandle = ''
+
+async function lookupLocketProfile(query) {
+  const response = await fetch('/api/locket-profile?q=' + encodeURIComponent(query.trim()))
+  const result = await response.json().catch(() => null)
+  if (!response.ok || !result?.username) {
+    throw new Error(result?.error || 'Chưa tra cứu được tài khoản. Vui lòng thử lại.')
+  }
+  return result
+}
+
+const lookupForm = document.querySelector('#profile-lookup')
+lookupForm?.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const input = lookupForm.querySelector('input')
+  const submit = lookupForm.querySelector('button')
+  const result = document.querySelector('#lookup-response')
+  if (submit.disabled) return
+  submit.disabled = input.disabled = true
+  lastLookupHandle = ''
+  result.replaceChildren(checkoutSkeleton('Đang tra cứu hồ sơ Locket', 'lookup'))
+  try {
+    const profile = await lookupLocketProfile(input.value)
+    const name = document.createElement('strong')
+    name.textContent = profile.displayName || 'Tài khoản Locket'
+    const details = document.createElement('div')
+    details.className = 'lookup-details'
+    details.append(name)
+    for (const line of [
+      '@' + profile.username,
+      ...(profile.uid ? ['UID: ' + profile.uid] : []),
+      'Trạng thái Gold: ' +
+        ({ Gold: 'Đã nâng Gold', Free: 'Tài khoản miễn phí' }[profile.membership] || 'Chưa xác định')
+    ]) {
+      const row = document.createElement('div')
+      row.textContent = line
+      details.append(row)
+    }
+    result.replaceChildren(details)
+    if (profile.avatar) {
+      const avatar = document.createElement('img')
+      avatar.alt = ''
+      avatar.src = profile.avatar
+      avatar.onerror = () => avatar.remove()
+      result.prepend(avatar)
+    }
+    const plans = document.createElement('a')
+    plans.href = '#pricing'
+    plans.onclick = () => document.querySelector('[aria-controls="mod-plans"]').click()
+    plans.textContent = 'Xem gói Locket Mod'
+    details.append(plans)
+    lastLookupHandle = profile.username
+  } catch (error) {
+    result.textContent = error instanceof TypeError ? 'Lỗi kết nối. Vui lòng thử lại.' : error.message
+  } finally {
+    submit.disabled = input.disabled = false
+  }
+})
+lookupForm?.addEventListener('input', () => {
+  lastLookupHandle = ''
+  document.querySelector('#lookup-response').replaceChildren()
+})
+
+const productButtons = document.querySelectorAll('.product-switch button')
+for (const button of productButtons) {
+  button.addEventListener('click', () => {
+    for (const option of productButtons) {
+      const selected = option === button
+      option.setAttribute('aria-pressed', String(selected))
+      document.getElementById(option.getAttribute('aria-controls')).hidden = !selected
+    }
+  })
+}

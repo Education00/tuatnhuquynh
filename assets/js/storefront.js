@@ -1,0 +1,330 @@
+import { money as goldCurrency } from './format.js'
+import { lastLookupHandle } from './locket-lookup.js'
+import { shopRequest } from './shop-api.js'
+
+const one = (selector) => document.querySelector(selector)
+const all = (selector) => [...document.querySelectorAll(selector)]
+if (one('#mod-plans') && new URLSearchParams(location.search).get('plan') === 'trial') {
+  one('[aria-controls="mod-plans"]').click()
+  const trial = one('[data-plan="trial"]').closest('.plan')
+  trial.scrollIntoView({ block: 'center', inline: 'center' })
+}
+one('[aria-label="Cuộn xuống"]')?.addEventListener('click', () => one('#shortcuts').scrollIntoView())
+const goldUpgrade = one('#gold-upgrade-dialog')
+const goldPending = new Map()
+const goldPaymentOrigin = 'https://payment.huuanh.shop'
+const goldPrices = { 'gold-1': 10000, 'gold-3': 25000, 'gold-6': 50000, 'gold-12': 85000 }
+const goldPath = /^\/gold-payment\.html#[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+const quoteValid = (q) =>
+  q &&
+  Object.hasOwn(goldPrices, q.plan) &&
+  q.baseAmount === goldPrices[q.plan] &&
+  Number.isSafeInteger(q.amount) &&
+  Number.isSafeInteger(q.discountAmount) &&
+  q.discountAmount >= 0 &&
+  q.amount === q.baseAmount - q.discountAmount &&
+  q.amount >= 2000
+const getGoldApi = () => import('./payment/gold-order-client.mjs').then((m) => m.goldOrderApi)
+if (one('#original-plan')) {
+  // A failed catalog lookup leaves list prices alone; the modal always loads a fresh quote.
+  getGoldApi()
+    .then((api) => api({ action: 'catalog' }))
+    .then(({ plans }) => {
+      if (!Array.isArray(plans)) return
+      for (const q of plans) {
+        if (!quoteValid(q) || q.discountAmount === 0) continue
+        const card = one('[data-gold-plan="' + q.plan + '"]')?.closest('.plan')
+        if (!card) continue
+        const price = card.querySelector('.price')
+        price.textContent = goldCurrency(q.amount)
+        price.setAttribute('aria-label', q.amount + ' đồng')
+        card.querySelector('.official-tier-price-note').textContent =
+          'Giá gốc ' + goldCurrency(q.baseAmount) + ' · Giảm ' + goldCurrency(q.discountAmount)
+      }
+    })
+    .catch(() => {})
+}
+
+function openGoldUpgrade(term, plan, price) {
+  if (!goldUpgrade || goldUpgrade.open || !Object.hasOwn(goldPrices, plan)) return
+  const confirm = goldUpgrade.querySelector('#gold-checkout-start')
+  const error = goldUpgrade.querySelector('#gold-modal-error')
+  const input = goldUpgrade.querySelector('#gold-promo-code')
+  const apply = goldUpgrade.querySelector('#gold-promo-check')
+  const status = goldUpgrade.querySelector('#gold-promo-status')
+  const priceNode = goldUpgrade.querySelector('#gold-upgrade-price')
+  const key = Symbol()
+  goldUpgrade.checkoutRequest = key
+  const current = () => goldUpgrade.open && goldUpgrade.checkoutRequest === key
+  const code = () => input.value.trim().toUpperCase()
+  let quote = null,
+    count = 0,
+    submitting = false
+  goldUpgrade.querySelector('#gold-upgrade-term').textContent = term
+  input.value = ''
+  status.textContent = ''
+  error.textContent = ''
+  priceNode.textContent = price
+  confirm.textContent = 'Xác nhận thanh toán'
+  apply.disabled = input.disabled = false
+  async function reload(notice = '') {
+    const promo = code()
+    const version = ++count
+    quote = null
+    confirm.disabled = true
+    error.textContent = ''
+    status.textContent = 'Đang kiểm tra giá…'
+    try {
+      const api = await getGoldApi()
+      const q = await api({ action: 'quote', plan, promo: promo || null })
+      if (!current() || version !== count || code() !== promo) return
+      if (!quoteValid(q) || q.plan !== plan || (q.promo ?? '') !== promo) throw Error('quote')
+      quote = q
+      priceNode.textContent = goldCurrency(q.amount)
+      status.textContent =
+        notice ||
+        (q.discountAmount
+          ? 'Giảm ' +
+            goldCurrency(q.discountAmount) +
+            (q.applied === 'plan' && promo ? ' · Đã chọn ưu đãi tốt hơn' : '')
+          : '')
+      confirm.disabled = false
+    } catch (e) {
+      if (!current() || version !== count || code() !== promo) return
+      status.textContent = ''
+      error.textContent =
+        e.code === 'invalid_promo'
+          ? 'Mã giảm giá không hợp lệ hoặc đã hết hạn.'
+          : 'Chưa kiểm tra được giá. Bấm Áp dụng để thử lại.'
+    }
+  }
+  apply.onclick = () => reload()
+  input.oninput = () => {
+    ++count
+    quote = null
+    confirm.disabled = true
+    error.textContent = ''
+    status.textContent = code() ? 'Chọn “Áp dụng” để kiểm tra mã.' : ''
+    if (!code()) reload()
+  }
+  input.onkeydown = (event) => {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault()
+      if (!submitting) reload()
+    }
+  }
+  confirm.onclick = async () => {
+    if (confirm.disabled || submitting || !current() || !quote || (quote.promo ?? '') !== code()) return
+    submitting = true
+    confirm.disabled = apply.disabled = input.disabled = true
+    confirm.textContent = 'Đang tạo đơn…'
+    error.textContent = ''
+    const chosen = quote
+    const quoteKey = plan + '|' + (chosen.promo ?? '') + '|' + chosen.amount
+    try {
+      const api = await getGoldApi()
+      if (!current()) return
+      let pending = goldPending.get(quoteKey)
+      if (!pending || Date.now() - pending.at > 14 * 60 * 1000) {
+        pending = { id: crypto.randomUUID(), at: Date.now() }
+        goldPending.set(quoteKey, pending)
+      }
+      const order = await api({
+        action: 'begin',
+        plan,
+        promo: chosen.promo,
+        expectedAmount: chosen.amount,
+        requestId: pending.id
+      })
+      if (
+        !quoteValid(order) ||
+        order.plan !== plan ||
+        order.amount !== chosen.amount ||
+        !goldPath.test(order.checkoutPath)
+      )
+        throw Error('gold_order_mismatch')
+      if (!current()) return
+      location.assign(goldPaymentOrigin + order.checkoutPath)
+      goldPending.delete(quoteKey)
+      return
+    } catch (e) {
+      if (!current()) return
+      submitting = false
+      input.disabled = apply.disabled = false
+      confirm.textContent = 'Xác nhận thanh toán'
+      if (e.code === 'session_expired') {
+        error.textContent = 'Phiên đăng nhập đã hết hạn. '
+        error.append(
+          Object.assign(document.createElement('a'), { href: '/tai-khoan/', textContent: 'Đăng nhập lại' })
+        )
+      } else if (e.code === 'rate_limit' || e.code === 'gold_not_open') {
+        error.textContent =
+          e.code === 'rate_limit'
+            ? 'Bạn đã tạo nhiều đơn liên tiếp. Vui lòng thử lại sau.'
+            : 'Gói này đang tạm ngừng nhận đơn.'
+      } else if (e.code === 'price_changed' || e.code === 'invalid_promo') {
+        goldPending.delete(quoteKey)
+        reload('Giá đã cập nhật. Kiểm tra lại rồi bấm xác nhận.')
+      } else {
+        confirm.disabled = false
+        error.textContent = 'Chưa mở được trang thanh toán. Vui lòng thử lại.'
+      }
+    }
+  }
+  goldUpgrade.showModal()
+  reload()
+}
+goldUpgrade?.addEventListener('click', (event) => {
+  if (event.target === goldUpgrade) goldUpgrade.close()
+})
+all('.plan button').forEach((button) => {
+  const plan = button.closest('.plan')
+  const title = plan.querySelector('.pname')
+  const product = title.dataset.plan
+  button.addEventListener('click', async () => {
+    if (button.classList.contains('official-upgrade-btn')) {
+      openGoldUpgrade(
+        plan.getAttribute('aria-label'),
+        button.dataset.goldPlan,
+        plan.querySelector('.price').textContent.trim()
+      )
+      return
+    }
+    if (!product) {
+      console.error('Missing plan identifier')
+      return
+    }
+    if (!lastLookupHandle) {
+      const input = one('#lookup-input')
+      input.focus()
+      one('#lookup-response').textContent =
+        'Nhập tên người dùng hoặc liên kết Locket để chọn tài khoản nhận gói.'
+      return
+    }
+    const destination = new URL('/payment.html', location.origin)
+    destination.searchParams.set('plan', product)
+    if (lastLookupHandle) destination.hash = new URLSearchParams({ handle: lastLookupHandle })
+    location.assign(destination)
+  })
+})
+
+async function loadRatings() {
+  const text = one('#review-summary')
+  try {
+    const response = await shopRequest('/rest/v1/rpc/shop_ratings', {})
+    if (!response.ok) throw new Error('ratings')
+    const { count, average } = await response.json()
+    text.textContent =
+      count > 0
+        ? Number(average).toLocaleString('vi-VN', { minimumFractionDigits: 1 }) +
+          ' / 5 sao · ' +
+          count +
+          ' đánh giá'
+        : 'Chưa có đánh giá. Bạn có thể đánh giá sau khi thanh toán.'
+  } catch {
+    text.textContent = 'Chưa tải được đánh giá. Vui lòng thử lại sau.'
+  }
+}
+loadRatings()
+const widget = one('.phone-widget')
+if (widget && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const tile = widget.parentElement
+  const grid = tile.parentElement
+  const avatars = ['michid', 'ava', 'laurel', 'karima', 'matt', 'ava', 'mika', 'kyle']
+  const captions = ['good-morning', 'sunset-time', '', 'austin-tx']
+  const reactions = [
+    ['☀️', '🤎', '😎'],
+    ['🌅', '🧡', '😍'],
+    ['✨', '💙', '😘'],
+    ['🥂', '💜', '😍'],
+    ['🌳', '💚', '👟'],
+    ['🌊', '🩵', '😂'],
+    ['🌼', '💛', '🥰'],
+    ['⛵', '🤍', '😎']
+  ]
+  const positions = [12, 68, 32, 84, 20, 55, 76, 42]
+  const effects = document.createElement('div')
+  effects.className = 'widget-reactions'
+  effects.setAttribute('aria-hidden', 'true')
+  widget.append(effects)
+  let slide = 0
+  let entered = !document.documentElement.hasAttribute('data-home-intro')
+  let visible = false
+  let nextSlide
+  tile.hidden = !entered
+
+  function showReactions() {
+    effects.replaceChildren(
+      ...positions.map((left, index) => {
+        const emoji = document.createElement('span')
+        emoji.textContent = reactions[slide][index % 3]
+        emoji.style.left = left + '%'
+        emoji.style.animationDelay = 0.9 + index * 0.135 + 's'
+        return emoji
+      })
+    )
+  }
+
+  function updateWidget() {
+    if (!entered) {
+      entered = true
+      const icons = [...grid.children].slice(1)
+      const before = icons.map((icon) => icon.getBoundingClientRect())
+      tile.hidden = false
+      tile.animate(
+        [
+          { opacity: 0, transform: 'translateY(-14px) scale(1.5)' },
+          { opacity: 1, transform: 'none' }
+        ],
+        { duration: 520, easing: 'cubic-bezier(.22,.9,.28,1.12)' }
+      )
+      icons.forEach((icon, i) => {
+        const after = icon.getBoundingClientRect()
+        icon.animate(
+          [
+            {
+              transform:
+                'translate(' + (before[i].left - after.left) + 'px,' + (before[i].top - after.top) + 'px)'
+            },
+            { transform: 'none' }
+          ],
+          { duration: 440, easing: 'cubic-bezier(.22,.9,.28,1.1)' }
+        )
+      })
+    } else {
+      slide = (slide + 1) % avatars.length
+      const oldPhoto = widget.querySelector('.widget-photo').cloneNode()
+      oldPhoto.classList.add('widget-previous-photo')
+      widget.querySelector('.widget-photo').after(oldPhoto)
+      widget.querySelector('.widget-photo').src = '/assets/index/bubbles/widget-' + (slide + 1) + '.webp'
+      oldPhoto.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, easing: 'ease-in-out' }).onfinish =
+        () => oldPhoto.remove()
+      widget.querySelector('.widget-avatar').src = '/assets/index/bubbles/' + avatars[slide] + '.webp'
+      const caption = widget.querySelector('.widget-caption')
+      caption.hidden = !captions[slide]
+      if (captions[slide]) caption.src = '/assets/index/captions/' + captions[slide] + '.webp'
+    }
+    showReactions()
+    nextSlide = setTimeout(updateWidget, 3400)
+  }
+
+  function scheduleWidget() {
+    clearTimeout(nextSlide)
+    if (visible && !document.hidden) {
+      const revealDelay = parseFloat(getComputedStyle(grid).getPropertyValue('--hero-start')) || 0
+      nextSlide = setTimeout(
+        updateWidget,
+        entered ? 3400 : 1200 + Math.max(0, revealDelay * 1000 - performance.now())
+      )
+    }
+  }
+  new IntersectionObserver(
+    ([entry]) => {
+      visible = entry.isIntersecting
+      scheduleWidget()
+    },
+    { threshold: 0.2 }
+  ).observe(grid)
+  document.addEventListener('visibilitychange', scheduleWidget)
+}

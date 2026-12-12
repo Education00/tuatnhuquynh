@@ -1,27 +1,45 @@
-import { clients } from "./shared.ts";
-Deno.serve(async req => {
-  if (req.method !== "POST") return new Response(null,{status:405});
-  const c = clients();
-  if (!c) return new Response(null,{status:503});
-  let data;
-  try {data = await c.payos.webhooks.verify(await req.json());}
-  catch {return new Response(null,{status:400});}
-  if (data.code !== "00" || data.currency !== "VND") return Response.json({ok:true});
-  const table = c.db.from("locket_orders");
-  const {data:o,error} = await table.select("amount,payment_link_id,paid_at").eq("order_code",data.orderCode).maybeSingle();
-  if (error || (o && !o.payment_link_id)) return new Response(null,{status:503});
-  if (o && !o.paid_at && o.amount === data.amount && o.payment_link_id === data.paymentLinkId) {
-    const update = await table.update({paid_at:new Date().toISOString()}).eq("order_code",data.orderCode).is("paid_at",null);
-    if (update.error) return new Response(null,{status:503});
+import { clients } from '../_shared/clients.ts'
+import { paymentTables, reconcile } from '../_shared/reconcile.ts'
+import { verifiedWebhook } from '../_shared/payment-state.mjs'
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return new Response(null, { status: 405 })
+  const c = clients()
+  if (!c) return new Response(null, { status: 503 })
+  let data
+  try {
+    data = await c.payos.webhooks.verify(await req.json())
+  } catch {
+    return new Response(null, { status: 400 })
   }
-  if (!o) {
-    const wallet = c.db.from("wallet_topups");
-    const {data:row,error} = await wallet.select("amount,payment_link_id,paid_at").eq("order_code",data.orderCode).maybeSingle();
-    if (error || (row && !row.payment_link_id)) return new Response(null,{status:503});
-    if (row && !row.paid_at && row.amount === data.amount && row.payment_link_id === data.paymentLinkId) {
-      const update = await wallet.update({paid_at:new Date().toISOString()}).eq("order_code",data.orderCode).is("paid_at",null);
-      if (update.error) return new Response(null,{status:503});
+  if (data.code !== '00' || data.currency !== 'VND') return Response.json({ ok: true })
+  try {
+    // The three order types allocate unique codes from one sequence.
+    for (const table of paymentTables) {
+      const orders = c.db.from(table)
+      const { data: row, error } = await orders
+        .select('order_code,amount,payment_link_id,paid_at')
+        .eq('order_code', data.orderCode)
+        .maybeSingle()
+      if (error) throw error
+      if (!row) continue
+      if (row.paid_at) break
+      if (verifiedWebhook(row, data)) {
+        const saved = await orders
+          .update({ paid_at: new Date().toISOString() })
+          .eq('order_code', data.orderCode)
+          .eq('payment_link_id', data.paymentLinkId)
+          .eq('amount', data.amount)
+          .is('paid_at', null)
+        if (saved.error) throw saved.error
+      } else {
+        // A webhook can precede the create response or cover a partial transfer.
+        await reconcile(c, table, row.order_code)
+      }
+      break
     }
+    return Response.json({ ok: true })
+  } catch {
+    return new Response(null, { status: 503 })
   }
-  return Response.json({ok:true});
-});
+})

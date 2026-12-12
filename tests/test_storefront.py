@@ -1,0 +1,286 @@
+"""Run from the repository root. Playwright intercepts every request, including Auth and payOS."""
+
+import json
+import mimetypes
+import shutil
+import time
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+user = {
+    "id": "00000000-0000-4000-9000-000000000002",
+    "email": "test@example.invalid",
+    "last_sign_in_at": "2026-12-12T01:11:00Z",
+    "email_confirmed_at": "2026-12-11T01:11:00Z",
+    "app_metadata": {"provider": "email", "role": "admin", "owner_console": True},
+}
+me = {"display_name": "Thanh An", "username": "thanh_an", "avatar": None}
+token = "1a0fae76-22c0-4567-a4d7-53f97c32abec"
+gold = {
+    "token": token,
+    "orderCode": "45",
+    "plan": "gold-1",
+    "amount": 9000,
+    "discountAmount": 1000,
+    "baseAmount": 10000,
+    "promo": None,
+    "checkoutPath": "/gold-payment.html#" + token,
+    "state": "choose",
+    "walletEnabled": True,
+}
+session = {
+    "access_token": "local-testing-only",
+    "expires_in": 3600,
+    "expires_at": int(time.time() + 3600),
+    "refresh_token": "local-fixture",
+    "user": user,
+    "token_type": "bearer",
+}
+errors = []
+requests = []
+fail_wallet = False
+needs_profile = False
+google_enabled = False
+
+
+def fulfill(r):
+    global needs_profile
+    u = urlsplit(r.request.url)
+    if u.netloc == "pay.payos.vn":
+        return r.fulfill(body="Test")
+    if u.path == "/api/locket-profile":
+        return r.fulfill(
+            json={"username": "tester", "displayName": "Test", "uid": "testuid", "membership": "Free"}
+        )
+    if u.netloc in ["www.huuanh.shop", "payment.huuanh.shop"]:
+        path = Path(unquote(u.path).lstrip("/"))
+        if u.path.startswith("/o/"):
+            path = Path("payment.html")
+        if path.is_dir():
+            path = path / "index.html"
+        if path.is_file() and path.resolve().is_relative_to(Path.cwd()):
+            return r.fulfill(
+                path=path, content_type=mimetypes.guess_type(path)[0] or "application/octet-stream"
+            )
+        errors.append("missing " + str(path))
+        return r.abort()
+    k = u.path.split("/")[-1]
+    if r.request.method == "OPTIONS":
+        return r.fulfill(
+            status=204,
+            headers={
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Headers": "*",
+                "Access-Control-Allow-Methods": "POST,GET,OPTIONS,PATCH",
+            },
+        )
+    body = r.request.post_data_json or {}
+    requests.append((k, body.get("action")))
+    data = {
+        "settings": {"external": {"google": google_enabled}},
+        "user": user,
+        "customer_accounts": me,
+        "my_wallet_balance": 100000,
+        "my_wallet_activity": [{"kind": "credit", "amount": 100000, "created_at": "2026-12-12T01:11:00Z"}],
+        "my_orders": [
+            {
+                "order_code": 45,
+                "checkout_token": token,
+                "amount": 9000,
+                "paid_at": "2026-12-12T01:11:00Z",
+                "created_at": "2026-12-12T01:11:00Z",
+                "plan": "gold-1",
+            }
+        ],
+        "rate_order": {},
+        "shop_ratings": {"count": 0},
+        "owner-admin": {"orders": [], "topups": [], "capabilities": {"write": False}, "audit": []},
+    }
+    data.update(
+        {
+            "otp": {},
+            "verify": session,
+            "token": session,
+            "recover": {},
+        }
+    )
+    if k == "customer_accounts" and needs_profile:
+        if r.request.method == "POST":
+            needs_profile = False
+            me.update(body)
+        else:
+            data[k] = []
+    if k == "customer-wallet":
+        data[k] = {
+            "url": "https://pay.payos.vn/web/test",
+            "state": "ready",
+            "balance": 100000,
+            "amount": 9000,
+            "plan": "gold-1",
+        }
+    if k == "create-locket-gold-order":
+        if body.get("action") == "begin":
+            assert "x-account-token" in r.request.headers
+        if body.get("action") == "catalog":
+            data[k] = {"plans": [gold]}
+        elif body.get("action") == "confirm_qr":
+            data[k] = {**gold, "state": "pending", "qr": "test", "expiresAt": int((time.time() + 900) * 1000)}
+        else:
+            data[k] = gold
+    if k == "create-locket-order":
+        if body.get("action") == "begin":
+            assert "x-account-token" in r.request.headers
+        data[k] = {
+            "checkoutPath": "/o/" + token,
+            "plan": "year",
+            "amount": 5000,
+            "orderCode": 99,
+            "handle": "tester",
+            "paid": True,
+        }
+    if k not in data:
+        errors.append("unexpected " + k)
+    if k == "customer_accounts" and r.request.method == "PATCH":
+        me.update(body)
+    return r.fulfill(
+        status=503 if fail_wallet and k == "my_wallet_activity" else 200,
+        json=data.get(k, {}),
+        headers={"Access-Control-Allow-Origin": "*"},
+    )
+
+
+with sync_playwright() as pw:
+    b = pw.chromium.launch(executable_path=shutil.which("chromium"))
+
+    def open_page():
+        page = b.new_page(
+            viewport={"width": 390, "height": 844}, reduced_motion="reduce", service_workers="block"
+        )
+        page.set_default_timeout(5000)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("**/*", fulfill)
+        return page
+
+    page = open_page()
+    page.add_init_script(
+        "localStorage.setItem('huuanh-account-session',"
+        + json.dumps(json.dumps(session))
+        + ");sessionStorage.setItem('ha-home-visited-v1','1')"
+    )
+
+    def go(p):
+        page.goto("https://www.huuanh.shop/" + p, wait_until="load")
+
+    try:
+        go("tai-khoan/")
+        page.locator("[data-go=wallet]").first.wait_for()
+        page.locator("[data-go=wallet]").first.click()
+        expect(page.locator("#wallet-history")).to_contain_text("Cộng tiền")
+        fail_wallet = True
+        page.locator("#wallet-refresh").click()
+        expect(page.locator("#wallet-status")).to_contain_text("Chưa tải được")
+        fail_wallet = False
+        page.locator("#wallet-form button").click()
+        page.wait_for_url("https://pay.payos.vn/web/test")
+        print("wallet, error handling and top-up OK")
+        go("tai-khoan/#orders")
+        page.locator(".order-rating select").select_option("5")
+        page.locator(".order-rating button").click()
+        expect(page.locator(".order-rating")).to_contain_text("Đã lưu")
+        page.locator("#view-back").click()
+        page.locator("[data-go=profile]").click()
+        page.locator("#edit-open").click()
+        page.fill("#edit-name", "Trần An")
+        page.locator("#edit-profile button").click()
+        expect(page.locator("#edit-message")).to_contain_text("Đã cập nhật")
+        print("orders, review, profile OK")
+        go("tai-khoan/?view=admin")
+        page.locator(".ha-admin").wait_for()
+        go("tai-khoan/#goldWallet=" + token)
+        expect(page.locator("#ha-private-dialog")).to_contain_text("9.000")
+        go("")
+        page.locator("#shop-toggle").click()
+        page.keyboard.press("Escape")
+        page.locator('[data-gold-plan="gold-1"]').click()
+        expect(page.locator("#gold-upgrade-price")).to_contain_text("9.000")
+        page.locator("#gold-checkout-start").click()
+        page.wait_for_url("**/gold-payment.html#*")
+        page.locator("[value=qr]").check()
+        page.locator("button.gold-primary").click()
+        page.locator(".transfer-qr").wait_for()
+        print("admin, wallet selection, Gold, QR OK")
+        go("")
+        page.fill("#lookup-input", "tester")
+        page.locator("#profile-lookup button").click()
+        page.locator("#lookup-response a").click()
+        page.locator("#mod-plans .plan.hot button").click()
+        page.wait_for_url("**/payment.html?plan=year*")
+        page.locator("button.gold-primary").click()
+        page.wait_for_url("**/o/*")
+        expect(page.locator("#checkout-content")).to_contain_text("Thanh toán thành công")
+        expect(page.locator(".payment-redirect-notice")).to_contain_text("trang chủ sau")
+        page.get_by_role("button", name="Ở lại trang này").click()
+        expect(page.locator(".payment-redirect-notice")).to_have_count(0)
+        print("Mod checkout OK")
+        gold.update({"state": "paid", "method": "wallet"})
+        page.goto("https://payment.huuanh.shop/gold-payment.html#" + token)
+        expect(page.locator(".payment-redirect-notice")).to_contain_text("10 giây")
+        page.get_by_role("button", name="Ở lại trang này").click()
+        expect(page.locator(".payment-redirect-notice")).to_have_count(0)
+        for mode in ("signup", "password", "recovery"):
+            page.close()
+            page = open_page()
+            needs_profile = mode == "signup"
+            google_enabled = mode == "recovery"
+            go("tai-khoan/" + ("#goldWallet=" + token if mode == "signup" else ""))
+            page.locator("[name=email]").fill(user["email"])
+            if google_enabled:
+                expect(page.locator("#google")).to_be_visible()
+            else:
+                expect(page.locator("#google")).to_be_hidden()
+            page.locator("#email-continue").click()
+            if mode == "signup":
+                page.fill("[name=code]", "123456")
+                page.fill("[data-pane=setup] [name=name]", "Trần An")
+                page.fill("#setup-username", "tran_an")
+                page.fill("#setup-new-password", "Example-Test-Only")
+                page.fill("#setup-confirm-password", "Example-Test-Only")
+                page.locator(".setup-submit").click()
+                expect(page.locator("#ha-private-dialog")).to_contain_text("Xác nhận trừ")
+                assert ("customer-wallet", "gold_pay") not in requests
+            else:
+                page.locator("#use-password").click()
+                if mode == "recovery":
+                    page.locator("#forgot").click()
+                    page.fill("[name=code]", "123456")
+                    page.fill("[data-pane=reset] [name=password]", "Test-Reset-Only")
+                    page.fill("[data-pane=reset] [name=confirm]", "Test-Reset-Only")
+                    page.locator("[data-pane=reset] button.primary").click()
+                else:
+                    page.fill("[data-pane=password] [name=password]", "Test-Only")
+                    page.locator("[data-pane=password] button.primary").click()
+                expect(page.locator("[data-go=profile]")).to_be_visible()
+            print(mode + " OK")
+        go("install-guide/")
+        page.get_by_role("link", name="Xem các bước", exact=False).click()
+        page.wait_for_url("**/install-guide/#dns-steps")
+        page.locator("[data-theme-switch]").click()
+        expect(page.locator("html")).to_have_class("site-index font-inter shop-night")
+        go("tuy-chinh/")
+        for n, expected in [(2, 8), (3, 33), (4, 12), (1, 3), (0, 56)]:
+            page.locator(".cs-tab").nth(n).click()
+            expect(page.locator("button.cs-card:visible")).to_have_count(expected)
+        page.locator("button.cs-card").nth(2).click()
+        expect(page.locator(".cs-preview-name")).to_have_text("Quốc kỳ")
+        with page.expect_download() as download:
+            page.locator(".cs-dock button:visible,.cs-preview button:visible").first.click()
+        assert download.value.suggested_filename == "khung-quoc-ky.webp", download.value.suggested_filename
+        print("frames OK")
+
+        assert not errors, errors
+    finally:
+        if errors:
+            print("errors", errors)
+        b.close()
