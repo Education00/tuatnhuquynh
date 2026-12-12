@@ -198,6 +198,9 @@ with sync_playwright() as pw:
         print("orders, review, profile OK")
         go("tai-khoan/?view=admin")
         page.locator(".ha-admin").wait_for()
+        expect(page.locator(".ha-admin-notice a")).to_have_attribute(
+            "href", "https://adminhuuanh.huuanh.shop/"
+        )
         go("tai-khoan/#goldWallet=" + token)
         expect(page.locator("#ha-private-dialog")).to_contain_text("9.000")
         go("")

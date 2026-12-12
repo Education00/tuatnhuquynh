@@ -11,7 +11,7 @@ host = 'adminhuuanh.huuanh.shop'
 config = json.loads(Path('vercel.json').read_text())
 root = next(r for r in config['redirects'] if r['has'] == [{'type':'host', 'value':host}])
 assert root['source'] == '/' and root['destination'] == '/quan-tri/'
-csp = next(h['value'] for block in config['headers'] if block['source'] == '/quan-tri/:path*'
+csp = next(h['value'] for block in config['headers'] if block['source'] == '/(.*)' and block['has'] == root['has']
            for h in block['headers'] if h['key'] == 'Content-Security-Policy')
 now = '2026-12-12T05:45:00Z'
 user = {'email': 'owner@example.invalid', 'email_confirmed_at': now, 'id':'fixture',
@@ -48,6 +48,7 @@ def fixture(route):
     if key == 'verify' and 'factors' in u.path:
         write = True
     if key == 'owner-admin':
+        assert set(req.headers) & {'x-supabase-api-version'} == set()
         action = body['action']
         actions.append(action)
         assert action in ('admin_snapshot','admin_users','admin_pricing'), action

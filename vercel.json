@@ -111,7 +111,13 @@
       ]
     },
     {
-      "source": "/quan-tri/:path*",
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "adminhuuanh.huuanh.shop"
+        }
+      ],
       "headers": [
         {
           "key": "Cache-Control",

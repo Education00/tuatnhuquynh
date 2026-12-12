@@ -279,6 +279,14 @@ export async function launchAdmin({ invoke, email, onClose, mfa, standalone = fa
   const live = (token) => !ended && token === turn
   function renderNotice() {
     notice.replaceChildren()
+    // This notice is mounted only after the owner endpoint has authorized the snapshot.
+    if (!standalone && location.origin === 'https://www.huuanh.shop') {
+      const link = el('a', 'ha-admin-button ha-admin-secondary', 'Mở trang quản trị riêng ↗')
+      link.href = 'https://adminhuuanh.huuanh.shop/'
+      link.target = '_blank'
+      link.rel = 'noopener noreferrer'
+      notice.append(link)
+    }
     if (ownerWrite(snapshot)) {
       notice.append(pill('Đã xác minh 2 bước', 'ok'))
       return
