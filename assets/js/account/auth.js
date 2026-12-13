@@ -154,11 +154,11 @@ function show(name, message = '') {
   document.querySelectorAll('[data-mail]').forEach((el) => {
     el.textContent = email
   })
-  $('#title').textContent = name === 'email' ? (signupMode ? 'Đăng ký' : 'Đăng nhập') : titles[name]
+  $('#title').textContent = name === 'email' ? (signupMode ? 'Đăng ký' : 'Chào mừng trở lại') : titles[name]
   $('#status').textContent = message
   if (name === 'email') {
     $('[name="email"]').value = email
-    $('#email-continue').textContent = signupMode ? 'Đăng ký' : 'Tiếp tục'
+    $('#email-continue').textContent = signupMode ? 'Đăng ký' : 'Tiếp tục bằng email'
     $('#to-signup').hidden = signupMode
     $('#to-login').hidden = !signupMode
   }

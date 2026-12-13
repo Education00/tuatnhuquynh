@@ -10,12 +10,13 @@
     <link rel="stylesheet" href="/assets/css/account.css" />
     <link rel="stylesheet" href="/assets/css/dashboard.css" />
     <script defer src="/assets/vendor/supabase-js-2.120.0.js"></script>
-    <script type="module" src="/assets/js/account/auth.js"></script>
+    <script type="module" src="/assets/js/account/auth.js?v=ha-ui-1"></script>
     <link rel="stylesheet" href="/assets/css/owner-admin.css" />
+    <link rel="stylesheet" href="/assets/css/account-entry.css" />
   </head>
   <body data-account-stage="loading" data-dashboard-view="home">
     <header>
-      <a href="/" class="home" id="account-home"><span aria-hidden="true">←</span> Trang chủ</a
+      <a href="/" class="home" id="account-home"><span class="account-home-label"><span aria-hidden="true">←</span> Trang chủ</span><svg class="account-entry-close" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="account-entry-close-label">Đóng</span></a
       ><button type="button" class="home" id="signup-back" hidden>
         <span class="back-control-icon" aria-hidden="true"
           ><svg
@@ -75,6 +76,10 @@
       </div>
       <div class="card-body">
         <form data-pane="email" hidden>
+          <button class="google" id="google" hidden type="button">
+            <img alt="" src="/assets/logos/google-g.png" width="19" height="19" />Tiếp tục với Google
+          </button>
+          <div class="divider" id="google-divider" hidden>hoặc</div>
           <label
             >Email<input
               name="email"
@@ -85,10 +90,6 @@
               required
           /></label>
           <button class="primary" id="email-continue" type="submit" value="otp">Tiếp tục</button>
-          <div class="divider" id="google-divider" hidden>hoặc</div>
-          <button class="google" id="google" hidden type="button">
-            <img alt="" src="/assets/logos/google-g.png" width="19" height="19" />Tiếp tục với Google
-          </button>
           <p class="account-switch" id="to-signup">Chưa có tài khoản? <a href="?mode=signup">Đăng ký</a></p>
           <p class="account-switch" id="to-login" hidden>
             Đã có tài khoản? <a href="/tai-khoan/">Đăng nhập</a>

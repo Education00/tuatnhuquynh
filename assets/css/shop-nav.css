@@ -106,7 +106,7 @@
   position: absolute;
   inset: 4px 0 auto;
 }
-html:has(#shop-menu[open]) {
+html:has(#shop-menu:not(.claude-popover)[open]) {
   overflow: hidden;
 }
 .shop-night .site-index {
@@ -758,3 +758,85 @@ html:has(#shop-menu[open]) {
 .shop-night #pricing .product-switch button[aria-pressed='true'] {
   border-color: #a0cdaf;
 }
+
+/* Header login pill */
+.shop-bar .shop-account.shop-account-cta {
+  min-width: 0;
+  padding-inline: 13px;
+  border-radius: 12px;
+  white-space: nowrap;
+  font-size: .875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.shop-bar .shop-account-cta:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+/* The original Claude menu is a compact glass popover, not a full-height sheet. */
+#shop-menu.claude-popover {
+  z-index: 65;
+  inset: calc(66px + env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right)) auto auto;
+  width: min(280px, calc(100% - 28px));
+  height: auto;
+  max-height: calc(100dvh - 80px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+  border: 1px solid rgb(255 255 255 / .75);
+  border-radius: 24px;
+  color: #26221d;
+  background: rgb(255 255 255 / .74);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  box-shadow: 0 10px 30px rgb(38 34 29 / .16), inset 0 1px 0 rgb(255 255 255 / .95);
+  transform-origin: top right;
+}
+.shop-night #shop-menu.claude-popover {
+  color: #f7f4ed;
+  background: rgb(44 44 44 / .82);
+  border-color: rgb(255 255 255 / .16);
+  box-shadow: 0 10px 30px rgb(0 0 0 / .42), inset 0 1px 0 rgb(255 255 255 / .16);
+}
+#shop-menu.claude-popover nav { flex: none; padding: 0; overflow: visible; }
+/* The autofocus container is not an actionable item; links keep their keyboard rings. */
+#shop-menu.claude-popover nav[tabindex="-1"]:focus { outline: none; }
+#shop-menu.claude-popover nav h2 { margin: 10px 10px 3px; font-size: .78rem; letter-spacing: .04em; }
+#shop-menu.claude-popover nav h2::after { display: none; }
+#shop-menu.claude-popover nav a {
+  min-height: 38px;
+  padding: 7px 10px;
+  gap: 9px;
+  border-radius: 14px;
+  font-size: .94rem;
+  font-weight: 550;
+  background: transparent;
+  color: inherit;
+}
+#shop-menu.claude-popover nav a .nav-icon {
+  width: 19px; height: 19px; padding: 0; background: transparent; color: inherit; opacity: .7;
+}
+/* The icon tile radius crops diagonal details on the bare 19px SVG. */
+#shop-menu.claude-popover nav a .nav-icon-unclipped { border-radius: 0; }
+#shop-menu.claude-popover nav a[aria-current] { background: rgb(120 120 128 / .16); }
+@media (hover: hover) and (pointer: fine) {
+  #shop-menu.claude-popover nav a:hover { background: rgb(120 120 128 / .16); }
+}
+@media (max-width: 639px) {
+  #shop-menu.claude-popover { top: calc(58px + env(safe-area-inset-top, 0px)); }
+}
+/* Animation runs on opacity and transform only; no layout measurement. */
+#shop-menu.shop-menu-motion.claude-popover[open] {
+  transform: none;
+  opacity: 1;
+  transition: none;
+}
+#shop-menu.shop-menu-motion.claude-popover[open] nav a {
+  animation: none;
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+#shop-toggle { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#shop-toggle:active .shop-menu-glyph { scale: .94; }

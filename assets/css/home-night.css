@@ -1,0 +1,104 @@
+/* Seasonal night palette. Preserve the light theme and the original artwork. */
+html.shop-night.site-index {
+  color-scheme: dark;
+  background-color: #261f18;
+  --night-ink: #f3ecde;
+  --night-muted: #c9c1b2;
+  --night-mint: #b2dec7;
+  --night-gold: #f4d58c;
+  --night-border: #62523e;
+  --night-field: #201d18;
+  --night-action: #315846;
+}
+.shop-night #shortcuts > a {
+  color: var(--night-ink);
+  background: linear-gradient(145deg, #332a1d, #292317);
+  border-color: var(--night-border);
+}
+.shop-night #shortcuts > a:nth-child(2) {
+  background: linear-gradient(145deg, #382a29, #2b2222);
+  border-color: #624846;
+}
+.shop-night #shortcuts > a:nth-child(3) {
+  background: linear-gradient(145deg, #263830, #232d27);
+  border-color: #485e51;
+}
+.shop-night #shortcuts > a:nth-child(4) {
+  background: linear-gradient(145deg, #333025, #28251e);
+  border-color: #5b5544;
+}
+@media (hover: hover) {
+  .shop-night #shortcuts > a:hover { border-color: #9b8057; }
+}
+.shop-night #shortcuts h3,
+.shop-night .lookup-panel :is(h2, h3) { color: var(--night-mint); }
+.shop-night :is(#shortcuts p, .lookup-panel p, #lookup-response) { color: var(--night-muted); }
+.shop-night main > .lookup-panel:has(#profile-lookup) {
+  color: var(--night-ink);
+  border-color: var(--night-border);
+  background: linear-gradient(135deg, #30281e 24%, #29241b 65%, #263027);
+  box-shadow: none;
+}
+.shop-night #profile-lookup input {
+  background: var(--night-field);
+  border-color: #75644f;
+  color: var(--night-ink);
+}
+.shop-night #profile-lookup input::placeholder { color: #aaa193; }
+.shop-night #profile-lookup button,
+.shop-night #pricing .product-switch button[aria-pressed='true'] {
+  background: var(--night-action);
+  border-color: #708e7c;
+  color: #f7f0e4;
+}
+.shop-night #profile-lookup button:hover { background: #3d6855; }
+.shop-night #lookup-response { border-color: var(--night-border); }
+.shop-night #lookup-response a { color: var(--night-gold); }
+.shop-night #pricing .product-switch button {
+  background: #2c2921;
+  border-color: var(--night-border);
+  color: var(--night-ink);
+}
+.shop-night #pricing .plan,
+.shop-night #pricing #original-plan .official-tier {
+  background: #2d2921;
+  border-color: var(--night-border);
+  color: var(--night-ink);
+  box-shadow: none;
+}
+.shop-night #pricing .plan.hot,
+.shop-night #pricing #original-plan .official-tier.hot {
+  background: linear-gradient(140deg, #3c3020, #2d271d);
+  border-color: #947747;
+  outline-color: #947747;
+}
+.shop-night #pricing .plan .shine { opacity: .16; }
+.shop-night #pricing .plan :is(.pname, li),
+.shop-night #pricing #original-plan .official-tier-features li { color: var(--night-ink); }
+.shop-night #pricing .plan .price,
+.shop-night #pricing #original-plan .official-tier .price { color: var(--night-gold); }
+.shop-night #pricing .plan .pdesc,
+.shop-night #pricing .official-tier .official-tier-price-note,
+.shop-night #pricing #original-plan .official-tier .pdesc { color: var(--night-muted); }
+.shop-night #pricing #original-plan .official-tier-features { border-top-color: #655440; }
+.shop-night #pricing #original-plan .official-tier-features .feature-official {
+  background: #40331f;
+  border-color: #816536;
+  color: var(--night-gold);
+}
+.shop-night #pricing #original-plan .official-tier-features .feature-badge {
+  background: #243b30;
+  border-color: #527562;
+  color: var(--night-mint);
+}
+.shop-night #pricing :is(.plan .btn,.plan-after a) {
+  background: #30493b;
+  color: #f3efe4;
+}
+.shop-night #pricing #original-plan .official-tier .official-upgrade-btn,
+.shop-night #pricing .plan.hot .btn {
+  background: #dfb360;
+  color: #271d10;
+}
+.shop-night #pricing #original-plan .official-tier .official-upgrade-btn:focus-visible,
+.shop-night #pricing #original-plan .official-tier-rail:focus-visible { outline-color: var(--night-mint); }
