@@ -818,7 +818,7 @@ html:has(#shop-menu:not(.claude-popover)[open]) {
   width: 19px; height: 19px; padding: 0; background: transparent; color: inherit; opacity: .7;
 }
 /* The icon tile radius crops diagonal details on the bare 19px SVG. */
-#shop-menu.claude-popover nav a .nav-icon-unclipped { border-radius: 0; }
+#shop-menu.claude-popover nav a .nav-icon { border-radius: 0; overflow: visible; }
 #shop-menu.claude-popover nav a[aria-current] { background: rgb(120 120 128 / .16); }
 @media (hover: hover) and (pointer: fine) {
   #shop-menu.claude-popover nav a:hover { background: rgb(120 120 128 / .16); }

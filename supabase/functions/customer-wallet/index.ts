@@ -1,16 +1,22 @@
 import { reconcile } from '../_shared/reconcile.ts'
 import { clients } from '../_shared/clients.ts'
 
-const headers = {
-  'Access-Control-Allow-Origin': '*',
+const store = 'https://www.huuanh.shop'
+const account = 'https://account.huuanh.shop'
+const origins = new Set([store, account])
+const baseHeaders = {
+  Vary: 'Origin',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Cache-Control': 'no-store'
 }
-const reply = (body: unknown, status = 200) => Response.json(body, { headers, status })
-const destination = 'https://www.huuanh.shop/tai-khoan/?walletOrder='
+const destination = 'https://account.huuanh.shop/tai-khoan/?walletOrder='
 
 Deno.serve(async (req) => {
+  const origin = req.headers.get('Origin')
+  if (!origin || !origins.has(origin)) return new Response(null, { status: 403, headers: baseHeaders })
+  const headers = { ...baseHeaders, 'Access-Control-Allow-Origin': origin }
+  const reply = (body: unknown, status = 200) => Response.json(body, { headers, status })
   if (req.method === 'OPTIONS') return new Response(null, { headers })
   if (req.method !== 'POST') return reply({}, 405)
   const token = req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1]
@@ -24,11 +30,6 @@ Deno.serve(async (req) => {
     } = await c.db.auth.getUser(token)
     if (error || !user) return reply({}, 401)
     const body = await req.json().catch(() => ({}))
-    if (
-      ['gold_quote', 'gold_pay'].includes(body.action) &&
-      req.headers.get('Origin') !== 'https://www.huuanh.shop'
-    )
-      return reply({}, 404)
     if (body.action === 'gold_quote' || body.action === 'gold_pay') {
       if (
         !user.email_confirmed_at ||

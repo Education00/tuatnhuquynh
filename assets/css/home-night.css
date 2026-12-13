@@ -102,3 +102,52 @@ html.shop-night.site-index {
 }
 .shop-night #pricing #original-plan .official-tier .official-upgrade-btn:focus-visible,
 .shop-night #pricing #original-plan .official-tier-rail:focus-visible { outline-color: var(--night-mint); }
+
+.shop-night #shortcuts .shortcut-icon {
+  mix-blend-mode: normal;
+  border-radius: 25%;
+  filter: sepia(.22) brightness(.86) saturate(.87);
+}
+.shop-night #top a[href="#pricing"] {
+  background: #dec084;
+  color: #2b2113;
+}
+.shop-night #top a[href="#pricing"] svg rect { fill: #392b18; }
+.shop-night #top a[href="#pricing"] svg path { fill: #efd296; }
+.shop-night #pricing .official-tiers-badge {
+  background: #30493b;
+  color: var(--night-mint);
+}
+.shop-night #pricing .plan li::before { background-color: #dbb46d; }
+.shop-night #lookup-response .lookup-tags span:first-child {
+  background: #493037;
+  color: #ffced3;
+  border-color: #865761;
+}
+.shop-night .shop-bar [data-theme-switch] { color: var(--night-gold); }
+.shop-night #shop-menu.claude-popover { background: rgb(39 36 31 / .90); }
+.shop-night #shop-menu.claude-popover .nav-icon { opacity: .9; }
+.shop-night .site-index footer { color: #f4ead6; }
+
+/* Freeze colour transitions inside both snapshots. */
+html.theme-changing .landing-scope * { transition-duration: 0s !important; }
+html.theme-changing::view-transition-old(root),
+html.theme-changing::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-changing::view-transition-old(root) { z-index: 1; }
+html.theme-changing::view-transition-new(root) {
+  z-index: 2;
+  animation: theme-sweep 440ms cubic-bezier(.32, .05, .22, 1) both;
+}
+@keyframes theme-sweep {
+  from { clip-path: circle(0 at var(--theme-origin)); }
+  to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
+}
+.theme-wash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2147483647;
+}

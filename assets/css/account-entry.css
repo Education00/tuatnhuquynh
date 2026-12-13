@@ -70,8 +70,10 @@ body[data-account-stage='email']:has(#to-signup:not([hidden])) [name='email'] {
   color: var(--entry-ink);
 }
 body[data-account-stage='email']:has(#to-signup:not([hidden])) #google {
-  background: var(--entry-bg);
-  border-color: var(--entry-outline);
+  width: 100%;
+  font: 500 1rem Inter, system-ui, sans-serif;
+  background: rgb(120 120 128 / .12);
+  border: 0;
   color: var(--entry-ink);
 }
 body[data-account-stage='email']:has(#to-signup:not([hidden])) #google-divider {

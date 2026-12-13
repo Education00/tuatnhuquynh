@@ -5,6 +5,7 @@
     <script>
       ;(() => {
         try {
+          if (localStorage.getItem('shop-theme') === 'dark') document.documentElement.classList.add('shop-night')
           const key = 'ha-home-visited-v1'
           const seen = sessionStorage.getItem(key)
           sessionStorage.setItem(key, '1')
@@ -33,15 +34,15 @@
     />
     <link rel="canonical" href="https://www.huuanh.shop/" />
     <link href="/assets/css/storefront.css" rel="stylesheet" />
-    <link rel="stylesheet" href="/assets/css/checkout.css" />
-    <script type="module" src="/assets/js/navigation.js?v=ha-ui-1"></script>
+    <link rel="stylesheet" href="/assets/css/checkout.css?v=ha-2" />
+    <script type="module" src="/assets/js/navigation.js?v=ha-ui-2"></script>
     <script type="module" src="/assets/js/storefront.js"></script>
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
     <link rel="stylesheet" href="/assets/css/hero-season.css" />
     <script defer src="/assets/js/hero-season.js"></script>
     <link rel="stylesheet" href="/assets/css/home-holiday.css" />
-    <link rel="stylesheet" href="/assets/css/shop-nav.css?v=ha-ui-1" />
-    <link rel="stylesheet" href="/assets/css/home-night.css" />
+    <link rel="stylesheet" href="/assets/css/shop-nav.css?v=ha-ui-2" />
+    <link rel="stylesheet" href="/assets/css/home-night.css?v=ha-2" />
   </head>
   <body class="min-h-svh antialiased">
     <div aria-hidden="true" id="opening-screen">
@@ -69,7 +70,7 @@
               ><a class="shop-wide" href="/#reviews">Đánh giá</a
               ><a class="shop-wide" href="/tuy-chinh/">Khung viền</a>
             </div>
-            <a class="shop-account shop-account-cta" href="/tai-khoan/" aria-label="Đăng nhập" title="Đăng nhập"
+            <a class="shop-account shop-account-cta" href="https://account.huuanh.shop/tai-khoan/" aria-label="Đăng nhập" title="Đăng nhập"
               >Đăng nhập</a
             >
             <button type="button" data-theme-switch aria-label="Bật giao diện tối">
@@ -104,17 +105,17 @@
               >Hướng dẫn cài DNS</a
             >
             <h2>Tài khoản và tiện ích</h2>
-            <a href="/tai-khoan/" data-account-label
+            <a href="https://account.huuanh.shop/tai-khoan/" data-account-label
               ><svg aria-hidden="true" class="nav-icon" viewBox="0 0 24 24">
                 <circle cx="12" cy="8" r="3.5" />
                 <path d="M4 21v-2a8 8 0 0 1 16 0v2" /></svg
               ><span>Đăng nhập</span></a
-            ><a href="/tai-khoan/#orders"
+            ><a href="https://account.huuanh.shop/tai-khoan/#orders"
               ><svg aria-hidden="true" class="nav-icon" viewBox="0 0 24 24">
                 <rect x="4" y="3" width="16" height="18" rx="3" />
                 <path d="M8 8h8M8 12h8M8 16h5" /></svg
               >Đơn hàng của tôi</a
-            ><a href="/tai-khoan/#wallet"
+            ><a href="https://account.huuanh.shop/tai-khoan/#wallet"
               ><svg aria-hidden="true" class="nav-icon" viewBox="0 0 24 24">
                 <rect x="3" y="5" width="18" height="14" rx="3" />
                 <path d="M21 10h-6v4h6" /></svg
@@ -662,7 +663,7 @@
               </div></a
             ><a
               class="flex min-h-[300px] flex-col gap-4 rounded-[40px] bg-[rgb(var(--lk-accent)/0.075)] p-8 transition-colors duration-200 hover:bg-[rgb(var(--lk-accent)/0.14)]"
-              href="/tai-khoan/#orders"
+              href="https://account.huuanh.shop/tai-khoan/#orders"
               id="reviews"
               ><div class="flex min-h-0 flex-1 items-center justify-center">
                 <img
@@ -705,7 +706,7 @@
           <section class="lookup-panel" aria-labelledby="lookup-title">
             <img
               class="lookup-icon"
-              src="/assets/index/stickers/locket-tile.webp"
+              src="/assets/index/appicons/icon-9.png"
               width="64"
               height="64"
               alt=""
@@ -1027,7 +1028,7 @@
                     >Bảng giá</a
                   ><a
                     class="font-semibold text-[rgb(var(--fg)/0.4)] transition-colors hover:text-[rgb(var(--fg))]"
-                    href="/tai-khoan/#orders"
+                    href="https://account.huuanh.shop/tai-khoan/#orders"
                     tabindex="0"
                     >Đơn hàng của tôi</a
                   >

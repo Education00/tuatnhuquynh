@@ -54,6 +54,7 @@ test('owner-admin binds CORS to each request and checks the verified actor', asy
     admin + '.invalid',
     'null',
     'http://adminhuuanh.huuanh.shop',
+    'https://account.huuanh.shop',
     'https://payment.huuanh.shop'
   ]) {
     const res = await invoke(origin)

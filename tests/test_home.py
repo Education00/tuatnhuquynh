@@ -1,0 +1,153 @@
+"""Exercise the storefront and Ha Account entry points with fully intercepted traffic."""
+import json
+import mimetypes
+import shutil
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+from playwright.sync_api import sync_playwright, expect
+
+shop = "https://www.huuanh.shop"
+account = "https://account.huuanh.shop/tai-khoan/"
+config = json.loads(Path("vercel.json").read_text())
+assert any(r["has"] == [{"type":"host","value":"account.huuanh.shop"}] and
+           r["source"] == "/" and r["destination"] == "/tai-khoan/" and not r["permanent"]
+           for r in config["redirects"])
+errors = []
+oauth = []
+approved = False
+user = {"id": "fixture", "email": "fixture@example.invalid", "app_metadata": {"provider": "google"}}
+
+
+def route(r):
+    u = urlsplit(r.request.url)
+    if u.hostname in ("www.huuanh.shop", "account.huuanh.shop"):
+        f = Path(u.path.lstrip("/"))
+        if f.is_dir():
+            f /= "index.html"
+        assert f.resolve().is_relative_to(Path.cwd()) and f.is_file(), f
+        if f.name == "auth.js" and approved:
+            return r.fulfill(body=f.read_text().replace("const googleVerified = false", "const googleVerified = true"),
+                             content_type="text/javascript")
+        csp = next((h["value"] for group in config["headers"] if group["source"] == u.path
+                    for h in group["headers"] if h["key"] == "Content-Security-Policy"), "")
+        return r.fulfill(path=f, content_type=mimetypes.guess_type(f)[0], headers={"Content-Security-Policy": csp})
+    assert u.hostname == "kvhqzctzfaukormgtbov.supabase.co", u.hostname
+    if u.path.endswith("/authorize"):
+        params = parse_qs(u.query)
+        assert params["provider"] == ["google"] and params["code_challenge_method"] == ["s256"]
+        callback = params["redirect_to"][0]
+        assert callback.split("?")[0] == account
+        oauth.append("redirect")
+        destination = callback + ("&" if "?" in callback else "?") + "code=fixture"
+        return r.fulfill(content_type="text/html", body="<script>location.replace(" + json.dumps(destination) + ")</script>")
+    if r.request.method == "OPTIONS":
+        return r.fulfill(status=204, headers={"Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"*",
+                                             "Access-Control-Allow-Methods":"GET,POST,OPTIONS"})
+    if u.path.endswith("/token"):
+        assert r.request.post_data_json["code_verifier"]
+        oauth.append("exchange")
+    data = {"settings":{"external":{"google":True}}, "token":{"access_token":"mock", "refresh_token":"mock",
+            "user":user, "expires_in":3600, "token_type":"bearer"}, "user":user,
+            "customer_accounts":{"display_name":"Test", "username":"test"}, "my_orders":[],
+            "my_wallet_balance":0, "my_wallet_activity":[], "shop_ratings":{"count":0}}
+    return r.fulfill(json=data.get(u.path.split("/")[-1], {}), headers={"Access-Control-Allow-Origin":"*"})
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+    p = browser.new_page(viewport={"width":390, "height":844})
+    p.route("**/*", route)
+    p.set_default_timeout(5000)
+    p.on("pageerror", lambda error: errors.append(str(error)))
+    p.add_init_script("sessionStorage.setItem('ha-home-visited-v1','1')")
+    p.goto(shop)
+    p.locator("#shop-toggle").click()
+    delays = p.locator("#shop-menu nav a").evaluate_all("""rows => rows.map(row =>
+        row.getAnimations()[0]?.effect.getTiming().delay)""")
+    assert all(isinstance(x, int) for x in delays) and delays == sorted(set(delays)), delays
+    assert p.locator("#shop-menu svg").evaluate_all("items => items.every(i => getComputedStyle(i).borderRadius==='0px')")
+    p.evaluate("() => {const b=document.querySelector('#shop-toggle'); b.click(); b.click()}")
+    expect(p.locator("#shop-toggle")).to_have_attribute("aria-expanded", "true")
+    p.keyboard.press("Escape")
+    expect(p.locator("#shop-menu")).to_be_hidden()
+    p.locator("#shop-toggle").click()
+    p.mouse.click(10, 230)
+    expect(p.locator("#shop-menu")).to_be_hidden()
+    for mode in ("normal", "fallback", "reduced"):
+        if mode == "fallback":
+            p.evaluate("document.startViewTransition=undefined")
+        if mode == "reduced":
+            p.emulate_media(reduced_motion="reduce")
+        for dark in (True, False):
+            p.locator("[data-theme-switch]").click()
+            if mode == "normal":
+                p.wait_for_function("""document.getAnimations().some(a=>a.animationName==='theme-sweep')""")
+            elif mode == "fallback":
+                expect(p.locator(".theme-wash")).to_have_count(1)
+            else:
+                expect(p.locator(".theme-wash")).to_have_count(0)
+            p.wait_for_function("!document.documentElement.classList.contains('theme-changing')")
+            assert p.evaluate("document.documentElement.classList.contains('shop-night')") == dark
+            if dark:
+                assert p.locator(".shortcut-icon").evaluate_all("icons=>icons.length===4 && icons.every(i=>getComputedStyle(i).mixBlendMode==='normal')")
+    expect(p.locator(".lookup-icon")).to_have_attribute("src", "/assets/index/appicons/icon-9.png")
+    for width in (320, 375, 390, 430, 719, 1280):
+        p.set_viewport_size({"width":width, "height":844})
+        p.click("[aria-controls=original-plan]")
+        first = p.locator(".official-tier").first.bounding_box()
+        rail = p.locator(".official-tier-rail")
+        if width <= 719:
+            assert rail.evaluate("e=>e.scrollWidth>e.clientWidth")
+            rail.evaluate("e=>e.scrollLeft=e.scrollWidth")
+            assert rail.evaluate("e=>e.scrollLeft>0")
+            rail.evaluate("e=>e.scrollLeft=0")
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        p.click("[aria-controls=mod-plans]")
+        mod = p.locator("#mod-plans .plan").first.bounding_box()
+        if width <= 719:
+            assert first["x"] == mod["x"] > 0 and first["width"] == mod["width"], (width, first, mod)
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    print("PASS menu, theme x2, fallback, reduced motion, Gold/Mod widths 320–1280")
+    p.locator(".shop-account").click()
+    p.wait_for_url(account)
+    expect(p.locator("[name=email]")).to_be_visible()
+    expect(p.locator("#google")).to_be_hidden()
+    p.locator("#account-home").click()
+    p.wait_for_url(shop + "/")
+    for path in ("?mode=signup#orders", "?view=wallet", "#wallet", "#orders", "#goldWallet=00000000-0000-4000-8000-000000000001"):
+        p.goto(shop + "/tai-khoan/" + path)
+        p.wait_for_url(account + path)
+    p.goto(shop + "/tai-khoan/?walletOrder=4567")
+    p.wait_for_url(account + "#wallet")
+    p.goto(shop + "/tai-khoan/?next=https://example.invalid&view=orders#untrusted")
+    p.wait_for_url(account + "?view=orders")
+    p.goto(shop + "/tai-khoan/#error=cancelled")
+    expect(p.locator("#status")).to_contain_text("hủy")
+    assert p.url == shop + "/tai-khoan/"
+    # Existing PKCE links must redeem on www, with no cross-origin code forwarding.
+    p.evaluate("localStorage.setItem('huuanh-account-session-code-verifier', JSON.stringify('fixture/recovery'))")
+    p.goto(shop + "/tai-khoan/?code=fixture")
+    expect(p.locator('[data-pane=reset]')).to_be_visible()
+    assert p.url == shop + "/tai-khoan/" and oauth == ["exchange"]
+    oauth.clear()
+    p.evaluate("localStorage.removeItem('huuanh-account-session')")
+    approved = True
+    p.goto(account + "#orders")
+    p.locator("#google").click()
+    expect(p.locator('[data-view=orders]')).to_be_visible()
+    assert p.url == account and oauth == ["redirect", "exchange"], (p.url, oauth)
+    p.locator("#view-back").click()
+    p.locator("#account-home").click()
+    expect(p.locator(".shop-account")).to_have_text("Tài khoản của tôi")
+    assert not p.evaluate("localStorage.getItem('huuanh-account-session')")
+    # A signed-out account must not revive an older storefront session.
+    p.evaluate("""localStorage.setItem('huuanh-account-session', JSON.stringify({user:{id:'old'}}))""")
+    frame = p.frame(url="https://account.huuanh.shop/session.html")
+    frame.evaluate("localStorage.removeItem('huuanh-account-session')")
+    p.reload()
+    p.wait_for_function("document.querySelector('iframe[hidden]') !== null")
+    assert not p.evaluate("async()=> (await (await import('/assets/js/account/store-session.js')).storeSession()).signedIn")
+    expect(p.locator(".shop-account")).to_have_text("Đăng nhập")
+    assert not errors, errors
+    print("PASS new/old entry, deep links, error, gated Google PKCE, profile and storefront session")
+    browser.close()

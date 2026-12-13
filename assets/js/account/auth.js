@@ -1,6 +1,5 @@
 import { client, $, authUrl, publicKey, unwrap } from './client.js'
 import { setupDashboard } from './dashboard.js'
-import { openOwnerConsole } from './owner-access.js'
 import { openGoldWallet } from './wallet.js'
 
 const callbackUrl = new URL('/tai-khoan/', location.origin).href
@@ -248,6 +247,7 @@ async function sendCode(kind, signup = false) {
     show('otp')
     return
   }
+  sessionStorage.setItem(checkoutIntentKey, JSON.stringify({ ...intent, at: Date.now() }))
   if (kind === 'recovery') {
     unwrap(await client.auth.resetPasswordForEmail(email, { redirectTo: callbackUrl }))
   } else {
@@ -297,7 +297,6 @@ async function loadProfile(message = '', afterSignup = false) {
     } else {
       show('profile', message)
       if (goldWalletToken) openGoldWallet(state, goldWalletToken)
-      else if (adminRequested) openOwnerConsole(state)
     }
   } catch (error) {
     if (error.status === 401 || error.status === 403 || error.name === 'AuthSessionMissingError') {
@@ -547,7 +546,10 @@ $('#from-otp-review').onclick = () => moveSignupStep('setup')
 document.querySelectorAll('[data-signout]').forEach((b) => (b.onclick = () => dashboard.logout()))
 $('#retry').onclick = () => action(init)
 
+// Enable only after verifying the Google Cloud OAuth client and callback end to end.
+const googleVerified = false
 async function offerGoogle() {
+  if (!googleVerified || location.origin !== 'https://account.huuanh.shop') return
   try {
     const response = await fetch(authUrl + '/auth/v1/settings', {
       headers: { apikey: publicKey },
@@ -562,6 +564,7 @@ async function offerGoogle() {
 }
 $('#google').onclick = () =>
   action(async () => {
+    if ($('#google').hidden) return
     sessionStorage.setItem(checkoutIntentKey, JSON.stringify({ ...intent, at: Date.now() }))
     unwrap(await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: callbackUrl } }))
   })
@@ -598,6 +601,9 @@ for (const link of document.querySelectorAll('a[href="/"]'))
   })
 
 client.auth.onAuthStateChange((event, session) => {
+  if (location.hostname === 'account.huuanh.shop' && (session || event === 'SIGNED_OUT')) {
+    try { localStorage.setItem('ha-account-used', '1') } catch {}
+  }
   if (event === 'PASSWORD_RECOVERY' && session) sessionStorage.setItem(resetKey, session.user.id)
   if (event === 'SIGNED_OUT') {
     user = null
@@ -613,9 +619,10 @@ async function init() {
   try {
     const params = new URLSearchParams(location.search)
     const fragment = new URLSearchParams(location.hash.slice(1))
-    const callbackError = params.get('error') || fragment.get('error')
+    const callbackError = ['error', 'error_description', 'access_token', 'refresh_token', 'token_hash']
+      .some(key => params.has(key) || fragment.has(key))
     const { session } = unwrap(await client.auth.getSession())
-    if (params.has('code') || callbackError) history.replaceState(null, '', location.pathname)
+    if (params.has('code') || fragment.has('code') || callbackError) history.replaceState(null, '', location.pathname)
     if (session) {
       // A recovery challenge may be in progress while the old session is still active.
       if (
@@ -649,19 +656,18 @@ const params = new URLSearchParams(location.search)
 const activeToken = new URLSearchParams(location.hash.slice(1)).get('goldWallet')
 let intent = {
   token: isOrderToken(activeToken) ? activeToken : null,
-  admin: params.get('view') === 'admin',
   wallet: location.hash === '#wallet' || params.get('view') === 'wallet',
   orders: location.hash === '#orders' || params.get('view') === 'orders'
 }
 try {
   if (params.has('code')) {
     const saved = JSON.parse(sessionStorage.getItem(checkoutIntentKey))
+    sessionStorage.removeItem(checkoutIntentKey)
     if (saved && Date.now() - saved.at < 15 * 60000) intent = saved
   }
-  sessionStorage.removeItem(checkoutIntentKey)
 } catch {}
 const goldWalletToken = isOrderToken(intent.token) ? intent.token : null
-const { admin: adminRequested, wallet: walletRequested, orders: ordersRequested } = intent
+const { wallet: walletRequested, orders: ordersRequested } = intent
 const state = {
   get user() {
     return user
@@ -683,8 +689,8 @@ const dashboard = setupDashboard(state, {
 for (const id of ['to-login', 'to-signup']) {
   const link = $('#' + id + ' a')
   const url = new URL(link.href)
-  if (walletRequested || ordersRequested || adminRequested)
-    url.searchParams.set('view', params.get('view') || (ordersRequested ? 'orders' : 'wallet'))
+  if (walletRequested || ordersRequested)
+    url.searchParams.set('view', ordersRequested ? 'orders' : 'wallet')
   if (goldWalletToken) url.hash = 'goldWallet=' + goldWalletToken
   link.href = url.href
 }

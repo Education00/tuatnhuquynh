@@ -156,7 +156,7 @@ function openGoldUpgrade(term, plan, price) {
       if (e.code === 'session_expired') {
         error.textContent = 'Phiên đăng nhập đã hết hạn. '
         error.append(
-          Object.assign(document.createElement('a'), { href: '/tai-khoan/', textContent: 'Đăng nhập lại' })
+          Object.assign(document.createElement('a'), { href: 'https://account.huuanh.shop/tai-khoan/', textContent: 'Đăng nhập lại' })
         )
       } else if (e.code === 'rate_limit' || e.code === 'gold_not_open') {
         error.textContent =

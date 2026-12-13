@@ -1,3 +1,5 @@
+import { storeSession, watchAccount } from './account/store-session.js'
+
 const one = (selector) => document.querySelector(selector)
 const all = (selector) => [...document.querySelectorAll(selector)]
 const shopHeader = one('.shop-header')
@@ -36,6 +38,8 @@ one('.shop-brand')?.addEventListener('click', (event) => {
 })
 function installCompactShopMenu() {
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  const rows = [...menu.querySelectorAll('nav > :is(a, h2)')]
+  let reveals = []
   let menuAnimation
   let closing = false
   function pop(opening) {
@@ -68,6 +72,15 @@ function installCompactShopMenu() {
       (menu.querySelector('nav a[aria-current]') || menu.querySelector('nav a'))?.focus({ preventScroll: true })
     }
     pop(true)
+    for (const animation of reveals) animation.cancel()
+    reveals = []
+    if (!reduceMotion.matches && menu.animate) {
+      reveals = rows.map((row, index) =>
+        row.animate([{ opacity: 0, transform: 'translateY(-2px)' }, { opacity: 1, transform: 'none' }], {
+          duration: 135, delay: 24 + index * 19, easing: 'ease-out', fill: 'backwards'
+        })
+      )
+    }
   }
 
   async function closeShopMenu(destination, restoreFocus = true) {
@@ -76,6 +89,9 @@ function installCompactShopMenu() {
     toggle.setAttribute('aria-expanded', 'false')
     toggle.setAttribute('aria-label', 'Mở menu')
     menuAnimation?.cancel()
+    for (const reveal of reveals) {
+      if (reveal.playState === 'running') reveal.pause()
+    }
     const animation = pop(false)
     if (animation) {
       try { await animation.finished } catch { return }
@@ -83,6 +99,8 @@ function installCompactShopMenu() {
     }
     closing = false
     menu.close()
+    for (const reveal of reveals) reveal.cancel()
+    reveals = []
     animation?.cancel()
     if (restoreFocus && !destination) toggle.focus({ preventScroll: true })
     if (destination && !visitWithinHome(destination)) location.assign(destination)
@@ -195,22 +213,69 @@ try {
 } catch {
   setShopTheme(false)
 }
-for (const control of all('[data-theme-switch],[data-mode]'))
-  control.onclick = () => {
-    const dark = control.dataset.mode
-      ? control.dataset.mode === 'dark'
-      : !document.documentElement.classList.contains('shop-night')
+let changingTheme = false
+function revealTheme(control, dark) {
+  const root = document.documentElement
+  const change = () => {
     setShopTheme(dark)
     try {
       localStorage.setItem('shop-theme', dark ? 'dark' : 'light')
     } catch {}
   }
-// Navigation labels mirror the local session; the account page verifies it with Auth.
-function updateAccountLink() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !menu.classList.contains('claude-popover')) {
+    change()
+    return
+  }
+  const { x, y, width, height } = control.getBoundingClientRect()
+  const cx = x + width / 2
+  const cy = y + height / 2
+  const radius = Math.ceil(Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)))
+  root.style.setProperty('--theme-origin', cx + 'px ' + cy + 'px')
+  root.style.setProperty('--theme-radius', radius + 'px')
+  const done = () => {
+    root.classList.remove('theme-changing')
+    changingTheme = false
+  }
+  changingTheme = true
+  root.classList.add('theme-changing')
+  if (document.startViewTransition && CSS.supports('selector(::view-transition-new(root))')) {
+    const transition = document.startViewTransition(change)
+    transition.ready.catch(() => {})
+    transition.finished.then(done, done)
+    return
+  }
+  // Older WebKit: a single, non-interactive colour wash masks the palette change.
+  if (!root.animate) { change(); done(); return }
+  const layer = document.createElement('div')
+  layer.className = 'theme-wash'
+  layer.style.background = dark ? '#261f18' : '#fffaf0'
+  document.body.append(layer)
+  const finish = () => { layer.remove(); done() }
+  const sweep = layer.animate([
+    { clipPath: 'circle(0 at var(--theme-origin))' },
+    { clipPath: 'circle(var(--theme-radius) at var(--theme-origin))' }
+  ], { duration: 250, easing: 'ease-out', fill: 'forwards' })
+  sweep.finished.catch(() => {}).then(() => {
+    change()
+    layer.animate([{ opacity: 1 }, { opacity: 0 }], 105).finished.then(finish, finish)
+  })
+}
+for (const control of all('[data-theme-switch],[data-mode]'))
+  control.onclick = () => {
+    const dark = control.dataset.mode
+      ? control.dataset.mode === 'dark'
+      : !document.documentElement.classList.contains('shop-night')
+    if (!changingTheme && dark !== document.documentElement.classList.contains('shop-night'))
+      revealTheme(control, dark)
+  }
+let labelRequest = 0
+async function updateAccountLink() {
+  const request = ++labelRequest
   let label = 'Đăng nhập'
   try {
-    if (JSON.parse(localStorage.getItem('huuanh-account-session'))?.user?.id) label = 'Tài khoản của tôi'
-  } catch {}
+    if ((await storeSession()).signedIn) label = 'Tài khoản của tôi'
+  } catch { label = 'Tài khoản' }
+  if (request !== labelRequest) return
   const account = one('.shop-account')
   if (account) {
     account.setAttribute('aria-label', label)
@@ -220,9 +285,11 @@ function updateAccountLink() {
   const menuLabel = one('[data-account-label] span')
   if (menuLabel) menuLabel.textContent = label
 }
+watchAccount(updateAccountLink)
 updateAccountLink()
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) document.documentElement.removeAttribute('data-home-intro')
+  if (!event.persisted) return
+  document.documentElement.removeAttribute('data-home-intro')
   updateAccountLink()
 })
 window.addEventListener('storage', updateAccountLink)

@@ -935,3 +935,17 @@
 .shop-night #pricing #original-plan .official-gold-intro strong {
   color: #ffe7aa;
 }
+
+/* Match the Mod carousel's gutters, snap positions and card width. */
+@media (max-width: 719px) {
+  #pricing .official-tier-rail {
+    --gold-card-width: min(84vw, 320px);
+    width: auto;
+    margin-inline: -22px;
+    padding-inline: 22px;
+    scroll-padding-inline: 22px;
+    gap: 12px;
+  }
+  #pricing .official-tier-rail::before,
+  #pricing .official-tier-rail::after { content: none; }
+}

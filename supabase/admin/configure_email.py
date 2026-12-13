@@ -33,11 +33,11 @@ for template in ("confirmation", "magic_link", "recovery"):
     if not re.search(r"{{\s*\.Token\s*}}", body):
         otp = "<p>Mã xác minh Hữu Anh của bạn là <strong>{{ .Token }}</strong>.</p>"
         changes[key] = re.sub(r"</body>", otp + "</body>", body, count=1, flags=re.I) if "</body>" in body.lower() else body + otp
-callback = "https://www.huuanh.shop/tai-khoan/"
+callbacks = ["https://www.huuanh.shop/tai-khoan/", "https://account.huuanh.shop/tai-khoan/"]
 allowed = [x.strip() for x in (current.get("uri_allow_list") or "").split(",") if x.strip()]
-if callback not in allowed:
-    config({"uri_allow_list": ",".join([*allowed, callback])})
-if callback not in (config().get("uri_allow_list") or "").split(","):
+if not set(callbacks).issubset(allowed):
+    config({"uri_allow_list": ",".join(dict.fromkeys([*allowed, *callbacks]))})
+if not set(callbacks).issubset((config().get("uri_allow_list") or "").split(",")):
     sys.exit("Callback verification failed.")
 print("Callback verified. Custom SMTP configured:", bool(current.get("smtp_host")))
 if changes:
@@ -45,5 +45,5 @@ if changes:
 verified = config()
 if any(verified.get(k) != v for k, v in changes.items()):
     sys.exit("Auth settings could not be verified.")
-print("Verified all three OTP templates and the storefront callback URL.")
+print("Verified all three OTP templates and both account callback URLs.")
 print("Custom SMTP configured:", bool(verified.get("smtp_host")))

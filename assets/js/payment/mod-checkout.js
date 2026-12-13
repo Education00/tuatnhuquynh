@@ -90,7 +90,7 @@ export function openCheckout({
       } catch (error) {
         if (error.code === 'session_expired') {
           message.textContent = 'Phiên đăng nhập đã hết hạn. '
-          message.append(Object.assign(node('a', 'Đăng nhập lại'), { href: '/tai-khoan/' }))
+          message.append(Object.assign(node('a', 'Đăng nhập lại'), { href: 'https://account.huuanh.shop/tai-khoan/' }))
           return
         }
         message.textContent = 'Chưa tạo được đơn. Bạn có thể bấm xác nhận để thử lại.'

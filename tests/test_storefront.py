@@ -54,12 +54,15 @@ def fulfill(r):
         return r.fulfill(
             json={"username": "tester", "displayName": "Test", "uid": "testuid", "membership": "Free"}
         )
-    if u.netloc in ["www.huuanh.shop", "payment.huuanh.shop"]:
+    if u.netloc in ["www.huuanh.shop", "payment.huuanh.shop", "account.huuanh.shop"]:
         path = Path(unquote(u.path).lstrip("/"))
         if u.path.startswith("/o/"):
             path = Path("payment.html")
         if path.is_dir():
             path = path / "index.html"
+        if u.path == "/assets/js/account/auth.js" and google_enabled:
+            return r.fulfill(body=path.read_text().replace('const googleVerified = false', 'const googleVerified = true'),
+                             content_type="text/javascript")
         if path.is_file() and path.resolve().is_relative_to(Path.cwd()):
             return r.fulfill(
                 path=path, content_type=mimetypes.guess_type(path)[0] or "application/octet-stream"
@@ -165,13 +168,14 @@ with sync_playwright() as pw:
 
     page = open_page()
     page.add_init_script(
-        "localStorage.setItem('huuanh-account-session',"
+        "if (location.hostname === 'account.huuanh.shop') localStorage.setItem('huuanh-account-session',"
         + json.dumps(json.dumps(session))
         + ");sessionStorage.setItem('ha-home-visited-v1','1')"
     )
 
     def go(p):
-        page.goto("https://www.huuanh.shop/" + p, wait_until="load")
+        host = "account" if p.startswith("tai-khoan/") else "www"
+        page.goto(f"https://{host}.huuanh.shop/" + p, wait_until="load")
 
     try:
         go("tai-khoan/")
@@ -197,13 +201,14 @@ with sync_playwright() as pw:
         expect(page.locator("#edit-message")).to_contain_text("Đã cập nhật")
         print("orders, review, profile OK")
         go("tai-khoan/?view=admin")
-        page.locator(".ha-admin").wait_for()
-        expect(page.locator(".ha-admin-notice a")).to_have_attribute(
-            "href", "https://adminhuuanh.huuanh.shop/"
-        )
+        expect(page.locator("#admin-link")).to_have_attribute("href", "https://adminhuuanh.huuanh.shop/")
+        expect(page.locator(".ha-admin")).to_have_count(0)
+        assert ("owner-admin", "admin_snapshot") not in requests
         go("tai-khoan/#goldWallet=" + token)
         expect(page.locator("#ha-private-dialog")).to_contain_text("9.000")
         go("")
+        expect(page.locator('.shop-account')).to_have_text('Tài khoản của tôi')
+        assert not page.evaluate("localStorage.getItem('huuanh-account-session')")
         page.locator("#shop-toggle").click()
         page.keyboard.press("Escape")
         page.locator('[data-gold-plan="gold-1"]').click()
