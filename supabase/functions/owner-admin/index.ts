@@ -10,7 +10,7 @@ const baseHeaders = {
   "Cache-Control": "private, no-store",
   "X-Content-Type-Options": "nosniff",
 };
-const actions = new Set(["admin_mod_connection","admin_snapshot","admin_users","admin_pricing","admin_credit","admin_wallet_state","admin_set_discount","admin_save_coupon","admin_deactivate_coupon"]);
+const actions = new Set(["admin_mod_preflight","admin_mod_connection","admin_snapshot","admin_users","admin_pricing","admin_credit","admin_wallet_state","admin_set_discount","admin_save_coupon","admin_deactivate_coupon"]);
 Deno.serve(async request => {
   const origin = request.headers.get("Origin");
   if (!origin || !allowedOrigins.has(origin)) {
@@ -35,7 +35,8 @@ Deno.serve(async request => {
     const sessionId=verifiedSessionId(token,user!.id);
     if (!sessionId) return reply({error:"not_found"},404);
     const {action,...payload}=body;
-    const checkingMod = action === "admin_mod_connection";
+    const preflight = action === "admin_mod_preflight";
+    const checkingMod = preflight || action === "admin_mod_connection";
     if (checkingMod && (origin !== "https://adminhuuanh.huuanh.shop" || Object.keys(payload).length))
       return reply({error:"invalid_request"},400);
     // Reuse the existing read-only RPC to revalidate the current owner session.
@@ -47,7 +48,14 @@ Deno.serve(async request => {
     if (checkingMod) {
       if (data?.error || data?.capabilities?.write !== true) return reply({error:"not_found"},404);
       const connection = await checkModConnection((name: string) => Deno.env.get(name));
-      return reply({connection});
+      if (!preflight) return reply({connection});
+      // This is a read-only comparison. No order, customer identifier or payment client.
+      const paymentConfigured = ["PAYOS_CLIENT_ID", "PAYOS_API_KEY", "PAYOS_CHECKSUM_KEY"]
+        .every(name => Boolean(Deno.env.get(name)?.trim()));
+      return reply({
+        connection, paymentConfigured,
+        proposed: { month: 10000, quarter: 25000, halfYear: 45000, year: 65000, lifetime: 99000 }
+      });
     }
     // Return typed business failures to the authorized console without leaking database details.
     return reply(data??{error:"unavailable"});

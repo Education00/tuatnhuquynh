@@ -405,6 +405,69 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     )
     pane.append(topups)
   }
+  function connectionLabel(connection) {
+    const labels = {
+      missing: 'Chưa có khóa trong Supabase.',
+      invalid: 'Khóa không đúng định dạng. Hãy kiểm tra lại trong Supabase.',
+      rejected: 'API từ chối truy cập. Hãy kiểm tra khóa và quyền truy cập.',
+      limited: 'Có quá nhiều yêu cầu. Vui lòng kiểm tra lại sau.',
+      responded: 'API đã phản hồi. Gửi đơn tự động vẫn tắt.',
+      unexpected: 'API trả về phản hồi không đúng định dạng.',
+      unavailable: 'Chưa kết nối được với API. Vui lòng thử lại sau.'
+    }
+    return Object.hasOwn(labels, connection) ? labels[connection] : labels.unavailable
+  }
+
+  function modTestCard() {
+    const card = section(
+      'Kiểm thử nội bộ · Locket Mod',
+      'So sánh giá với trang thanh toán và kiểm tra kết nối. Không tạo đơn, trừ tiền hay gửi thông tin khách hàng.'
+    )
+    card.classList.add('ha-mod-test')
+    const run = button('Kiểm tra 5 gói Mod', 'primary')
+    const message = status()
+    const results = el('div', 'ha-mod-results')
+    const plans = [
+      ['month', '1 tháng'], ['quarter', '3 tháng'], ['halfYear', '6 tháng'],
+      ['year', '1 năm'], ['lifetime', 'Vĩnh viễn']
+    ]
+    run.onclick = async () => {
+      if (run.disabled) return
+      run.disabled = true
+      results.replaceChildren()
+      resultMessage(message, 'Đang kiểm tra…')
+      try {
+        const [{ paymentPlans }, info] = await Promise.all([
+          import('../payment/mod-plans.js'),
+          request('admin_mod_preflight', {})
+        ])
+        if (!card.isConnected) return
+        if (!plans.every(([id]) => Number.isSafeInteger(info?.proposed?.[id]) && info.proposed[id] > 0))
+          throw new Error('missing_prices')
+        const rows = plans.map(([id, term]) => {
+          const target = info.proposed[id]
+          const current = paymentPlans.get(id)?.[1]
+          const state = current == null ? 'Chưa bán' : current === target ? 'Khớp giá' : 'Khác giá'
+          return [term, money(target), current == null ? '—' : money(current), pill(state, current === target ? 'ok' : 'wait')]
+        })
+        results.append(
+          table(['Gói', 'Giá thử', 'Giá trên trang thanh toán', 'Đối chiếu'], rows),
+          el('p', 'ha-admin-muted', info.paymentConfigured === true
+            ? 'Đã có cấu hình payOS. Chưa thử thu tiền.'
+            : 'Chưa xác nhận đủ cấu hình payOS.'),
+          el('strong', '', 'Chưa bật giao đơn tự động. Không chuyển tiền để thử.')
+        )
+        resultMessage(message, connectionLabel(info.connection), info.connection !== 'responded')
+      } catch {
+        resultMessage(message, 'Chưa kiểm tra được các gói. Hãy tải lại trang và thử lại.', true)
+      } finally {
+        run.disabled = false
+      }
+    }
+    card.append(run, message, results)
+    return card
+  }
+
   function modConnectionCard() {
     const card = section(
       'Kết nối API Locket Mod',
@@ -417,25 +480,16 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     settings.rel = 'noopener noreferrer'
     const check = button('Kiểm tra kết nối', 'primary')
     const message = status()
-    const labels = {
-      missing: 'Chưa có khóa trong Supabase.',
-      invalid: 'Khóa không đúng định dạng. Hãy kiểm tra lại trong Supabase.',
-      rejected: 'API từ chối truy cập. Hãy kiểm tra khóa và quyền truy cập.',
-      limited: 'Có quá nhiều yêu cầu. Vui lòng kiểm tra lại sau.',
-      responded: 'API đã phản hồi. Gửi đơn tự động vẫn tắt.',
-      unexpected: 'API trả về phản hồi không đúng định dạng.',
-      unavailable: 'Chưa kết nối được với API. Vui lòng thử lại sau.'
-    }
     check.onclick = async () => {
       if (check.disabled) return
       check.disabled = true
       resultMessage(message, 'Đang kiểm tra kết nối…')
       try {
         const { connection } = await request('admin_mod_connection', {})
-        const label = Object.hasOwn(labels, connection) ? labels[connection] : labels.unavailable
+        const label = connectionLabel(connection)
         resultMessage(message, label, connection !== 'responded')
       } catch {
-        resultMessage(message, labels.unavailable, true)
+        resultMessage(message, connectionLabel(), true)
       } finally {
         check.disabled = false
       }
@@ -455,9 +509,9 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
         'Máy chủ kiểm tra phiên đăng nhập và quyền chủ cửa hàng mỗi khi xem hoặc cập nhật dữ liệu. Hãy đăng xuất khi dùng xong trên máy chung.'
       )
     )
-    pane.append(access)
     if (standalone && location.origin === 'https://adminhuuanh.huuanh.shop' && ownerWrite(snapshot))
-      pane.append(modConnectionCard())
+      pane.append(modTestCard(), modConnectionCard())
+    pane.append(access)
     if (Array.isArray(snapshot.audit)) {
       const audit = section('Lịch sử thao tác', 'Các thay đổi gần đây trong khu quản trị')
       const names = {
@@ -1041,7 +1095,8 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     nav.append(b)
     b.onclick = () => route(tab)
   }
-  await route('overview')
+  const testMod = standalone && new URLSearchParams(location.search).get('view') === 'mod-test'
+  await route(testMod ? 'security' : 'overview')
   heading.focus({ preventScroll: true })
   return { close: () => close(false) }
 }

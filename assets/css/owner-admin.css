@@ -847,3 +847,28 @@
 .ha-admin .ha-mod-connection a {
   text-decoration: none;
 }
+.ha-admin .ha-mod-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.ha-admin .ha-mod-results:empty,
+.ha-admin .ha-mod-test .ha-admin-status:empty {
+  display: none;
+}
+.ha-admin .ha-mod-results .ha-admin-table {
+  min-width: 0;
+}
+.ha-admin .ha-mod-results .ha-admin-table :is(th, td) {
+  min-width: 0;
+  padding: 10px 6px;
+  white-space: normal;
+}
+@media (max-width: 540px) {
+  .ha-admin .ha-mod-results .ha-admin-table {
+    font-size: 13px;
+  }
+  .ha-admin .ha-mod-results .ha-admin-table :is(th, td):last-child {
+    display: none;
+  }
+}

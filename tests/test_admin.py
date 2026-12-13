@@ -9,6 +9,9 @@ from playwright.sync_api import sync_playwright, expect
 
 host = 'adminhuuanh.huuanh.shop'
 config = json.loads(Path('vercel.json').read_text())
+test_route = next(r for r in config['redirects'] if r['source'] == '/kiem-thu-mod')
+assert test_route['destination'] == 'https://' + host + '/quan-tri/?view=mod-test'
+assert test_route['has'] == [{'type':'host', 'value':'www.huuanh.shop'}] and not test_route['permanent']
 root = next(r for r in config['redirects'] if r['has'] == [{'type':'host', 'value':host}])
 assert root['source'] == '/' and root['destination'] == '/quan-tri/'
 csp = next(h['value'] for block in config['headers'] if block['source'] == '/(.*)' and block['has'] == root['has']
@@ -56,6 +59,11 @@ def fixture(route):
         assert set(req.headers) & {'x-supabase-api-version'} == set()
         action = body['action']
         actions.append(action)
+        if action == 'admin_mod_preflight':
+            assert write and body == {'action': action}
+            return route.fulfill(json={'connection':connection, 'paymentConfigured': True,
+               'proposed':{'month':10000,'quarter':25000,'halfYear':45000,'year':65000,'lifetime':99000}},
+               headers=headers)
         if action == 'admin_mod_connection':
             assert write and body == {'action': action}
             return route.fulfill(json={'connection':connection, 'private':'DO_NOT_RENDER'}, headers=headers)
@@ -87,7 +95,7 @@ with sync_playwright() as pw:
         assert page.locator('.ha-admin').evaluate('e => e.scrollWidth <= e.clientWidth')
     page.goto('https://www.huuanh.shop/quan-tri/')
     expect(page.locator('#login form')).to_be_hidden()
-    page.goto('https://'+host+root['destination'])
+    page.goto(test_route['destination'])
     expect(page.locator('#login form')).to_be_visible()
     assert not actions
     for claims in [{},{'role':'admin'},{'owner_console':True}]:
@@ -102,7 +110,7 @@ with sync_playwright() as pw:
     assert actions == ['admin_snapshot']
     assert page.evaluate("!!localStorage.getItem('huuanh-admin') && !localStorage.getItem('huuanh-account-session')")
     assert not page.locator('body').get_by_text('Xác minh 2 bước').count()
-    click('Bảo mật')
+    expect(page.locator('.ha-mod-test')).to_be_visible()
     card = page.locator('.ha-mod-connection')
     expect(card).to_be_visible()
     expect(card.locator('input')).to_have_count(0)
@@ -116,6 +124,20 @@ with sync_playwright() as pw:
         expect(card).not_to_contain_text('DO_NOT_RENDER')
         fits()
     assert actions[1:] == ['admin_mod_connection'] * 4
+    assert 'admin_mod_preflight' not in actions
+    test_box = page.locator('.ha-mod-test')
+    for width, connection in [(320, 'responded'), (390, 'rejected'), (1360, 'responded')]:
+        page.set_viewport_size({'width':width,'height':844})
+        click('Kiểm tra 5 gói Mod')
+        expect(test_box.get_by_role('status')).to_contain_text('từ chối' if connection=='rejected' else 'API đã phản hồi')
+        expect(test_box.locator('tbody tr')).to_have_count(5)
+        expect(test_box.locator('tbody td:nth-child(2)')).to_have_text(['10.000 ₫','25.000 ₫','45.000 ₫','65.000 ₫','99.000 ₫'])
+        expect(test_box.locator('tbody td:nth-child(3)')).to_have_text(['—','—','—','5.000 ₫','10.000 ₫'])
+        expect(test_box.locator('a, input, form')).to_have_count(0)
+        expect(test_box).to_contain_text('Không chuyển tiền')
+        fits()
+    assert actions.count('admin_mod_preflight') == 3
+    print('PASS owner-only preflight, all 5 quotes, live checkout prices, no order creation')
     page.set_viewport_size({'width':1360,'height':920})
     admin_url = page.url
     login_count = len(logins)
@@ -161,7 +183,7 @@ with sync_playwright() as pw:
         expect(page.get_by_text('Tạo mã',exact=True)).to_be_disabled()
         fits()
         click('Bảo mật')
-        expect(page.locator('.ha-mod-connection')).to_have_count(0)
+        expect(page.locator('.ha-mod-connection, .ha-mod-test')).to_have_count(0)
         expect(page.locator('.ha-admin-empty')).to_contain_text('Chưa có thao tác')
         fits()
     write = True

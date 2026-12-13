@@ -2,12 +2,8 @@ import { money } from '../format.js'
 import { checkoutSkeleton } from '../loading.js'
 import { shopRequest } from '../shop-api.js'
 import { openCheckout } from './mod-checkout.js'
+import { paymentPlans } from './mod-plans.js'
 
-const paymentPlans = new Map([
-  ['trial', ['Locket Mod dùng thử', 0, 'Thời hạn 3 ngày']],
-  ['year', ['Locket Mod 1 năm', 5000, 'Thời hạn 365 ngày']],
-  ['lifetime', ['Locket Mod trọn đời', 10000, 'Không giới hạn thời gian']]
-])
 const chosenPlan = new URLSearchParams(location.search).get('plan')
 const backToPlans = document.querySelector('#back-to-plans')
 const onPaymentDomain = location.hostname === 'payment.huuanh.shop'

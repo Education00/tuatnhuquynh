@@ -1,6 +1,12 @@
 {
   "redirects": [
     {
+      "source": "/kiem-thu-mod",
+      "has": [{ "type": "host", "value": "www.huuanh.shop" }],
+      "destination": "https://adminhuuanh.huuanh.shop/quan-tri/?view=mod-test",
+      "permanent": false
+    },
+    {
       "source": "/",
       "has": [
         {
