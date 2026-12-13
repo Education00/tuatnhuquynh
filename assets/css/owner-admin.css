@@ -837,3 +837,13 @@
     padding: 12px;
   }
 }
+
+.ha-admin .ha-mod-connection {
+  overflow-wrap: anywhere;
+}
+.ha-admin .ha-mod-connection .ha-admin-actions {
+  justify-content: flex-start;
+}
+.ha-admin .ha-mod-connection a {
+  text-decoration: none;
+}

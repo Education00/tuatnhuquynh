@@ -405,6 +405,47 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     )
     pane.append(topups)
   }
+  function modConnectionCard() {
+    const card = section(
+      'Kết nối API Locket Mod',
+      'Lưu khóa mới trong Supabase với tên LOCKET_MOD_PROVIDER_API_KEY. Kiểm tra chỉ đọc thông tin kết nối, không gửi đơn.'
+    )
+    card.classList.add('ha-mod-connection')
+    const settings = el('a', 'ha-admin-button ha-admin-secondary', 'Mở Supabase Secrets ↗')
+    settings.href = 'https://supabase.com/dashboard/project/kvhqzctzfaukormgtbov/functions/secrets'
+    settings.target = '_blank'
+    settings.rel = 'noopener noreferrer'
+    const check = button('Kiểm tra kết nối', 'primary')
+    const message = status()
+    const labels = {
+      missing: 'Chưa có khóa trong Supabase.',
+      invalid: 'Khóa không đúng định dạng. Hãy kiểm tra lại trong Supabase.',
+      rejected: 'API từ chối truy cập. Hãy kiểm tra khóa và quyền truy cập.',
+      limited: 'Có quá nhiều yêu cầu. Vui lòng kiểm tra lại sau.',
+      responded: 'API đã phản hồi. Gửi đơn tự động vẫn tắt.',
+      unexpected: 'API trả về phản hồi không đúng định dạng.',
+      unavailable: 'Chưa kết nối được với API. Vui lòng thử lại sau.'
+    }
+    check.onclick = async () => {
+      if (check.disabled) return
+      check.disabled = true
+      resultMessage(message, 'Đang kiểm tra kết nối…')
+      try {
+        const { connection } = await request('admin_mod_connection', {})
+        const label = Object.hasOwn(labels, connection) ? labels[connection] : labels.unavailable
+        resultMessage(message, label, connection !== 'responded')
+      } catch {
+        resultMessage(message, labels.unavailable, true)
+      } finally {
+        check.disabled = false
+      }
+    }
+    const controls = el('div', 'ha-admin-actions')
+    controls.append(settings, check)
+    card.append(controls, message)
+    return card
+  }
+
   function showSecurity() {
     const access = section('Quyền của phiên hiện tại', email)
     access.append(
@@ -415,6 +456,8 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
       )
     )
     pane.append(access)
+    if (standalone && location.origin === 'https://adminhuuanh.huuanh.shop' && ownerWrite(snapshot))
+      pane.append(modConnectionCard())
     if (Array.isArray(snapshot.audit)) {
       const audit = section('Lịch sử thao tác', 'Các thay đổi gần đây trong khu quản trị')
       const names = {

@@ -4,14 +4,22 @@ import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
 import vm from 'node:vm'
+import { checkModConnection } from '../supabase/functions/owner-admin/mod-connection.mjs'
 import { ownerAllowed, verifiedSessionId } from '../supabase/functions/owner-admin/gates.mjs'
 
 test('owner-admin binds CORS to each request and checks the verified actor', async () => {
   let handle, actor
   const calls = []
+  let canWrite = true
+  let connections = 0
+  const check = { action: 'admin_mod_connection' }
   const source = readFileSync('supabase/functions/owner-admin/index.ts', 'utf8').replace(/^import .*;$/gm, '')
   vm.runInNewContext(stripTypeScriptTypes(source), {
     Response,
+    checkModConnection: (read) => checkModConnection(read, async () => {
+      connections++
+      return Response.json({ privateInfo: 'ignored' })
+    }),
     verifiedSessionId,
     ownerAllowed,
     Deno: {
@@ -25,7 +33,7 @@ test('owner-admin binds CORS to each request and checks the verified actor', asy
       rpc: async (name, args) => {
         assert.equal(name, 'owner_admin_op')
         calls.push(args)
-        return { data: { capabilities: { write: args.p_session_id === session } } }
+        return { data: { capabilities: { write: canWrite && args.p_session_id === session } } }
       }
     })
   })
@@ -36,12 +44,13 @@ test('owner-admin binds CORS to each request and checks the verified actor', asy
     'fixture.' +
     Buffer.from(JSON.stringify({ sub: 'owner', session_id: session, aal: 'aal1' })).toString('base64url') +
     '.fixture'
-  const invoke = (origin, method = 'POST', auth = true) =>
+  const snapshot = { action: 'admin_snapshot', p_session_id: 'other', p_actor: 'other' }
+  const invoke = (origin, method = 'POST', auth = true, body = snapshot) =>
     handle(
       new Request('https://edge.invalid/', {
         method,
         headers: { Origin: origin, ...(auth ? { Authorization: 'Bearer ' + token } : {}) },
-        body: JSON.stringify({ action: 'admin_snapshot', p_session_id: 'other', p_actor: 'other' })
+        body: JSON.stringify(body)
       })
     )
   for (const origin of [admin, www]) {
@@ -64,6 +73,7 @@ test('owner-admin binds CORS to each request and checks the verified actor', asy
   for (const meta of [{}, { role: 'admin' }, { owner_console: true }]) {
     actor = { id: 'member', email_confirmed_at: 'yes', app_metadata: meta }
     assert.equal((await invoke(admin)).status, 404)
+    assert.equal((await invoke(admin, 'POST', true, check)).status, 404)
   }
   assert.equal(calls.length, 0)
   actor = { id: 'owner', email_confirmed_at: 'yes', app_metadata: { role: 'admin', owner_console: true } }
@@ -75,4 +85,54 @@ test('owner-admin binds CORS to each request and checks the verified actor', asy
     assert.equal(calls.at(-1).p_session_id, session)
     assert.equal(calls.at(-1).p_actor, 'owner')
   }
+  assert.equal((await invoke(admin, 'POST', false, check)).status, 404)
+  assert.equal((await invoke(www, 'POST', true, check)).status, 400)
+  assert.equal((await invoke(admin, 'POST', true, { ...check, url: 'https://invalid.invalid' })).status, 400)
+  canWrite = false
+  assert.equal((await invoke(admin, 'POST', true, check)).status, 404)
+  assert.equal(connections, 0)
+  canWrite = true
+  const response = await invoke(admin, 'POST', true, check)
+  assert.equal(calls.at(-1).p_action, 'admin_snapshot')
+  assert.equal(calls.at(-1).p_session_id, session)
+  assert.equal(connections, 1)
+  assert.deepEqual(await response.json(), { connection: 'responded' })
+})
+
+test('manual Mod account check uses only a server secret, with no redirects, retries or data disclosure', async () => {
+  let sent = 0
+  const blocked = async () => { sent++ }
+  assert.equal(await checkModConnection(() => undefined, blocked), 'missing')
+  assert.equal(await checkModConnection(() => '  ', blocked), 'missing')
+  assert.equal(await checkModConnection(() => 'invalid\nvalue', blocked), 'invalid')
+  assert.equal(sent, 0)
+
+  const read = name => {
+    assert.equal(name, 'LOCKET_MOD_PROVIDER_API_KEY')
+    return 'fixture-only'
+  }
+  const requests = []
+  for (const [code, type, expected] of [
+    [200, 'application/json; charset=utf-8', 'responded'], [200, 'text/html', 'unexpected'],
+    [301, 'text/html', 'unexpected'], [401, 'application/json', 'rejected'],
+    [403, 'text/plain', 'rejected'], [429, 'text/plain', 'limited'], [500, 'text/html', 'unexpected']
+  ]) {
+    const result = await checkModConnection(read, async (url, opts) => {
+      requests.push([url, opts])
+      return new Response('private data', { status: code, headers: { 'Content-Type': type } })
+    })
+    assert.equal(result, expected)
+  }
+  assert.equal(requests.length, 7)
+  for (const [url, opts] of requests) {
+    assert.equal(url, 'https://manhlocket.click/api/v1/ctv/me')
+    assert.equal(opts.method, 'GET')
+    assert.equal(opts.body, undefined)
+    assert.equal(opts.redirect, 'error')
+    assert.equal(opts.cache, 'no-store')
+    assert.equal(opts.credentials, 'omit')
+    assert.deepEqual(opts.headers, { 'X-API-Key': 'fixture-only', Accept: 'application/json' })
+    assert.ok(opts.signal instanceof AbortSignal)
+  }
+  assert.equal(await checkModConnection(read, async () => { throw Error('private data') }), 'unavailable')
 })

@@ -23,6 +23,7 @@ actions, errors = [], []
 write = True
 empty = False
 logins = []
+connection = 'missing'
 
 def fixture(route):
     req = route.request
@@ -55,6 +56,9 @@ def fixture(route):
         assert set(req.headers) & {'x-supabase-api-version'} == set()
         action = body['action']
         actions.append(action)
+        if action == 'admin_mod_connection':
+            assert write and body == {'action': action}
+            return route.fulfill(json={'connection':connection, 'private':'DO_NOT_RENDER'}, headers=headers)
         assert action in ('admin_snapshot','admin_users','admin_pricing'), action
         data = {'admin_snapshot':{'orders':[] if empty else orders,'topups':[], 'audit':[],
                                   'capabilities':{'write':write}},
@@ -98,6 +102,21 @@ with sync_playwright() as pw:
     assert actions == ['admin_snapshot']
     assert page.evaluate("!!localStorage.getItem('huuanh-admin') && !localStorage.getItem('huuanh-account-session')")
     assert not page.locator('body').get_by_text('Xác minh 2 bước').count()
+    click('Bảo mật')
+    card = page.locator('.ha-mod-connection')
+    expect(card).to_be_visible()
+    expect(card.locator('input')).to_have_count(0)
+    expect(card.locator('a')).to_have_attribute('href','https://supabase.com/dashboard/project/kvhqzctzfaukormgtbov/functions/secrets')
+    assert actions == ['admin_snapshot']
+    for width, connection, label in [(1360,'missing','Chưa có khóa'), (320,'rejected','từ chối'),
+                                     (390,'responded','API đã phản hồi'), (390,'unavailable','Chưa kết nối')]:
+        page.set_viewport_size({'width':width,'height':844})
+        click('Kiểm tra kết nối')
+        expect(card.get_by_role('status')).to_contain_text(label)
+        expect(card).not_to_contain_text('DO_NOT_RENDER')
+        fits()
+    assert actions[1:] == ['admin_mod_connection'] * 4
+    page.set_viewport_size({'width':1360,'height':920})
     admin_url = page.url
     login_count = len(logins)
     page.reload()
@@ -106,7 +125,7 @@ with sync_playwright() as pw:
     page = context.new_page()
     page.goto(admin_url)
     expect(page.locator('.ha-admin')).to_be_visible()
-    assert len(logins) == login_count and actions == ['admin_snapshot'] * 3
+    assert len(logins) == login_count and actions.count('admin_snapshot') == 3 and actions.count('admin_mod_connection') == 4
     page.evaluate('''() => {
       const key='huuanh-admin', session=JSON.parse(localStorage.getItem(key))
       session.expires_at=1
@@ -142,6 +161,7 @@ with sync_playwright() as pw:
         expect(page.get_by_text('Tạo mã',exact=True)).to_be_disabled()
         fits()
         click('Bảo mật')
+        expect(page.locator('.ha-mod-connection')).to_have_count(0)
         expect(page.locator('.ha-admin-empty')).to_contain_text('Chưa có thao tác')
         fits()
     write = True
