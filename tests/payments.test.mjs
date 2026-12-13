@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { paymentState, verifiedWebhook } from '../supabase/functions/_shared/payment-state.mjs'
 import { checkout } from '../supabase/functions/create-locket-gold-order/checkout-core.mjs'
-import { ownerAllowed, recentMfa } from '../supabase/functions/owner-admin/gates.mjs'
+import { ownerAllowed, verifiedSessionId } from '../supabase/functions/owner-admin/gates.mjs'
 
 const row = { order_code: 45, amount: 9000, payment_link_id: 'link' }
 const link = { id: 'link', orderCode: 45, amount: 9000, status: 'PAID', amountPaid: 9000, amountRemaining: 0 }
@@ -61,13 +61,15 @@ test('lost QR response recovers via payOS, repeated reads settle exactly once', 
   assert.equal(settlements, 1)
 })
 
-test('admin identity and MFA time window are checked separately', () => {
+test('admin role and session are checked separately', () => {
   const user = { email_confirmed_at: '2026-01-01', app_metadata: { role: 'admin', owner_console: true } }
   assert.equal(ownerAllowed(user), true)
   assert.equal(ownerAllowed({ ...user, app_metadata: { role: 'admin' } }), false)
-  const claims = { sub: 'owner', aal: 'aal2', amr: [{ method: 'totp', timestamp: 100 }] }
-  const verified = '.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.'
-  assert.equal(recentMfa(verified, 'owner', 900), true)
-  assert.equal(recentMfa(verified, 'owner', 1001), false)
-  assert.equal(recentMfa(verified, 'someone', 900), false)
+  const session = '10000000-0000-4000-8000-000000000001'
+  const encode = (claims) => '.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.'
+  const verified = encode({ sub: 'owner', session_id: session, aal: 'aal1' })
+  assert.equal(verifiedSessionId(verified, 'owner'), session)
+  assert.equal(verifiedSessionId(verified, 'someone'), null)
+  assert.equal(verifiedSessionId(encode({ sub: 'owner' }), 'owner'), null)
+  assert.equal(verifiedSessionId('invalid', 'owner'), null)
 })

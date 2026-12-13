@@ -101,7 +101,6 @@ function resultMessage(msg, body, bad = false) {
 }
 function errorMessage(error) {
   const code = error?.code ?? error?.error ?? error?.message
-  if (code === 'aal2_required' || code === 'mfa_required') return 'Cần xác minh 2 bước trước khi thực hiện'
   if (
     [
       'duplicate_code',
@@ -170,7 +169,7 @@ function confirmAction(root, title, description, label) {
 
 // invoke must remain same-origin and use the existing authenticated owner session.
 // Terms and amounts in the UI are advisory; authorization/limits are server-side.
-export async function launchAdmin({ invoke, email, onClose, mfa, standalone = false } = {}) {
+export async function launchAdmin({ invoke, email, onClose, standalone = false } = {}) {
   if (typeof invoke !== 'function') throw new Error('admin_api_missing')
   let snapshot = await invoke('admin_snapshot', {})
   if (!Array.isArray(snapshot?.orders) || !Array.isArray(snapshot?.topups) || snapshot?.error)
@@ -287,46 +286,14 @@ export async function launchAdmin({ invoke, email, onClose, mfa, standalone = fa
       link.rel = 'noopener noreferrer'
       notice.append(link)
     }
-    if (ownerWrite(snapshot)) {
-      notice.append(pill('Đã xác minh 2 bước', 'ok'))
-      return
-    }
-    const text = el('div')
-    text.append(
-      el('strong', '', 'Chỉ xem'),
-      el('div', 'ha-admin-muted', 'Xác minh để cập nhật ví và ưu đãi.')
+    notice.append(
+      ownerWrite(snapshot) ? pill('Chủ cửa hàng · Có quyền cập nhật', 'ok') : pill('Chỉ xem', 'wait')
     )
-    notice.append(text)
-    if (typeof mfa === 'function') {
-      const verify = button('Xác minh 2 bước')
-      const message = status()
-      verify.addEventListener('click', async () => {
-        if (verify.disabled) return
-        verify.disabled = true
-        resultMessage(message, 'Đang xác minh…')
-        try {
-          if ((await mfa()) === false) {
-            resultMessage(message, 'Chưa xác minh 2 bước')
-            return
-          }
-          if (ended) return
-          await verifiedRefresh()
-          if (ended) return
-          if (ownerWrite(snapshot)) await route(current)
-          else resultMessage(message, 'Chưa xác minh 2 bước cho phiên này', true)
-        } catch (error) {
-          resultMessage(message, errorMessage(error), true)
-        } finally {
-          verify.disabled = false
-        }
-      })
-      notice.append(verify, message)
-    }
   }
   function restrict(b) {
     if (!ownerWrite(snapshot)) {
       b.disabled = true
-      b.title = 'Yêu cầu xác minh 2 bước'
+      b.title = 'Phiên hiện tại chỉ có quyền xem'
     }
     return b
   }
@@ -337,18 +304,6 @@ export async function launchAdmin({ invoke, email, onClose, mfa, standalone = fa
     try {
       await fn()
     } catch (error) {
-      if (['mfa_required', 'aal2_required'].includes(error?.code ?? error?.error ?? error?.message)) {
-        snapshot = { ...snapshot, capabilities: { ...snapshot.capabilities, write: false } }
-        if (!ended) {
-          renderNotice()
-          for (const field of pane.querySelectorAll(
-            '.ha-admin-rule, .ha-admin-form, .ha-admin-coupon-list'
-          )) {
-            for (const input of field.querySelectorAll('input, textarea, select, button'))
-              input.disabled = true
-          }
-        }
-      }
       resultMessage(message, errorMessage(error), true)
     } finally {
       writing = false
@@ -456,7 +411,7 @@ export async function launchAdmin({ invoke, email, onClose, mfa, standalone = fa
       el(
         'p',
         '',
-        'Chỉ chủ cửa hàng đã xác minh email mới có thể xem dữ liệu. Mỗi lần xác minh bằng ứng dụng cho phép cập nhật trong tối đa 15 phút. Máy chủ kiểm tra lại quyền khi lưu.'
+        'Máy chủ kiểm tra phiên đăng nhập và quyền chủ cửa hàng mỗi khi xem hoặc cập nhật dữ liệu. Hãy đăng xuất khi dùng xong trên máy chung.'
       )
     )
     pane.append(access)

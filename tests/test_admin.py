@@ -20,10 +20,11 @@ orders = [{'plan':'gold-'+str(x), 'amount':x*10000, 'order_code':12345+i,
            'created_at':now, 'paid_at':now if i%3 else None}
           for i,x in enumerate([3,1,1,6,12,1,3,1,1,6,1])]
 actions, errors = [], []
-write = empty = False
+write = True
+empty = False
+logins = []
 
 def fixture(route):
-    global write
     req = route.request
     u = urlsplit(req.url)
     if u.netloc in (host, 'www.huuanh.shop'):
@@ -45,8 +46,11 @@ def fixture(route):
                'refresh_token':'local-fixture','expires_in':3600,'expires_at':int(time.time())+3600}
     if key == 'otp':
         assert body['create_user'] is False
-    if key == 'verify' and 'factors' in u.path:
-        write = True
+    assert 'factors' not in u.path
+    if key == 'token':
+        logins.append(u.query)
+    if key == 'logout':
+        assert u.query == 'scope=local'
     if key == 'owner-admin':
         assert set(req.headers) & {'x-supabase-api-version'} == set()
         action = body['action']
@@ -64,10 +68,11 @@ def fixture(route):
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
-    page = browser.new_page(viewport={'width':1360,'height':920}, service_workers='block')
-    page.set_default_timeout(4500)
-    page.route('**/*',fixture)
-    page.on('pageerror',lambda err:errors.append(str(err)))
+    context = browser.new_context(viewport={'width':1360,'height':920}, service_workers='block')
+    context.set_default_timeout(5500)
+    context.route('**/*',fixture)
+    context.on('weberror',lambda e:errors.append(str(e.error)))
+    page = context.new_page()
     def click(label):
         page.get_by_role('button',name=label,exact=True).click()
     def signin():
@@ -89,9 +94,30 @@ with sync_playwright() as pw:
         assert not actions
     user['app_metadata'] = {'role':'admin','owner_console':True}
     signin()
-    expect(page.locator('.ha-admin-notice')).to_contain_text('Chỉ xem')
+    expect(page.locator('.ha-admin-notice')).to_contain_text('Có quyền cập nhật')
     assert actions == ['admin_snapshot']
-    assert page.evaluate("!localStorage.length && !sessionStorage.length")
+    assert page.evaluate("!!localStorage.getItem('huuanh-admin') && !localStorage.getItem('huuanh-account-session')")
+    assert not page.locator('body').get_by_text('Xác minh 2 bước').count()
+    admin_url = page.url
+    login_count = len(logins)
+    page.reload()
+    expect(page.locator('.ha-admin')).to_be_visible()
+    page.close()
+    page = context.new_page()
+    page.goto(admin_url)
+    expect(page.locator('.ha-admin')).to_be_visible()
+    assert len(logins) == login_count and actions == ['admin_snapshot'] * 3
+    page.evaluate('''() => {
+      const key='huuanh-admin', session=JSON.parse(localStorage.getItem(key))
+      session.expires_at=1
+      localStorage.setItem(key,JSON.stringify(session))
+    }''')
+    page.reload()
+    expect(page.locator('.ha-admin')).to_be_visible()
+    assert 'grant_type=refresh_token' in logins
+    write = False
+    page.reload()
+    expect(page.locator('.ha-admin-notice')).to_contain_text('Chỉ xem')
     fits()
     for w in [390,320]:
         page.set_viewport_size({'width':w,'height':844})
@@ -118,11 +144,9 @@ with sync_playwright() as pw:
         click('Bảo mật')
         expect(page.locator('.ha-admin-empty')).to_contain_text('Chưa có thao tác')
         fits()
-    click('Xác minh 2 bước')
-    click('Bắt đầu xác minh')
-    page.fill('[aria-label="Mã xác thực 6 số"]','123456')
-    click('Xác minh')
-    expect(page.locator('.ha-admin-notice')).to_contain_text('Đã xác minh')
+    write = True
+    click('Làm mới')
+    expect(page.locator('.ha-admin-notice')).to_contain_text('Có quyền cập nhật')
     click('Ưu đãi')
     page.get_by_text('Lưu giảm giá').first.click()
     click('Hủy')
@@ -130,13 +154,27 @@ with sync_playwright() as pw:
     click('Tổng quan')
     click('Làm mới')
     expect(page.locator('.ha-admin-pane')).to_contain_text('Chưa có đơn Gold để thống kê')
+    other = context.new_page()
+    other.goto(admin_url)
+    expect(other.locator('.ha-admin')).to_be_visible()
     click('Đăng xuất')
     expect(page.locator('#login form')).to_be_visible()
+    expect(other.locator('.ha-admin')).to_have_count(0)
+    other.close()
+    page.reload()
+    expect(page.locator('#login form')).to_be_visible()
+    assert page.evaluate("!localStorage.getItem('huuanh-admin')")
     page.fill('[name=email]',user['email'])
     click('Nhận mã qua email')
     page.fill('[name=otp]','123456')
     click('Xác nhận mã')
     expect(page.locator('.ha-admin')).to_be_visible()
+    user['app_metadata'] = {'role':'admin'}
+    count = len(actions)
+    page.reload()
+    expect(page.locator('#message')).to_contain_text('Không thể mở')
+    expect(page.locator('.ha-admin')).to_have_count(0)
+    assert count == len(actions)
     assert not errors, errors
-    print('PASS admin login, roles, MFA, no-op, desktop/mobile, empty data, OTP and logout')
+    print('PASS admin login, roles, reload, reopen, refresh, no MFA prompt, no-op, desktop/mobile, empty data, OTP and logout')
     browser.close()

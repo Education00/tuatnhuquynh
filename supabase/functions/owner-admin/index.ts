@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
-import { recentMfa, ownerAllowed } from "./gates.mjs";
+import { verifiedSessionId, ownerAllowed } from "./gates.mjs";
 
 const allowedOrigins = new Set(["https://www.huuanh.shop", "https://adminhuuanh.huuanh.shop"]);
 const baseHeaders = {
@@ -31,10 +31,11 @@ Deno.serve(async request => {
     if(raw.length>8192) return reply({error:"invalid_request"},400);
     const body=JSON.parse(raw);
     if(!body||typeof body!=="object"||!actions.has(body.action)) return reply({error:"invalid_request"},400);
-    // Decode MFA assurance only after the Auth server has validated this exact token.
+    const sessionId=verifiedSessionId(token,user!.id);
+    if (!sessionId) return reply({error:"not_found"},404);
     const {action,...payload}=body;
     const {data,error:operationError}=await db.rpc("owner_admin_op",{
-      p_actor:user!.id,p_action:action,p_data:payload,p_stepup:recentMfa(token,user!.id)
+      p_actor:user!.id,p_action:action,p_data:payload,p_session_id:sessionId
     });
     if(operationError) return reply({error:"unavailable"},503);
     if(data?.error==="forbidden") return reply({error:"not_found"},404);

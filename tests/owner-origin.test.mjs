@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
 import vm from 'node:vm'
-import { ownerAllowed, recentMfa } from '../supabase/functions/owner-admin/gates.mjs'
+import { ownerAllowed, verifiedSessionId } from '../supabase/functions/owner-admin/gates.mjs'
 
 test('owner-admin binds CORS to each request and checks the verified actor', async () => {
   let handle, actor
@@ -12,7 +12,7 @@ test('owner-admin binds CORS to each request and checks the verified actor', asy
   const source = readFileSync('supabase/functions/owner-admin/index.ts', 'utf8').replace(/^import .*;$/gm, '')
   vm.runInNewContext(stripTypeScriptTypes(source), {
     Response,
-    recentMfa,
+    verifiedSessionId,
     ownerAllowed,
     Deno: {
       serve: (fn) => {
@@ -25,18 +25,23 @@ test('owner-admin binds CORS to each request and checks the verified actor', asy
       rpc: async (name, args) => {
         assert.equal(name, 'owner_admin_op')
         calls.push(args)
-        return { data: { capabilities: { write: args.p_stepup } } }
+        return { data: { capabilities: { write: args.p_session_id === session } } }
       }
     })
   })
   const admin = 'https://adminhuuanh.huuanh.shop'
   const www = 'https://www.huuanh.shop'
+  const session = '10000000-0000-4000-8000-000000000001'
+  const token =
+    'fixture.' +
+    Buffer.from(JSON.stringify({ sub: 'owner', session_id: session, aal: 'aal1' })).toString('base64url') +
+    '.fixture'
   const invoke = (origin, method = 'POST', auth = true) =>
     handle(
       new Request('https://edge.invalid/', {
         method,
-        headers: { Origin: origin, ...(auth ? { Authorization: 'Bearer fixture' } : {}) },
-        body: JSON.stringify({ action: 'admin_snapshot', p_stepup: true, p_actor: 'other' })
+        headers: { Origin: origin, ...(auth ? { Authorization: 'Bearer ' + token } : {}) },
+        body: JSON.stringify({ action: 'admin_snapshot', p_session_id: 'other', p_actor: 'other' })
       })
     )
   for (const origin of [admin, www]) {
@@ -65,7 +70,8 @@ test('owner-admin binds CORS to each request and checks the verified actor', asy
     const res = await invoke(origin)
     assert.equal(res.status, 200)
     assert.equal(res.headers.get('Access-Control-Allow-Origin'), origin)
-    assert.equal((await res.json()).capabilities.write, false)
+    assert.equal((await res.json()).capabilities.write, true)
+    assert.equal(calls.at(-1).p_session_id, session)
     assert.equal(calls.at(-1).p_actor, 'owner')
   }
 })
