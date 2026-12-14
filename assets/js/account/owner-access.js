@@ -13,7 +13,8 @@ export async function openOwnerConsole(state, onExit) {
   try {
     const invoke = async (action, body = {}) => {
       if (state.user?.id !== owner || state.stage !== 'profile') throw Error('Phiên quản trị đã đóng')
-      const { data, error } = await client.functions.invoke('owner-admin', { body: { action, ...body } })
+      const endpoint = ['admin_mod_account', 'admin_mod_history'].includes(action) ? 'mod-ctv' : 'owner-admin'
+      const { data, error } = await client.functions.invoke(endpoint, { body: { action, ...body } })
       if (state.user?.id !== owner || state.stage !== 'profile') throw Error('Phiên quản trị đã đóng')
       if (error?.context?.status === 404 || error?.context?.status === 401) {
         if (onExit) await onExit()

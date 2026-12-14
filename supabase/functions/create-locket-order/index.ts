@@ -1,4 +1,5 @@
-import { fulfillMod, modKey } from '../_shared/mod-activation.mjs'
+import { modKey, modPlans, providerKey } from '../_shared/manhlocket.mjs'
+import { checkModOrder, fulfillMod, trialMod } from '../_shared/mod-activation.mjs'
 import { reconcile } from '../_shared/reconcile.ts'
 import { buyerId, clients, site } from '../_shared/clients.ts'
 const production = 'https://www.huuanh.shop'
@@ -22,13 +23,13 @@ Deno.serve(async (req) => {
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
   const action = body?.action ?? 'create'
   const byToken = action === 'read' || action === 'resolve'
-  if (!['begin', 'read', 'resolve', 'create', 'status'].includes(action))
+  if (!['begin', 'read', 'resolve', 'create', 'status', 'trial'].includes(action))
     return reply({ error: 'invalid_action' }, 400)
   if (byToken) {
     if (typeof body.token !== 'string' || !uuid.test(body.token))
       return reply({ error: 'invalid_token' }, 400)
   } else {
-    if (!['year', 'lifetime'].includes(body?.plan) || !uuid.test(body?.requestId))
+    if (action !== 'trial' && (!modPlans.has(body?.plan) || typeof body?.requestId !== 'string' || !uuid.test(body.requestId)))
       return reply({ error: 'invalid_order' }, 400)
     if (typeof body.handle !== 'string' || !/^[a-z0-9_.-]{1,64}$/i.test(body.handle))
       return reply({ error: 'invalid_handle' }, 400)
@@ -38,20 +39,32 @@ Deno.serve(async (req) => {
   try {
     const table = c.db.from('locket_orders')
     const creating = action === 'begin' || action === 'create'
-    const owner = creating ? await buyerId(req, c.db) : null
-    if (creating) {
-      const inserted = await table.upsert(
-        { ...(modKey() ? { mod_state: 'queued' } : {}), user_id: owner, request_id: body.requestId, plan: body.plan, locket_handle: body.handle },
-        { onConflict: 'request_id', ignoreDuplicates: true }
-      )
-      if (inserted.error) throw inserted.error
+    if (action === 'trial') {
+      const owner = await buyerId(req, c.db)
+      if (!owner) return reply({ error: 'session_expired' }, 401)
+      const result = await trialMod(c.db, owner, body.handle, providerKey())
+      return reply(result, result.error ? 409 : 200)
     }
+    const owner = creating ? await buyerId(req, c.db) : null
     const find = () =>
-      table
+      c.db.from('locket_orders')
         .select('*')
         .eq(byToken ? 'checkout_token' : 'request_id', byToken ? body.token : body.requestId)
         .maybeSingle()
     let { data: o, error } = await find()
+    if (error) throw error
+    if (creating && !o) {
+      const price = modPlans.get(body.plan)!.price
+      if (body.expectedAmount !== price) return reply({ error: 'price_changed' }, 409)
+      const profile = await checkModOrder(body.plan, body.handle, modKey())
+      const inserted = await table.upsert(
+        { mod_state: 'queued', mod_uid: profile.uid, user_id: owner, request_id: body.requestId,
+          plan: body.plan, locket_handle: body.handle },
+        { onConflict: 'request_id', ignoreDuplicates: true }
+      )
+      if (inserted.error) throw inserted.error
+      ;({ data: o, error } = await find())
+    }
     if (error) throw error
     if (!o) return reply({ error: 'order_not_found' }, 404)
     if (!byToken && (o.plan !== body.plan || o.locket_handle !== body.handle))
@@ -93,6 +106,10 @@ Deno.serve(async (req) => {
     let url = o.checkout_url
     let transfer, expiresAt
     if (!url) {
+      if (o.mod_state === 'queued') {
+        const profile = await checkModOrder(o.plan, o.locket_handle, modKey())
+        if (profile.uid !== o.mod_uid) return reply({ error: 'invalid_profile' }, 409)
+      }
       const expires = Math.floor(Date.now() / 1000) + 900
       let link
       try {
@@ -140,6 +157,8 @@ Deno.serve(async (req) => {
     }
     return reply({ ...summary, transfer, expiresAt })
   } catch (e) {
+    if (e instanceof Error && ['mod_unavailable','provider_error','not_configured','invalid_profile'].includes(e.message))
+      return reply({ error: 'mod_unavailable' }, 503)
     if (e instanceof Error && e.message === 'session_expired') return reply({ error: 'session_expired' }, 401)
     return reply(
       { error: 'payment_unavailable', code: String((e as { code?: string })?.code ?? '').slice(0, 12) },

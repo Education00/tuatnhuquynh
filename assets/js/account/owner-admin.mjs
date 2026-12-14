@@ -451,11 +451,11 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
           return [term, money(target), current == null ? '—' : money(current), pill(state, current === target ? 'ok' : 'wait')]
         })
         results.append(
-          table(['Gói', 'Giá thử', 'Giá trên trang thanh toán', 'Đối chiếu'], rows),
+          table(['Gói', 'Giá bán', 'Giá trên trang thanh toán', 'Đối chiếu'], rows),
           el('p', 'ha-admin-muted', info.paymentConfigured === true
             ? 'Đã có cấu hình payOS. Chưa thử thu tiền.'
             : 'Chưa xác nhận đủ cấu hình payOS.'),
-          el('strong', '', 'Chưa bật giao đơn tự động. Không chuyển tiền để thử.')
+          el('strong', '', 'Không chuyển tiền để thử. Xem trạng thái tự động trong mục số dư CTV.')
         )
         resultMessage(message, connectionLabel(info.connection), info.connection !== 'responded')
       } catch {
@@ -500,6 +500,44 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     return card
   }
 
+  function modAccountCard() {
+    const card = section('ManhLocket · Tài khoản CTV', 'Kiểm tra số dư, lượt thử và 50 giao dịch gần nhất.')
+    const account = button('Xem số dư CTV')
+    const history = button('Lịch sử CTV')
+    const message = status()
+    const output = el('div', 'ha-mod-results')
+    for (const [control, action] of [[account, 'admin_mod_account'], [history, 'admin_mod_history']]) {
+      control.onclick = async () => {
+        if (control.disabled) return
+        account.disabled = history.disabled = true
+        output.replaceChildren()
+        message.textContent = 'Đang tải…'
+        try {
+          const data = await request(action, {})
+          if (!card.isConnected) return
+          if (data.issue) {
+            message.textContent = 'Chưa cấu hình khóa ManhLocket.'
+          } else if (control === account) {
+            message.textContent = 'Số dư CTV: ' + (data.balance == null ? 'chưa xác định' : money(data.balance)) +
+              (data.trials == null ? '' : ' · Đã thử hôm nay: ' + data.trials + (data.limit == null ? '' : '/' + data.limit)) +
+              (data.automatic ? ' · Đã bật tự động' : ' · Đã tắt tự động')
+          } else {
+            message.textContent = ''
+            output.append(table(['Tài khoản', 'Gói', 'Chi phí', 'Trạng thái', 'Thời gian'],
+              data.rows.map(r => [r.username || '—', r.plan || '—', r.cost == null ? '—' : money(r.cost),
+                r.status || '—', r.created ? date(r.created) : '—']), 'Chưa có giao dịch CTV'))
+          }
+        } catch {
+          message.textContent = 'Không tải được dữ liệu CTV. Kiểm tra khóa và kết nối.'
+        } finally {
+          account.disabled = history.disabled = false
+        }
+      }
+    }
+    card.append(account, history, message, output)
+    return card
+  }
+
   function showSecurity() {
     const access = section('Quyền của phiên hiện tại', email)
     access.append(
@@ -510,7 +548,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
       )
     )
     if (standalone && location.origin === 'https://adminhuuanh.huuanh.shop' && ownerWrite(snapshot))
-      pane.append(modTestCard(), modConnectionCard())
+      pane.append(modAccountCard(), modTestCard(), modConnectionCard())
     pane.append(access)
     if (Array.isArray(snapshot.audit)) {
       const audit = section('Lịch sử thao tác', 'Các thay đổi gần đây trong khu quản trị')

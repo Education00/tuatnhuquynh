@@ -40,43 +40,13 @@ module.exports = async (req, res) => {
   if (req.method !== 'GET') return res.status(405).end()
   const key = lookupKey(req.query.q)
   if (!key) return res.status(400).json({ error: 'Nhập tên người dùng hoặc liên kết Locket hợp lệ.' })
+  res.setHeader('Cache-Control', 'no-store')
+  if (!username.test(key)) return res.status(400).json({ error: 'Vui lòng nhập tên người dùng Locket.' })
   try {
-    const upstream = await fetch(
-      'https://locket.mxh1s.vn/api/v1/locket/lookup?q=' + encodeURIComponent(key),
-      { signal: AbortSignal.timeout(8500) }
-    )
-    if (!upstream.ok && upstream.status !== 404) throw Error('upstream')
-    if (!upstream.headers.get('content-type')?.includes('json')) throw Error('format')
-    const result = await upstream.json()
-    const p = result.data
-    if (upstream.status === 404 || p?.found === false || /không tìm thấy/i.test(result.message || ''))
-      return res
-        .status(404)
-        .json({ error: 'Không tìm thấy tài khoản Locket. Kiểm tra lại tên người dùng hoặc liên kết.' })
-    if (!upstream.ok || p?.found !== true || !p.uid || !username.test(p.username || '')) throw Error()
-    const photo = p.avatar_url || p.avatar
-    const avatar = typeof photo === 'string' && photo.startsWith('https://') ? photo : null
-    res.setHeader('Cache-Control', 'no-store')
-    return res.json({
-      uid: p.uid,
-      username: p.username,
-      displayName: p.display_name || p.displayName || null,
-      avatar,
-      membership: typeof p.is_gold === 'boolean' ? (p.is_gold ? 'Gold' : 'Free') : null
-    })
-  } catch (e) {
-    if (username.test(key)) {
-      try {
-        const profile = await publicProfile(key)
-        if (!profile) return res.status(404).json({ error: 'Không tìm thấy tài khoản Locket.' })
-        res.setHeader('Cache-Control', 'no-store')
-        return res.json(profile)
-      } catch {}
-    }
-    res.setHeader(
-      'X-Profile-Error',
-      e.name === 'TimeoutError' ? 'timeout' : e.message === 'format' ? 'format' : e.cause?.code || 'lookup'
-    )
+    const profile = await publicProfile(key)
+    if (!profile) return res.status(404).json({ error: 'Không tìm thấy tài khoản Locket.' })
+    return res.json(profile)
+  } catch {
     return res.status(503).json({ error: 'Chưa kết nối được dịch vụ tra cứu. Vui lòng thử lại.' })
   }
 }

@@ -30,7 +30,7 @@ async function orderApi(payload) {
   return data
 }
 async function beginOrder(plan, handle, requestId) {
-  const order = await orderApi({ action: 'begin', plan, handle, requestId })
+  const order = await orderApi({ action: 'begin', plan, handle, requestId, expectedAmount: paymentPlans.get(plan)[1] })
   if (!checkoutTokenPattern.test(order.checkoutPath)) throw new Error('invalid_checkout_path')
   return new URL(order.checkoutPath, paymentOrigin)
 }
@@ -78,7 +78,7 @@ async function loadPaymentPage() {
       'locket-checkout:' +
       chosenPlan +
       ':' +
-      paymentPlans.get(chosenPlan)[1].toLocaleString('vi-VN') +
+      ({year: 5000, lifetime: 10000}[chosenPlan] ?? paymentPlans.get(chosenPlan)[1]).toLocaleString('vi-VN') +
       'đ:' +
       handle.toLowerCase()
     const reference = params.get('request') || sessionStorage.getItem(oldKey)

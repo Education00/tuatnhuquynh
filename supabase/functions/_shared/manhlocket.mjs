@@ -1,0 +1,111 @@
+const origin = 'https://manhlocket.click'
+export const modPlans = new Map([
+  ['month', { price: 10000, cost: 6000, months: 1 }],
+  ['quarter', { price: 25000, cost: 18000, months: 3 }],
+  ['halfYear', { price: 45000, cost: 36000, months: 6 }],
+  ['year', { price: 65000, cost: 59000, months: 12 }],
+  ['lifetime', { price: 99000, cost: 66000, package: 'lifetime' }]
+])
+
+export function providerKey() {
+  const key = Deno.env.get('LOCKET_MOD_PROVIDER_API_KEY')?.trim()
+  return key && /^[!-~]{1,1024}$/.test(key) ? key : null
+}
+
+export function modKey() {
+  return Deno.env.get('LOCKET_MOD_AUTO_ACTIVATE') === 'false' ? null : providerKey()
+}
+
+export function normalizeTarget(raw) {
+  if (typeof raw !== 'string' || raw.length > 2048) throw Error('invalid_handle')
+  const value = raw.trim().replace(/^@/, '')
+  if (/^[a-z0-9_.-]{1,64}$/i.test(value)) return '@' + value
+  const match = value.match(/^(?:https:\/\/)?(?:www\.)?locket\.cam\/(?:share\/)?@?([a-z0-9_.-]{1,64})\/?(?:[?#].*)?$/i)
+  if (match) return '@' + match[1]
+  const invite = value.match(/^(?:https:\/\/)?locket\.page\.link\/([a-z0-9]+)(?:[?#].*)?$/i)
+  if (invite) return 'https://locket.page.link/' + invite[1]
+  throw Error('invalid_handle')
+}
+
+async function request(path, key, body, send) {
+  if (!key) throw Error('not_configured')
+  const response = await send(origin + '/api/v1/ctv/' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', 'X-API-Key': key, Accept: 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+    redirect: 'error', cache: 'no-store', credentials: 'omit',
+    signal: AbortSignal.timeout(body && path !== 'lookup' ? 10000 : 5000)
+  })
+  if (!response.ok) throw Error('provider_error')
+  const json = await response.json()
+  if (!json || json.success === false) throw Error('provider_error')
+  return json.data ?? json
+}
+
+// Never forward raw provider JSON, credentials, or private DNS links from lookup.
+export async function lookupMod(value, key, send = fetch) {
+  const target = normalizeTarget(value)
+  const data = await request('lookup', key, { target }, send)
+  const name = data.username ?? (target.startsWith('@') ? target : null)
+  if (typeof name !== 'string' || !/^@?[a-z0-9_.-]{1,64}$/i.test(name) ||
+      typeof data.uid !== 'string' || !/^[a-z0-9_-]{1,128}$/i.test(data.uid)) throw Error('invalid_profile')
+  const username = name.replace(/^@/, '')
+  if (target.startsWith('@') && target.toLowerCase() !== '@' + username.toLowerCase()) throw Error('invalid_profile')
+  return {
+    username, uid: data.uid,
+    membership: typeof data.has_gold === 'boolean' ? (data.has_gold ? 'Gold' : 'Free') : null,
+    trialEligible: typeof data.trial_eligible === 'boolean' ? data.trial_eligible : null,
+    expiresAt: typeof data.expires_at === 'string' && Number.isFinite(Date.parse(data.expires_at)) ? data.expires_at : null
+  }
+}
+
+const integer = value => (typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value))) &&
+  Number.isSafeInteger(Number(value)) && Number(value) >= 0 ? Number(value) : null
+
+export async function accountMod(key, send = fetch) {
+  const data = await request('me', key, null, send)
+  const me = data.ctv ?? data
+  return {
+    balance: integer(me.balance_vnd ?? me.balance ?? me.wallet_balance ?? me.wallet?.balance),
+    trials: integer(me.trial_used_today ?? me.trial_used ?? me.trial?.used_today),
+    limit: integer(me.trial_daily_limit ?? me.trial_limit ?? me.trial?.daily_limit)
+  }
+}
+
+export async function historyMod(key, limit = 50, send = fetch) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw Error('invalid_limit')
+  const data = await request('history?limit=' + limit, key, null, send)
+  const rows = data.history ?? data.items ?? data.orders ?? data
+  if (!Array.isArray(rows)) throw Error('invalid_history')
+  return rows.slice(0, limit).map(row => ({
+    username: typeof row.username === 'string' && /^@?[a-z0-9_.-]{1,64}$/i.test(row.username) ? row.username : null,
+    plan: typeof row.package_name === 'string' ? row.package_name.slice(0, 100) : null,
+    cost: integer(row.cost_vnd), status: typeof row.status === 'string' ? row.status.slice(0, 40) : null,
+    created: typeof row.created_at === 'string' ? row.created_at.slice(0, 40) : null
+  }))
+}
+
+export async function issueMod(profile, planId, key, send = fetch, note = '') {
+  const trial = planId === 'trial'
+  const plan = modPlans.get(planId)
+  if (!trial && !plan) throw Error('invalid_plan')
+  const target = normalizeTarget(profile.username)
+  const body = { target }
+  if (!trial) {
+    if (plan.months) body.months = plan.months
+    else body.package = plan.package
+  }
+  if (note) body.note = note.slice(0, 120)
+  const data = await request(trial ? 'trial' : 'activate', key, body, send)
+  if (data.success !== true || data.is_trial !== trial || typeof data.username !== 'string' ||
+      data.username.toLowerCase() !== target.toLowerCase() || data.uid !== profile.uid ||
+      integer(data.cost_vnd) !== (trial ? 0 : plan.cost)) throw Error('unexpected_activation')
+  const links = {}
+  for (const field of ['dns_guide_url', 'dns_install_url', 'cert_url']) {
+    if (typeof data[field] !== 'string') continue
+    const url = new URL(data[field])
+    if (url.origin === origin && !url.username && !url.password && !url.href.includes(key)) links[field] = url.href
+  }
+  if (!links.dns_guide_url && !links.dns_install_url) throw Error('missing_links')
+  return links
+}

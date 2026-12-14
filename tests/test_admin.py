@@ -55,6 +55,12 @@ def fixture(route):
         logins.append(u.query)
     if key == 'logout':
         assert u.query == 'scope=local'
+    if key == 'mod-ctv':
+        assert write
+        if body['action'] == 'admin_mod_account':
+            return route.fulfill(json={'balance':0, 'automatic':True},headers=headers)
+        assert body['action'] == 'admin_mod_history'
+        return route.fulfill(json={'rows':[{'username':'@sample','cost':0}]},headers=headers)
     if key == 'owner-admin':
         assert set(req.headers) & {'x-supabase-api-version'} == set()
         action = body['action']
@@ -125,6 +131,10 @@ with sync_playwright() as pw:
         fits()
     assert actions[1:] == ['admin_mod_connection'] * 4
     assert 'admin_mod_preflight' not in actions
+    click('Xem số dư CTV')
+    expect(page.get_by_text('Đã bật tự động')).to_be_visible()
+    click('Lịch sử CTV')
+    expect(page.get_by_text('@sample')).to_be_visible()
     test_box = page.locator('.ha-mod-test')
     for width, connection in [(320, 'responded'), (390, 'rejected'), (1360, 'responded')]:
         page.set_viewport_size({'width':width,'height':844})
@@ -132,7 +142,7 @@ with sync_playwright() as pw:
         expect(test_box.get_by_role('status')).to_contain_text('từ chối' if connection=='rejected' else 'API đã phản hồi')
         expect(test_box.locator('tbody tr')).to_have_count(5)
         expect(test_box.locator('tbody td:nth-child(2)')).to_have_text(['10.000 ₫','25.000 ₫','45.000 ₫','65.000 ₫','99.000 ₫'])
-        expect(test_box.locator('tbody td:nth-child(3)')).to_have_text(['—','—','—','5.000 ₫','10.000 ₫'])
+        expect(test_box.locator('tbody td:nth-child(3)')).to_have_text(['10.000 ₫','25.000 ₫','45.000 ₫','65.000 ₫','99.000 ₫'])
         expect(test_box.locator('a, input, form')).to_have_count(0)
         expect(test_box).to_contain_text('Không chuyển tiền')
         fits()

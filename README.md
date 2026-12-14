@@ -12,7 +12,7 @@ Mã nguồn cửa hàng tại [www.huuanh.shop](https://www.huuanh.shop/). Verce
 | `payment.html`, `gold-payment.html` | Thanh toán Mod và Gold |
 | `assets/css/`, `assets/js/` | Kiểu hiển thị và mã trình duyệt dùng chung |
 | `assets/js/account/`, `assets/js/payment/` | Mô-đun tài khoản và thanh toán |
-| `api/locket-profile.js` | Tra cứu hồ sơ công khai. Chỉ kết luận trạng thái Gold khi nguồn trả dữ liệu xác nhận |
+| `api/locket-profile.js` | Tra cứu dự phòng từ trang mời công khai khi API CTV không phản hồi |
 | `supabase/functions/` | Edge Functions. Thư mục `_shared/` chứa mã dùng chung |
 | `supabase/migrations/`, `supabase/admin/` | Lịch sử cơ sở dữ liệu và tác vụ cấu hình |
 | `tests/` | Kiểm thử JavaScript, trình duyệt và SQL |
@@ -60,14 +60,28 @@ Kiểm thử trình duyệt dùng bản SDK cục bộ và mô phỏng toàn b�
 - Máy chủ chốt giá và mã giảm giá khi đặt đơn. Ví chỉ bị trừ sau khi khách xác nhận. Trạng thái thanh toán dựa trên chữ ký webhook hoặc đối soát với payOS. Kiểm tra thủ công khi số tiền chưa khớp. Không chuyển thêm tiền khi đơn đang được đối soát.
 - Khi đã thanh toán, khách có 10 giây trước khi trở về trang chủ và có thể chọn ở lại. Hỗ trợ kích hoạt Gold qua Zalo. API `locket-original-demo` chỉ tạo tham chiếu thử và không được dùng để kích hoạt.
 
-## Tự kích hoạt Locket Mod sau thanh toán
+## ManhLocket CTV v1
 
-Chỉ áp dụng cho đơn Mod mới khi bật tính năng. Gói năm gửi `months: 12`, gói trọn đời gửi `package: "lifetime"`. Gói thử vẫn qua Zalo. Giá bán hiện tại 5.000 ₫ và 10.000 ₫ thấp hơn giá CTV đã cung cấp 59.000 ₫ và 66.000 ₫. Kiểm tra giá trước khi bật.
+Web dùng `mod-ctv` để tra cứu tên hoặc liên kết mời. Khách không nhận được DNS riêng qua tra cứu.
+Trong **Quản trị → Bảo mật**, chủ cửa hàng có quyền cập nhật có thể kiểm tra số dư và lịch sử CTV.
+Khóa chỉ nằm trong Supabase Edge Function Secrets với tên `LOCKET_MOD_PROVIDER_API_KEY`.
+Đặt `LOCKET_MOD_AUTO_ACTIVATE=false` để tạm dừng đơn trả phí. Khi đã có khóa, mặc định tự động bật.
+Gói Gold gốc, ví và hỗ trợ Zalo của Gold giữ nguyên.
 
-1. Áp dụng migration `20261214000100_mod_activation.sql` trước khi triển khai giao diện và các hàm `create-locket-order`, `payos-webhook`, `reconcile-payments`. Giữ cấu hình xác thực của từng hàm. Kiểm tra lịch đối soát đang chạy.
-2. Thu hồi khóa đã chia sẻ và lưu khóa thay thế trong Supabase Edge Function Secrets với tên `LOCKET_MOD_PROVIDER_API_KEY`. Chỉ đặt `LOCKET_MOD_AUTO_ACTIVATE=true` khi đã sẵn sàng chi tiền CTV. Tắt cờ sẽ tạm dừng cả hàng đợi, các đơn đã xếp hàng sẽ tiếp tục khi bật lại.
-3. Webhook, đối soát định kỳ và trang biên nhận cùng kiểm tra đơn đã trả tiền. Chỉ một tiến trình chuyển được đơn từ `queued` sang `sending`. Khi thành công, khách mở lại đường dẫn riêng `/o/<token>` để nhận hướng dẫn hoặc cấu hình DNS. Không chia sẻ đường dẫn này.
-4. Kiểm tra các đơn cần đối soát bằng truy vấn dưới đây. Đối chiếu với lịch sử CTV theo tài khoản, gói và thời gian trước khi xử lý thủ công. Mất phản hồi có thể xảy ra sau khi CTV đã trừ tiền. Không tự gửi lại yêu cầu kích hoạt.
+| Gói Mod | Giá bán | Chi phí dự kiến |
+| --- | ---: | ---: |
+| Dùng thử 3 ngày | 0 ₫ | 0 ₫ |
+| 1 tháng | 10.000 ₫ | 6.000 ₫ |
+| 3 tháng | 25.000 ₫ | 18.000 ₫ |
+| 6 tháng | 45.000 ₫ | 36.000 ₫ |
+| 1 năm | 65.000 ₫ | 59.000 ₫ |
+| Trọn đời | 99.000 ₫ | 66.000 ₫ |
+
+- Đăng nhập Ha Account, tra cứu tài khoản, mở Locket Mod và chọn dùng thử. Khi khách xác nhận, máy chủ kiểm tra điều kiện và gọi `/trial` một lần theo UID. Không tạo QR. Trong 3 ngày, cùng người mua có thể mở lại liên kết bằng cách chọn lại gói. Nếu nhận phản hồi không rõ kết quả, kiểm tra lịch sử CTV trước khi xử lý.
+- Đơn trả phí mới dùng giá do cơ sở dữ liệu chốt. Máy chủ kiểm tra số dư CTV trước khi tạo đơn và trước khi tạo QR. Số dư có thể thay đổi trong thời gian khách chuyển khoản. Chỉ khi payOS xác nhận đủ tiền, hệ thống mới gửi `/activate`. Đơn lịch sử không tự kích hoạt.
+- Chỉ một tiến trình chuyển được đơn từ `queued` sang `sending`. Sau khi kiểm tra lại UID, máy chủ gửi 1, 3, 6 hoặc 12 tháng, hoặc `package: lifetime`. Đơn thành công hiển thị liên kết DNS trên biên nhận riêng `/o/<token>`. Giữ kín đường dẫn này.
+- Áp dụng migration `20261214164442_mod_activation.sql` và `20261214164453_mod_prices_and_trials.sql`. Triển khai `mod-ctv`, `create-locket-order`, `payos-webhook`, `reconcile-payments` rồi chạy `supabase/admin/schedule-reconciliation.sql` sau khi kiểm tra URL dự án. Lịch chạy mỗi 5 phút.
+- Khi mất phản hồi, nhà cung cấp có thể đã trừ tiền. Đối chiếu lịch sử CTV trước khi xử lý đơn sau đây, tránh gửi lệnh trùng.
 
 ```sql
 select order_code, locket_handle, plan, mod_state, mod_started_at

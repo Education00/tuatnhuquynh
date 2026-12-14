@@ -133,9 +133,13 @@ def fulfill(r):
             data[k] = {**gold, "state": "pending", "qr": "test", "expiresAt": int((time.time() + 900) * 1000)}
         else:
             data[k] = gold
+    if k == "mod-ctv":
+        assert body == {"action":"lookup","target":"tester"}
+        data[k] = {"username":"tester", "uid":"testuid", "trialEligible":True}
     if k == "create-locket-order":
         if body.get("action") == "begin":
             assert "x-account-token" in r.request.headers
+            assert body["expectedAmount"] == 65000
         data[k] = {
             "checkoutPath": "/o/" + token,
             "plan": "year",
@@ -145,6 +149,10 @@ def fulfill(r):
             **activation,
             "paid": True,
         }
+        if body.get("action") == "trial":
+            assert "x-account-token" in r.request.headers
+            assert body["handle"] == "tester"
+            data[k] = {"links":{"dns_guide_url":"https://manhlocket.click/kich-hoat?dns_token=trial"}}
     if k not in data:
         errors.append("unexpected " + k)
     if k == "customer_accounts" and r.request.method == "PATCH":
@@ -221,6 +229,15 @@ with sync_playwright() as pw:
         page.locator("button.gold-primary").click()
         page.locator(".transfer-qr").wait_for()
         print("admin, wallet selection, Gold, QR OK")
+        go("")
+        page.fill("#lookup-input", "tester")
+        page.locator("#profile-lookup button").click()
+        page.locator("#lookup-response a").click()
+        expect(page.locator('#mod-plans .price')).to_have_count(6)
+        page.locator("#mod-plans .plan").first.locator("button").click()
+        page.get_by_text('Kích hoạt dùng thử miễn phí').click()
+        expect(page.get_by_text("Xem hướng dẫn DNS")).to_have_attribute("href", "https://manhlocket.click/kich-hoat?dns_token=trial")
+        assert requests.count(("create-locket-order","trial")) == 1
         go("")
         page.fill("#lookup-input", "tester")
         page.locator("#profile-lookup button").click()

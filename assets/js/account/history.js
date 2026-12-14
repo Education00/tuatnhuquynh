@@ -1,3 +1,4 @@
+import { paymentPlans } from '../payment/mod-plans.js'
 import { money, date } from '../format.js'
 import { validPaymentUrl } from '../payment/payment-links.js'
 import { $, client, unwrap } from './client.js'
@@ -64,9 +65,7 @@ function orderEntry(row) {
   const gold = row.plan.startsWith('gold-')
   const plan = gold
     ? 'Locket Gold · ' + row.plan.slice(5) + ' tháng'
-    : row.plan === 'year'
-      ? 'Locket Mod · 1 năm'
-      : 'Locket Mod · Trọn đời'
+    : paymentPlans.get(row.plan)?.[0] ?? 'Locket Mod'
   const status = row.paid_at ? 'Đã thanh toán' : expired(row) ? 'Đã hết hạn' : 'Chờ thanh toán'
   const link = node(
     'a',

@@ -28,7 +28,7 @@ function loadSupabase() {
 export async function shopRequest(path, body) {
   const headers = { Authorization: 'Bearer ' + key, apikey: key, 'Content-Type': 'application/json' }
   // Refresh an existing login before creating a linked order. Guests can still buy.
-  if (body.action === 'begin') {
+  if (body.action === 'begin' || body.action === 'trial') {
     const login = await storeSession(true)
     if (login.legacy && login.signedIn) {
       await loadSupabase()

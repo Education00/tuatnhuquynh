@@ -67,8 +67,35 @@ export function openCheckout({
       plan === 'trial' ? 'Gói dùng thử' : 'Thông tin thanh toán'
     )
     if (plan === 'trial') {
-      if (handle) zaloContact('Gửi @' + handle + ' qua Zalo để nhận gói dùng thử 3 ngày.')
-      else panel.append(button('Chọn tài khoản nhận gói', closeCheckout))
+      if (!handle) {
+        panel.append(button('Chọn tài khoản nhận gói', closeCheckout))
+        return
+      }
+      summary('@' + handle, title, price)
+      panel.append(node('p', 'Đăng nhập Ha Account để dùng thử 3 ngày. Mỗi tài khoản Locket chỉ được dùng thử một lần.'))
+      const start = button('Kích hoạt dùng thử miễn phí', async () => {
+        if (start.disabled) return
+        start.disabled = true
+        start.textContent = 'Đang kiểm tra tài khoản…'
+        try {
+          const result = await orderApi({ action: 'trial', handle })
+          if (!panel.isConnected) return
+          page('Locket Mod', 'Đã kích hoạt dùng thử 3 ngày')
+          summary('@' + handle, title, price)
+          showLinks(result.links)
+        } catch (error) {
+          start.remove()
+          if (error.code === 'session_expired') {
+            const login = node('a', 'Đăng nhập Ha Account', 'gold-primary gold-contact')
+            login.href = 'https://account.huuanh.shop/tai-khoan/'
+            panel.append(login)
+          } else {
+            zaloContact(error.code === 'trial_unavailable' ? 'Tài khoản này không còn lượt dùng thử.' :
+              'Chưa xác nhận được lượt dùng thử. Vui lòng liên hệ hỗ trợ.')
+          }
+        }
+      })
+      panel.append(start)
       return
     }
     if (!handle) {
@@ -93,7 +120,9 @@ export function openCheckout({
           message.append(Object.assign(node('a', 'Đăng nhập lại'), { href: 'https://account.huuanh.shop/tai-khoan/' }))
           return
         }
-        message.textContent = 'Chưa tạo được đơn. Bạn có thể bấm xác nhận để thử lại.'
+        message.textContent = error.code === 'price_changed' ? 'Giá đã thay đổi. Hãy tải lại trang để kiểm tra.' :
+          error.code === 'mod_unavailable' ? 'Gói này đang tạm ngừng. Bạn chưa cần chuyển tiền.' :
+          'Chưa tạo được đơn. Bạn có thể bấm xác nhận để thử lại.'
       } finally {
         confirm.disabled = false
       }
@@ -171,20 +200,24 @@ export function openCheckout({
     panel.append(node('p', 'Vui lòng chuyển đúng số tiền và nội dung của đơn hàng.'))
     return clock
   }
+  function showLinks(links) {
+    panel.append(node('p', 'Hãy giữ riêng liên kết cài đặt của bạn.'))
+    for (const [field, label] of [['dns_guide_url', 'Xem hướng dẫn DNS'], ['dns_install_url', 'Tải cấu hình DNS']]) {
+      const href = links?.[field]
+      if (!href?.startsWith('https://manhlocket.click/')) continue
+      const link = node('a', label, 'gold-primary gold-contact')
+      link.href = href
+      link.target = '_blank'
+      link.rel = 'noopener noreferrer'
+      panel.append(link)
+    }
+  }
   function paid(order, attempts = 0) {
     page('VietQR', 'Thanh toán thành công')
     summary('@' + handle, 'Mã đơn ' + order.orderCode, price)
     if (order.activation === 'ready') {
-      panel.append(node('p', 'Đã kích hoạt Locket Mod. Hãy giữ riêng liên kết cài đặt của bạn.'))
-      for (const [field, label] of [['dns_guide_url', 'Xem hướng dẫn DNS'], ['dns_install_url', 'Tải cấu hình DNS']]) {
-        const href = order.links?.[field]
-        if (!href?.startsWith('https://manhlocket.click/')) continue
-        const link = node('a', label, 'gold-primary gold-contact')
-        link.href = href
-        link.target = '_blank'
-        link.rel = 'noopener noreferrer'
-        panel.append(link)
-      }
+      panel.append(node('p', 'Đã kích hoạt Locket Mod.'))
+      showLinks(order.links)
     } else if (['queued', 'sending'].includes(order.activation) && attempts < 10) {
       panel.append(node('p', 'Đang kích hoạt Locket Mod. Bạn có thể mở lại liên kết đơn hàng để xem kết quả.'))
       const current = epoch
@@ -286,6 +319,7 @@ export function openCheckout({
     } catch (error) {
       if (epoch !== current || !panel.isConnected) return
       state.textContent =
+        error.code === 'mod_unavailable' ? 'Gói này đang tạm ngừng. Bạn chưa cần chuyển tiền.' :
         error.providerCode === '423'
           ? 'Dịch vụ VietQR đang tạm gián đoạn. Vui lòng thử lại sau.'
           : 'Chưa lấy được mã QR. Vui lòng thử lại.'

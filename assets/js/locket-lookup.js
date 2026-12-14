@@ -1,8 +1,16 @@
+import { shopRequest } from './shop-api.js'
 import { checkoutSkeleton } from './loading.js'
 
 export let lastLookupHandle = ''
 
 async function lookupLocketProfile(query) {
+  try {
+    const lookup = await shopRequest('/functions/v1/mod-ctv', { action: 'lookup', target: query.trim() })
+    const profile = await lookup.json()
+    if (lookup.ok && profile?.username) return profile
+  } catch {
+    // Public invite pages remain useful when the reseller service is unavailable.
+  }
   const response = await fetch('/api/locket-profile?q=' + encodeURIComponent(query.trim()))
   const result = await response.json().catch(() => null)
   if (!response.ok || !result?.username) {
@@ -31,6 +39,9 @@ lookupForm?.addEventListener('submit', async (event) => {
     for (const line of [
       '@' + profile.username,
       ...(profile.uid ? ['UID: ' + profile.uid] : []),
+      ...(typeof profile.trialEligible === 'boolean' ?
+        [profile.trialEligible ? 'Có thể dùng thử Mod 3 ngày' : 'Không còn lượt dùng thử Mod'] : []),
+      ...(profile.expiresAt ? ['Hạn dùng: ' + new Date(profile.expiresAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })] : []),
       'Trạng thái Gold: ' +
         ({ Gold: 'Đã nâng Gold', Free: 'Tài khoản miễn phí' }[profile.membership] || 'Chưa xác định')
     ]) {
