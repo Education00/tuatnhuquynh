@@ -242,7 +242,7 @@ with sync_playwright() as pw:
         page.fill("#lookup-input", "tester")
         page.locator("#profile-lookup button").click()
         page.locator("#lookup-response a").click()
-        page.locator("#mod-plans .plan.hot button").click()
+        page.locator("#mod-plans .plan:has([data-plan=year]) button").click()
         page.wait_for_url("**/payment.html?plan=year*")
         page.locator("button.gold-primary").click()
         page.wait_for_url("**/o/*")
