@@ -150,7 +150,8 @@ def fulfill(r):
             "paid": True,
         }
         if body.get("action") == "trial":
-            assert "x-account-token" in r.request.headers
+            assert "x-account-token" not in r.request.headers
+            assert len(body["trialToken"]) == 36
             assert body["handle"] == "tester"
             data[k] = {"links":{"dns_guide_url":"https://manhlocket.click/kich-hoat?dns_token=trial"}}
     if k not in data:
@@ -176,6 +177,15 @@ with sync_playwright() as pw:
         page.route("**/*", fulfill)
         return page
 
+    guest = open_page()
+    guest.route("**/session.html", lambda r: r.abort())
+    guest.goto("https://www.huuanh.shop/payment.html?plan=trial#handle=tester")
+    guest.get_by_text("Xác nhận dùng thử 0đ").click()
+    expect(guest.get_by_text("Xem hướng dẫn DNS")).to_be_visible()
+    assert guest.locator("iframe").count() == 0
+    assert requests.count(("create-locket-order", "trial")) == 1
+    guest.close()
+    requests.clear()
     page = open_page()
     page.add_init_script(
         "if (location.hostname === 'account.huuanh.shop') localStorage.setItem('huuanh-account-session',"
@@ -235,7 +245,8 @@ with sync_playwright() as pw:
         page.locator("#lookup-response a").click()
         expect(page.locator('#mod-plans .price')).to_have_count(6)
         page.locator("#mod-plans .plan").first.locator("button").click()
-        page.get_by_text('Kích hoạt dùng thử miễn phí').click()
+        expect(page.get_by_text('Đăng nhập Ha Account')).to_have_count(0)
+        page.get_by_text('Xác nhận dùng thử 0đ').click()
         expect(page.get_by_text("Xem hướng dẫn DNS")).to_have_attribute("href", "https://manhlocket.click/kich-hoat?dns_token=trial")
         assert requests.count(("create-locket-order","trial")) == 1
         go("")

@@ -56,7 +56,7 @@ test('balance gate, sanitized lookup and history', async () => {
   await assert.rejects(historyMod('key', 201), /invalid_limit/)
 })
 
-test('trial uses free endpoint once and receipt remains private to the signed-in buyer', async () => {
+test('trial uses free endpoint once and receipt remains private to the guest token', async () => {
   let trial
   const db = { from: () => ({
     insert(row) { if (trial) return {error:{code:'23505'}}; trial = {...row,created_at:new Date().toISOString()}; return {} },
@@ -74,10 +74,10 @@ test('trial uses free endpoint once and receipt remains private to the signed-in
     return Response.json({ ...result, is_trial:true, cost_vnd:0 })
   }
   await assert.rejects(trialMod(db, null, 'tester', 'key', send))
-  const run = owner => trialMod(db, owner, 'tester', 'key', send)
-  assert.deepEqual(await run('owner'), { links })
-  assert.deepEqual(await run('owner'), { links })
-  assert.equal((await run('other')).error, 'trial_unavailable')
+  const run = token => trialMod(db, token, 'tester', 'key', send)
+  assert.deepEqual(await run('guest-token'), { links })
+  assert.deepEqual(await run('guest-token'), { links })
+  assert.equal((await run('other-token')).error, 'trial_unavailable')
   assert.equal(calls, 1)
 })
 

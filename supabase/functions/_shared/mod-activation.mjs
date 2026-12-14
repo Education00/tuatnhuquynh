@@ -39,24 +39,24 @@ export async function fulfillMod(db, code, key = modKey(), send = fetch) {
   if (saved.error) throw saved.error
 }
 
-export async function trialMod(db, owner, handle, key, send = fetch) {
-  if (!owner || !key) throw Error('not_configured')
+export async function trialMod(db, trialToken, handle, key, send = fetch) {
+  if (!trialToken || !key) throw Error('not_configured')
   const profile = await lookupMod(handle, key, send)
   const trials = () => db.from('mod_trials')
   const existing = async () => {
     const { data, error } = await trials().select('links,created_at')
-      .eq('uid', profile.uid).eq('owner_id', owner).maybeSingle()
+      .eq('uid', profile.uid).eq('trial_token', trialToken).maybeSingle()
     if (error) throw error
     if (data?.links && Date.now() - Date.parse(data.created_at) < 3 * 86400000)
       return { links: data.links }
     return { error: 'trial_unavailable' }
   }
   if (profile.trialEligible !== true) return existing()
-  const claim = await trials().insert({ uid: profile.uid, owner_id: owner })
+  const claim = await trials().insert({ uid: profile.uid, trial_token: trialToken })
   if (claim.error?.code === '23505') return existing()
   if (claim.error) throw claim.error
   const links = await issueMod(profile, 'trial', key, send, 'Thu 3 ngay')
-  const saved = await trials().update({ links }).eq('uid', profile.uid).eq('owner_id', owner)
+  const saved = await trials().update({ links }).eq('uid', profile.uid).eq('trial_token', trialToken)
   if (saved.error) throw saved.error
   return { links }
 }

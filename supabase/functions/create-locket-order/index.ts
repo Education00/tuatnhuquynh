@@ -1,7 +1,7 @@
 import { modKey, modPlans, providerKey } from '../_shared/manhlocket.mjs'
 import { checkModOrder, fulfillMod, trialMod } from '../_shared/mod-activation.mjs'
 import { reconcile } from '../_shared/reconcile.ts'
-import { buyerId, clients, site } from '../_shared/clients.ts'
+import { buyerId, clients, shopDatabase, site } from '../_shared/clients.ts'
 const production = 'https://www.huuanh.shop'
 const allowed = new Set([production, 'https://huuanh.shop', 'https://payment.huuanh.shop', site])
 Deno.serve(async (req) => {
@@ -34,17 +34,17 @@ Deno.serve(async (req) => {
     if (typeof body.handle !== 'string' || !/^[a-z0-9_.-]{1,64}$/i.test(body.handle))
       return reply({ error: 'invalid_handle' }, 400)
   }
-  const c = clients()
-  if (!c) return reply({ error: 'payments_unconfigured' }, 503)
   try {
-    const table = c.db.from('locket_orders')
-    const creating = action === 'begin' || action === 'create'
     if (action === 'trial') {
-      const owner = await buyerId(req, c.db)
-      if (!owner) return reply({ error: 'session_expired' }, 401)
-      const result = await trialMod(c.db, owner, body.handle, providerKey())
+      if (typeof body.trialToken !== 'string' || !uuid.test(body.trialToken))
+        return reply({ error: 'invalid_trial_token' }, 400)
+      const result = await trialMod(shopDatabase(), body.trialToken, body.handle, providerKey())
       return reply(result, result.error ? 409 : 200)
     }
+    const c = clients()
+    if (!c) return reply({ error: 'payments_unconfigured' }, 503)
+    const table = c.db.from('locket_orders')
+    const creating = action === 'begin' || action === 'create'
     const owner = creating ? await buyerId(req, c.db) : null
     const find = () =>
       c.db.from('locket_orders')

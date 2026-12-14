@@ -72,26 +72,36 @@ export function openCheckout({
         return
       }
       summary('@' + handle, title, price)
-      panel.append(node('p', 'Đăng nhập Ha Account để dùng thử 3 ngày. Mỗi tài khoản Locket chỉ được dùng thử một lần.'))
-      const start = button('Kích hoạt dùng thử miễn phí', async () => {
+      panel.append(node('p', 'Mỗi tài khoản Locket được dùng thử miễn phí 3 ngày một lần.'))
+      // Retain the private receipt across reloads without placing it in the URL.
+      const storageKey = 'mod-trial:' + handle.toLowerCase()
+      let trialToken = crypto.randomUUID()
+      try {
+        trialToken = sessionStorage.getItem(storageKey) || trialToken
+        sessionStorage.setItem(storageKey, trialToken)
+      } catch {
+        // Storage can be disabled. Keep the token in memory for this page.
+      }
+      const start = button('Xác nhận dùng thử 0đ', async () => {
         if (start.disabled) return
         start.disabled = true
-        start.textContent = 'Đang kiểm tra tài khoản…'
+        start.textContent = 'Đang kích hoạt…'
         try {
-          const result = await orderApi({ action: 'trial', handle })
+          const result = await orderApi({ action: 'trial', handle, trialToken })
           if (!panel.isConnected) return
           page('Locket Mod', 'Đã kích hoạt dùng thử 3 ngày')
           summary('@' + handle, title, price)
           showLinks(result.links)
         } catch (error) {
-          start.remove()
-          if (error.code === 'session_expired') {
-            const login = node('a', 'Đăng nhập Ha Account', 'gold-primary gold-contact')
-            login.href = 'https://account.huuanh.shop/tai-khoan/'
-            panel.append(login)
+          if (!panel.isConnected) return
+          if (error.code === 'trial_unavailable') {
+            start.remove()
+            panel.append(node('p', 'Tài khoản này không còn lượt dùng thử.'))
           } else {
-            zaloContact(error.code === 'trial_unavailable' ? 'Tài khoản này không còn lượt dùng thử.' :
-              'Chưa xác nhận được lượt dùng thử. Vui lòng liên hệ hỗ trợ.')
+            start.textContent = 'Thử lại'
+            start.disabled = false
+            if (!panel.querySelector('.gold-contact'))
+              zaloContact('Chưa nhận được kết quả. Bạn có thể thử lại hoặc liên hệ hỗ trợ.')
           }
         }
       })

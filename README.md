@@ -77,7 +77,7 @@ Gói Gold gốc, ví và hỗ trợ Zalo của Gold giữ nguyên.
 | 1 năm | 65.000 ₫ | 59.000 ₫ |
 | Trọn đời | 99.000 ₫ | 66.000 ₫ |
 
-- Đăng nhập Ha Account, tra cứu tài khoản, mở Locket Mod và chọn dùng thử. Khi khách xác nhận, máy chủ kiểm tra điều kiện và gọi `/trial` một lần theo UID. Không tạo QR. Trong 3 ngày, cùng người mua có thể mở lại liên kết bằng cách chọn lại gói. Nếu nhận phản hồi không rõ kết quả, kiểm tra lịch sử CTV trước khi xử lý.
+- Tra cứu tài khoản, mở Locket Mod và chọn dùng thử. Gói 0đ không yêu cầu đăng nhập. Khi khách xác nhận, máy chủ kiểm tra điều kiện và gọi `/trial` một lần theo UID. Không tạo QR. Trong 3 ngày, khách có thể xem lại liên kết bằng cách chọn lại gói trong cùng thẻ trình duyệt. Mã biên nhận riêng được giữ trong sessionStorage. Nếu nhận phản hồi không rõ kết quả, kiểm tra lịch sử CTV trước khi xử lý.
 - Đơn trả phí mới dùng giá do cơ sở dữ liệu chốt. Máy chủ kiểm tra số dư CTV trước khi tạo đơn và trước khi tạo QR. Số dư có thể thay đổi trong thời gian khách chuyển khoản. Chỉ khi payOS xác nhận đủ tiền, hệ thống mới gửi `/activate`. Đơn lịch sử không tự kích hoạt.
 - Chỉ một tiến trình chuyển được đơn từ `queued` sang `sending`. Sau khi kiểm tra lại UID, máy chủ gửi 1, 3, 6 hoặc 12 tháng, hoặc `package: lifetime`. Đơn thành công hiển thị liên kết DNS trên biên nhận riêng `/o/<token>`. Giữ kín đường dẫn này.
 - Áp dụng migration `20261214164442_mod_activation.sql` và `20261214164453_mod_prices_and_trials.sql`. Triển khai `mod-ctv`, `create-locket-order`, `payos-webhook`, `reconcile-payments` rồi chạy `supabase/admin/schedule-reconciliation.sql` sau khi kiểm tra URL dự án. Lịch chạy mỗi 5 phút.
