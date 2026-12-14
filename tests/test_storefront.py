@@ -19,6 +19,7 @@ user = {
 me = {"display_name": "Thanh An", "username": "thanh_an", "avatar": None}
 token = "1a0fae76-22c0-4567-a4d7-53f97c32abec"
 activation = {}
+install = "https://manhlocket.click/u/fixture/locketgold.mobileconfig"
 gold = {
     "token": token,
     "orderCode": "45",
@@ -152,8 +153,13 @@ def fulfill(r):
         if body.get("action") == "trial":
             assert "x-account-token" not in r.request.headers
             assert len(body["trialToken"]) == 36
+            if body["handle"] == "active":
+                return r.fulfill(status=409, json={"error":"trial_active"}, headers={"Access-Control-Allow-Origin":"*"})
             assert body["handle"] == "tester"
             data[k] = {"links":{"dns_guide_url":"https://manhlocket.click/kich-hoat?dns_token=trial"}}
+        if body.get("action") == "trial_receipt":
+            assert body["trialToken"] == token
+            data[k] = {"links":{"dns_install_url":install}}
     if k not in data:
         errors.append("unexpected " + k)
     if k == "customer_accounts" and r.request.method == "PATCH":
@@ -184,6 +190,33 @@ with sync_playwright() as pw:
     expect(guest.get_by_text("Xem hướng dẫn DNS")).to_be_visible()
     assert guest.locator("iframe").count() == 0
     assert requests.count(("create-locket-order", "trial")) == 1
+    expect(guest.locator('#dns-url')).to_have_value('https://manhlocket.click/kich-hoat?dns_token=trial')
+    expect(guest.locator('.dns-install')).to_have_count(0)
+    guest.goto("https://www.huuanh.shop/payment.html?plan=trial#handle=active")
+    expect(guest.locator(".gold-card strong")).to_have_text("@active")
+    guest.get_by_text("Xác nhận dùng thử 0đ").click()
+    field = guest.locator('#trial-receipt')
+    field.fill("https://invalid.example/payment.html?plan=trial#handle=active&receipt="+token)
+    guest.get_by_text('Xem liên kết DNS').click()
+    expect(guest.get_by_text('Kiểm tra lại link',exact=False)).to_be_visible()
+    field.fill("https://www.huuanh.shop/payment.html?plan=trial#handle=active&receipt="+token)
+    guest.get_by_text('Xem liên kết DNS').click()
+    expect(guest.locator('#dns-url')).to_have_value(install)
+    expect(guest.get_by_text('Cài DNS nhanh')).to_have_attribute('href', install)
+    guest.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async s=>window.copied=s}})")
+    guest.get_by_text('Sao chép', exact=True).click()
+    expect(guest.locator('.dns-status')).to_contain_text("Đã sao chép")
+    assert guest.evaluate('window.copied') == install
+    guest.reload()
+    expect(guest.locator('#dns-url')).to_have_value(install)
+    assert requests.count(("create-locket-order","trial_receipt")) == 2
+    guest.evaluate("Object.defineProperty(navigator,'clipboard',{value:null})")
+    guest.locator('.dns-copy').click()
+    expect(guest.locator('.dns-status')).to_contain_text('Nhấn giữ')
+    assert guest.locator('#dns-url').evaluate('e=>e.selectionEnd-e.selectionStart===e.value.length')
+    for width in (320,390,768,1280):
+        guest.set_viewport_size({"width":width,"height":844})
+        assert guest.evaluate("document.documentElement.scrollWidth<=innerWidth")
     guest.close()
     requests.clear()
     page = open_page()
@@ -262,10 +295,12 @@ with sync_playwright() as pw:
         page.get_by_role("button", name="Ở lại trang này").click()
         expect(page.locator(".payment-redirect-notice")).to_have_count(0)
         print("Mod checkout OK")
-        activation.update(activation="ready", links={"dns_guide_url": "https://manhlocket.click/kich-hoat?dns_token=fixture"})
+        activation.update(activation="ready", links={"dns_install_url":install,"dns_guide_url": "https://manhlocket.click/kich-hoat?dns_token=fixture"})
         page.reload()
         expect(page.get_by_text("Xem hướng dẫn DNS")).to_have_attribute("href", activation["links"]["dns_guide_url"])
         expect(page.locator(".payment-redirect-notice")).to_have_count(0)
+        expect(page.get_by_text("Cài DNS nhanh")).to_have_attribute("href", install)
+        expect(page.locator('#dns-url')).to_have_value(install)
         gold.update({"state": "paid", "method": "wallet"})
         page.goto("https://payment.huuanh.shop/gold-payment.html#" + token)
         expect(page.locator(".payment-redirect-notice")).to_contain_text("10 giây")

@@ -322,3 +322,51 @@
 .gold-checkout h2[tabindex='-1']:focus {
   outline: none;
 }
+
+.dns-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 16px 0 8px;
+}
+.dns-label {
+  color: var(--pine);
+  font-weight: 700;
+}
+.gold-checkout .dns-copy {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: #e6f1ea;
+  color: var(--pine);
+  font-weight: 700;
+  font-size: 15px;
+}
+.dns-url {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #d9d8c6;
+  border-radius: 14px;
+  resize: vertical;
+  font: 16px/1.4 Locket, system-ui, sans-serif;
+  background: var(--paper);
+  color: #233c31;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.dns-status {
+  display: block;
+  margin-top: 6px;
+}
+.dns-guide {
+  display: block;
+  padding: 12px 0 4px;
+  color: var(--pine);
+  font-weight: 700;
+  text-align: center;
+  text-underline-offset: 3px;
+}

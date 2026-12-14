@@ -1,7 +1,7 @@
 import { money } from '../format.js'
 import { checkoutSkeleton } from '../loading.js'
 import { shopRequest } from '../shop-api.js?v=guest2'
-import { openCheckout } from './mod-checkout.js?v=receipt2'
+import { openCheckout } from './mod-checkout.js?v=dns3'
 import { paymentPlans } from './mod-plans.js'
 
 const chosenPlan = new URLSearchParams(location.search).get('plan')
@@ -117,3 +117,5 @@ function startPaymentPage() {
   })
 }
 startPaymentPage()
+// Opening another private receipt in the same tab can change only the fragment.
+if (chosenPlan === 'trial') window.addEventListener('hashchange', () => location.reload())
