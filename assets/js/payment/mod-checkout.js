@@ -80,55 +80,45 @@ export function openCheckout({
         history.replaceState(null, '', location.pathname + location.search + '#' + params)
       }
       const storageKey = 'mod-trial:' + handle.toLowerCase()
-      let trialToken = validToken(receipt) ? receipt : null
+      const deviceKey = storageKey + ':receipt'
+      function savedReceipt() {
+        try {
+          const stored = JSON.parse(localStorage.getItem(deviceKey))
+          if (validToken(stored?.token) && stored.until > Date.now()) return stored.token
+          if (stored) localStorage.removeItem(deviceKey)
+        } catch { /* Storage is optional. */ }
+        return null
+      }
+      let trialToken = validToken(receipt) ? receipt : savedReceipt()
       let restoring = Boolean(trialToken)
       try {
         const previous = sessionStorage.getItem(storageKey)
         if (!trialToken && validToken(previous)) {
           trialToken = previous
-          restoring = sessionStorage.getItem(storageKey + ':issued') === previous
+          restoring = sessionStorage.getItem(storageKey + ':issued') === previous ||
+            Number(sessionStorage.getItem(storageKey + ':until')) > Date.now()
         }
       } catch { /* Storage is optional. */ }
       trialToken ??= crypto.randomUUID()
-      function remember(issued) {
+      function remember(expiresAt) {
+        // Only persist a verified receipt, never the DNS URL. The server rechecks it on every visit.
+        const limit = Date.now() + 3 * 86400000
+        const until = Math.min(Date.parse(expiresAt) || limit, limit)
+        try {
+          localStorage.setItem(deviceKey, JSON.stringify({ token: trialToken, until }))
+        } catch { /* The current tab can still keep its receipt. */ }
         try {
           sessionStorage.setItem(storageKey, trialToken)
-          if (issued) sessionStorage.setItem(storageKey + ':issued', trialToken)
-          else sessionStorage.removeItem(storageKey + ':issued')
-        } catch { /* Private browsing may disable storage. */ }
+          sessionStorage.removeItem(storageKey + ':issued')
+          sessionStorage.setItem(storageKey + ':until', String(until))
+        } catch { /* Storage is optional. */ }
       }
-      function requestReceipt() {
-        const label = node('label', 'Liên kết biên nhận riêng', 'dns-label')
-        const field = node('input')
-        field.type = 'url'
-        field.autocomplete = 'off'
-        field.spellcheck = false
-        field.placeholder = 'Dán link biên nhận để xem DNS'
-        field.id = 'trial-receipt'
-        label.htmlFor = field.id
-        const message = node('small')
-        message.setAttribute('role', 'status')
-        const open = button('Xem liên kết DNS', () => {
-          try {
-            const url = new URL(field.value.trim())
-            const values = new URLSearchParams(url.hash.slice(1))
-            const token = values.get('receipt')
-            if (!['https://www.huuanh.shop', 'https://huuanh.shop'].includes(url.origin) ||
-                url.pathname !== '/payment.html' || url.searchParams.get('plan') !== 'trial' ||
-                values.get('handle')?.toLowerCase() !== handle.toLowerCase() || !validToken(token))
-              throw Error('invalid_receipt')
-            trialToken = token
-            restoring = true
-            page('Locket Mod', 'Đang mở biên nhận…')
-            panel.append(start)
-            start.disabled = false
-            start.click()
-          } catch {
-            message.textContent = 'Kiểm tra lại link biên nhận của @' + handle + '.'
-          }
-        })
-        panel.append(label, field, message, open)
-        const support = node('a', 'Mất biên nhận? Liên hệ hỗ trợ', 'dns-guide')
+      function showActive(expiresAt) {
+        page('Locket Mod', 'Tài khoản đang có gói còn hạn')
+        summary('@' + handle, title, price)
+        expiry(expiresAt)
+        panel.append(node('p', 'Mở link riêng đã nhận một lần trên trình duyệt này để tự hiện DNS.'))
+        const support = node('a', 'Liên hệ hỗ trợ', 'dns-guide')
         support.href = document.querySelector('a.zalo-fab').href
         support.rel = 'noreferrer'
         panel.append(support)
@@ -147,10 +137,12 @@ export function openCheckout({
         start.disabled = true
         start.textContent = restoring ? 'Đang tải liên kết…' : 'Đang kiểm tra tài khoản…'
         try {
-          if (!restoring) remember(false)
+          if (!restoring) {
+            try { sessionStorage.setItem(storageKey, trialToken) } catch { /* Storage is optional. */ }
+          }
           const result = await orderApi({ action: restoring ? 'trial_receipt' : 'trial', handle, trialToken })
           if (!panel.isConnected) return
-          remember(true)
+          remember(result.expiresAt)
           page('Locket Mod', result.expiresAt ? 'Gói của bạn đang hoạt động' : 'Đã kích hoạt dùng thử 3 ngày')
           summary('@' + handle, title, price)
           expiry(result.expiresAt)
@@ -158,10 +150,7 @@ export function openCheckout({
         } catch (error) {
           if (!panel.isConnected) return
           if (error.code === 'trial_active') {
-            page('Locket Mod', 'Tài khoản đang có gói còn hạn')
-            summary('@' + handle, title, price)
-            expiry(error.expiresAt)
-            requestReceipt()
+            showActive(error.expiresAt)
           } else if (error.code === 'trial_unavailable') {
             start.remove()
             panel.append(node('p', restoring ? 'Biên nhận không hợp lệ hoặc đã hết hạn.' : 'Tài khoản này không còn lượt dùng thử.'))
@@ -174,6 +163,14 @@ export function openCheckout({
         }
       })
       panel.append(start)
+      // A private link opened in another tab can unlock the pending checkout here.
+      function syncReceipt(event) {
+        if (event.key !== deviceKey || !panel.isConnected || panel.querySelector('#dns-url')) return
+        const current = savedReceipt()
+        if (!current || current === trialToken) return
+        location.reload()
+      }
+      window.addEventListener('storage', syncReceipt)
       if (restoring) start.click()
       return
     }

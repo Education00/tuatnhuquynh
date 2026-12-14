@@ -183,7 +183,10 @@ with sync_playwright() as pw:
         page.route("**/*", fulfill)
         return page
 
-    guest = open_page()
+    guest_context = b.new_context(viewport={"width":390,"height":844},service_workers="block")
+    guest = guest_context.new_page()
+    guest.set_default_timeout(5000)
+    guest.route("**/*", fulfill)
     guest.route("**/session.html", lambda r: r.abort())
     guest.goto("https://www.huuanh.shop/payment.html?plan=trial#handle=tester")
     guest.get_by_text("Xác nhận dùng thử 0đ").click()
@@ -195,21 +198,31 @@ with sync_playwright() as pw:
     guest.goto("https://www.huuanh.shop/payment.html?plan=trial#handle=active")
     expect(guest.locator(".gold-card strong")).to_have_text("@active")
     guest.get_by_text("Xác nhận dùng thử 0đ").click()
-    field = guest.locator('#trial-receipt')
-    field.fill("https://invalid.example/payment.html?plan=trial#handle=active&receipt="+token)
-    guest.get_by_text('Xem liên kết DNS').click()
-    expect(guest.get_by_text('Kiểm tra lại link',exact=False)).to_be_visible()
-    field.fill("https://www.huuanh.shop/payment.html?plan=trial#handle=active&receipt="+token)
-    guest.get_by_text('Xem liên kết DNS').click()
+    expect(guest.get_by_text('Tài khoản đang có gói còn hạn')).to_be_visible()
+    expect(guest.locator('#trial-receipt, #dns-url')).to_have_count(0)
+    def new_tab():
+        tab = guest.context.new_page()
+        tab.set_default_timeout(5000)
+        tab.route('**/*', fulfill)
+        return tab
+    authorized = new_tab()
+    authorized.goto("https://www.huuanh.shop/payment.html?plan=trial#handle=active&receipt="+token)
+    expect(authorized.locator('#dns-url')).to_have_value(install)
+    assert 'receipt=' not in authorized.url
+    authorized.close()
     expect(guest.locator('#dns-url')).to_have_value(install)
     expect(guest.get_by_text('Cài DNS nhanh')).to_have_attribute('href', install)
-    guest.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async s=>window.copied=s}})")
+    guest.evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async s=>window.copied=s}})")
     guest.get_by_text('Sao chép', exact=True).click()
     expect(guest.locator('.dns-status')).to_contain_text("Đã sao chép")
     assert guest.evaluate('window.copied') == install
-    guest.reload()
-    expect(guest.locator('#dns-url')).to_have_value(install)
-    assert requests.count(("create-locket-order","trial_receipt")) == 2
+    reopened = new_tab()
+    reopened.goto("https://www.huuanh.shop/payment.html?plan=trial#handle=active")
+    expect(reopened.locator('#dns-url')).to_have_value(install)
+    assert reopened.evaluate("!JSON.stringify(localStorage).includes('mobileconfig')")
+    assert requests.count(("create-locket-order","trial_receipt")) == 3
+    assert requests.count(("create-locket-order","trial")) == 2
+    reopened.close()
     guest.evaluate("Object.defineProperty(navigator,'clipboard',{value:null})")
     guest.locator('.dns-copy').click()
     expect(guest.locator('.dns-status')).to_contain_text('Nhấn giữ')
@@ -217,7 +230,7 @@ with sync_playwright() as pw:
     for width in (320,390,768,1280):
         guest.set_viewport_size({"width":width,"height":844})
         assert guest.evaluate("document.documentElement.scrollWidth<=innerWidth")
-    guest.close()
+    guest_context.close()
     requests.clear()
     page = open_page()
     page.add_init_script(

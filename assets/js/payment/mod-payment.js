@@ -1,7 +1,7 @@
 import { money } from '../format.js'
 import { checkoutSkeleton } from '../loading.js'
 import { shopRequest } from '../shop-api.js?v=guest2'
-import { openCheckout } from './mod-checkout.js?v=dns3'
+import { openCheckout } from './mod-checkout.js?v=dns4'
 import { paymentPlans } from './mod-plans.js'
 
 const chosenPlan = new URLSearchParams(location.search).get('plan')
@@ -82,7 +82,7 @@ async function loadPaymentPage() {
       ({year: 5000, lifetime: 10000}[chosenPlan] ?? paymentPlans.get(chosenPlan)[1]).toLocaleString('vi-VN') +
       'đ:' +
       handle.toLowerCase()
-    const reference = params.get('request') || sessionStorage.getItem(oldKey)
+    const reference = chosenPlan !== 'trial' && (params.get('request') || sessionStorage.getItem(oldKey))
     if (location.origin === paymentOrigin && handle && reference && chosenPlan !== 'trial') {
       content.replaceChildren(checkoutSkeleton('Đang tải đơn thanh toán', 'card'))
       location.replace(await beginOrder(chosenPlan, handle, reference))
@@ -91,7 +91,11 @@ async function loadPaymentPage() {
     if (onPaymentDomain) {
       const review = new URL('/payment.html', storeOrigin)
       review.searchParams.set('plan', chosenPlan)
-      if (handle) review.hash = new URLSearchParams({ handle })
+      if (handle) {
+        const dest = new URLSearchParams({ handle })
+        if (chosenPlan === 'trial' && params.has('receipt')) dest.set('receipt', params.get('receipt'))
+        review.hash = dest
+      }
       location.replace(review)
       return
     }
