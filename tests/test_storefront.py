@@ -136,7 +136,7 @@ def fulfill(r):
             data[k] = gold
     if k == "mod-ctv":
         assert body == {"action":"lookup","target":"tester"}
-        data[k] = {"username":"tester", "uid":"testuid", "trialEligible":True}
+        data[k] = {"username":"tester", "uid":"testuid", "membership":"Free", "trialEligible":True}
     if k == "create-locket-order":
         if body.get("action") == "begin":
             assert "x-account-token" in r.request.headers
@@ -147,8 +147,8 @@ def fulfill(r):
             "amount": 5000,
             "orderCode": 99,
             "handle": "tester",
-            **activation,
             "paid": True,
+            **activation,
         }
         if body.get("action") == "trial":
             assert "x-account-token" not in r.request.headers
@@ -158,6 +158,8 @@ def fulfill(r):
             assert body["handle"] == "tester"
             data[k] = {"links":{"dns_guide_url":"https://manhlocket.click/kich-hoat?dns_token=trial"}}
         if body.get("action") == "trial_receipt":
+            if body["handle"] == "tester":
+                return r.fulfill(json={"expiresAt":"2026-12-17T10:30:00Z", "links":{"dns_install_url":install}}, headers={"Access-Control-Allow-Origin":"*"})
             assert body["trialToken"] == token
             data[k] = {"links":{"dns_install_url":install}}
     if k not in data:
@@ -191,12 +193,13 @@ with sync_playwright() as pw:
     guest.goto("https://www.huuanh.shop/payment.html?plan=trial#handle=tester")
     guest.get_by_text("Xác nhận dùng thử 0đ").click()
     expect(guest.get_by_text("Xem hướng dẫn DNS")).to_be_visible()
+    expect(guest.locator(".md-receipt")).to_contain_text("17/12/2026")
     assert guest.locator("iframe").count() == 0
     assert requests.count(("create-locket-order", "trial")) == 1
     expect(guest.locator('#dns-url')).to_have_value('https://manhlocket.click/kich-hoat?dns_token=trial')
     expect(guest.locator('.dns-install')).to_have_count(0)
     guest.goto("https://www.huuanh.shop/payment.html?plan=trial#handle=active")
-    expect(guest.locator(".gold-card strong")).to_have_text("@active")
+    expect(guest.locator(".md-person span")).to_have_text("@active")
     guest.get_by_text("Xác nhận dùng thử 0đ").click()
     expect(guest.get_by_text('Tài khoản đang có gói còn hạn')).to_be_visible()
     expect(guest.locator('#trial-receipt, #dns-url')).to_have_count(0)
@@ -220,7 +223,7 @@ with sync_playwright() as pw:
     reopened.goto("https://www.huuanh.shop/payment.html?plan=trial#handle=active")
     expect(reopened.locator('#dns-url')).to_have_value(install)
     assert reopened.evaluate("!JSON.stringify(localStorage).includes('mobileconfig')")
-    assert requests.count(("create-locket-order","trial_receipt")) == 3
+    assert requests.count(("create-locket-order","trial_receipt")) == 4
     assert requests.count(("create-locket-order","trial")) == 2
     reopened.close()
     guest.evaluate("Object.defineProperty(navigator,'clipboard',{value:null})")
@@ -286,27 +289,53 @@ with sync_playwright() as pw:
         page.locator(".transfer-qr").wait_for()
         print("admin, wallet selection, Gold, QR OK")
         go("")
-        page.fill("#lookup-input", "tester")
-        page.locator("#profile-lookup button").click()
-        page.locator("#lookup-response a").click()
+        page.locator('[aria-controls="mod-plans"]').click()
         expect(page.locator('#mod-plans .price')).to_have_count(6)
         page.locator("#mod-plans .plan").first.locator("button").click()
         expect(page.get_by_text('Đăng nhập Ha Account')).to_have_count(0)
+        dialog = page.locator("#mod-dialog")
+        for attempt in range(2):
+            dialog.locator(".md-target").fill("tester")
+            dialog.get_by_text("Kiểm tra link Locket").click()
+            expect(dialog.locator(".md-person span")).to_have_text("@tester")
+            expect(dialog.locator(".md-badge")).to_have_text("BẢN FREE")
+            if not attempt:
+                dialog.locator(".md-change").click()
+        assert ("create-locket-order","trial") not in requests
         page.get_by_text('Xác nhận dùng thử 0đ').click()
         expect(page.get_by_text("Xem hướng dẫn DNS")).to_have_attribute("href", "https://manhlocket.click/kich-hoat?dns_token=trial")
+        expect(dialog.locator(".md-receipt")).to_contain_text("17/12/2026")
+        dialog.locator(".md-close").click()
+        go("?plan=trial")
+        dialog.locator(".md-target").fill("tester")
+        dialog.get_by_text("Kiểm tra link Locket").click()
+        expect(dialog.locator("#dns-url")).to_have_value(install)
+        expect(dialog.locator(".dns-install")).to_have_attribute("href", install)
         assert requests.count(("create-locket-order","trial")) == 1
         go("")
         page.fill("#lookup-input", "tester")
         page.locator("#profile-lookup button").click()
         page.locator("#lookup-response a").click()
         page.locator("#mod-plans .plan:has([data-plan=year]) button").click()
-        page.wait_for_url("**/payment.html?plan=year*")
-        page.locator("button.gold-primary").click()
+        expect(dialog.locator(".md-action")).to_contain_text("65.000")
+        dialog.locator(".md-action").click()
         page.wait_for_url("**/o/*")
         expect(page.locator("#checkout-content")).to_contain_text("Thanh toán thành công")
         expect(page.locator(".payment-redirect-notice")).to_contain_text("trang chủ sau")
         page.get_by_role("button", name="Ở lại trang này").click()
         expect(page.locator(".payment-redirect-notice")).to_have_count(0)
+        activation.update(paid=False, amount=65000)
+        go("")
+        page.locator('[aria-controls="mod-plans"]').click()
+        page.locator("#mod-plans .plan:has([data-plan=year]) button").click()
+        dialog.locator(".md-target").fill("tester")
+        dialog.get_by_text("Kiểm tra link Locket").click()
+        expect(dialog.get_by_text("Tạo mã QR mới")).to_be_visible()
+        expect(dialog.locator(".md-description")).to_contain_text("đang chờ thanh toán")
+        activation.clear()
+        dialog.get_by_text("Tiếp tục thanh toán", exact=False).click()
+        page.wait_for_url("**/o/*")
+        assert requests.count(("create-locket-order","begin")) == 1
         print("Mod checkout OK")
         activation.update(activation="ready", links={"dns_install_url":install,"dns_guide_url": "https://manhlocket.click/kich-hoat?dns_token=fixture"})
         page.reload()

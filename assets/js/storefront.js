@@ -1,5 +1,6 @@
+import { openModDialog } from './payment/mod-dialog.js'
 import { money as goldCurrency } from './format.js'
-import { lastLookupHandle } from './locket-lookup.js'
+import { lastLookupProfile } from './locket-lookup.js'
 import { shopRequest } from './shop-api.js'
 
 const one = (selector) => document.querySelector(selector)
@@ -8,6 +9,7 @@ if (one('#mod-plans') && new URLSearchParams(location.search).get('plan') === 't
   one('[aria-controls="mod-plans"]').click()
   const trial = one('[data-plan="trial"]').closest('.plan')
   trial.scrollIntoView({ block: 'center', inline: 'center' })
+  openModDialog('trial', '')
 }
 one('[aria-label="Cuộn xuống"]')?.addEventListener('click', () => one('#shortcuts').scrollIntoView())
 const goldUpgrade = one('#gold-upgrade-dialog')
@@ -195,17 +197,7 @@ all('.plan button').forEach((button) => {
       console.error('Missing plan identifier')
       return
     }
-    if (!lastLookupHandle) {
-      const input = one('#lookup-input')
-      input.focus()
-      one('#lookup-response').textContent =
-        'Nhập tên người dùng hoặc liên kết Locket để chọn tài khoản nhận gói.'
-      return
-    }
-    const destination = new URL('/payment.html', location.origin)
-    destination.searchParams.set('plan', product)
-    if (lastLookupHandle) destination.hash = new URLSearchParams({ handle: lastLookupHandle })
-    location.assign(destination)
+    openModDialog(product, lastLookupProfile?.username, { profile: lastLookupProfile })
   })
 })
 

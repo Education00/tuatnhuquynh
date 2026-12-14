@@ -1,9 +1,9 @@
 import { shopRequest } from './shop-api.js'
 import { checkoutSkeleton } from './loading.js'
 
-export let lastLookupHandle = ''
+export let lastLookupProfile = null
 
-async function lookupLocketProfile(query) {
+export async function lookupLocketProfile(query) {
   try {
     const lookup = await shopRequest('/functions/v1/mod-ctv', { action: 'lookup', target: query.trim() })
     const profile = await lookup.json()
@@ -27,7 +27,7 @@ lookupForm?.addEventListener('submit', async (event) => {
   const result = document.querySelector('#lookup-response')
   if (submit.disabled) return
   submit.disabled = input.disabled = true
-  lastLookupHandle = ''
+  lastLookupProfile = null
   result.replaceChildren(checkoutSkeleton('Đang tra cứu hồ sơ Locket', 'lookup'))
   try {
     const profile = await lookupLocketProfile(input.value)
@@ -62,7 +62,7 @@ lookupForm?.addEventListener('submit', async (event) => {
     plans.onclick = () => document.querySelector('[aria-controls="mod-plans"]').click()
     plans.textContent = 'Xem gói Locket Mod'
     details.append(plans)
-    lastLookupHandle = profile.username
+    lastLookupProfile = profile
   } catch (error) {
     result.textContent = error instanceof TypeError ? 'Lỗi kết nối. Vui lòng thử lại.' : error.message
   } finally {
@@ -70,7 +70,7 @@ lookupForm?.addEventListener('submit', async (event) => {
   }
 })
 lookupForm?.addEventListener('input', () => {
-  lastLookupHandle = ''
+  lastLookupProfile = null
   document.querySelector('#lookup-response').replaceChildren()
 })
 

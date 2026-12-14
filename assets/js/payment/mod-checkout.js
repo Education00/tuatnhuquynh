@@ -1,3 +1,4 @@
+import { openModDialog } from './mod-dialog.js'
 import { showReceiptActions } from './receipt.js'
 import { money } from '../format.js'
 import { checkoutSkeleton } from '../loading.js'
@@ -19,7 +20,7 @@ export function openCheckout({
   const panel = document.createElement('section')
   panel.className = 'gold-checkout'
   panel.setAttribute('aria-labelledby', 'gold-heading')
-  document.querySelector('#checkout-content').append(panel)
+  if (plan !== 'trial') document.querySelector('#checkout-content').append(panel)
   let epoch = 0,
     timer,
     poll
@@ -62,118 +63,11 @@ export function openCheckout({
     panel.append(node('p', message), link)
   }
   function paymentDetails() {
-    page(
-      plan === 'trial' ? 'Locket Mod' : 'VietQR',
-      plan === 'trial' ? 'Gói dùng thử' : 'Thông tin thanh toán'
-    )
     if (plan === 'trial') {
-      if (!handle) {
-        panel.append(button('Chọn tài khoản nhận gói', closeCheckout))
-        return
-      }
-      summary('@' + handle, title, price)
-      const params = new URLSearchParams(location.hash.slice(1))
-      const receipt = params.get('receipt')
-      const validToken = value => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value ?? '')
-      if (receipt) {
-        params.delete('receipt')
-        history.replaceState(null, '', location.pathname + location.search + '#' + params)
-      }
-      const storageKey = 'mod-trial:' + handle.toLowerCase()
-      const deviceKey = storageKey + ':receipt'
-      function savedReceipt() {
-        try {
-          const stored = JSON.parse(localStorage.getItem(deviceKey))
-          if (validToken(stored?.token) && stored.until > Date.now()) return stored.token
-          if (stored) localStorage.removeItem(deviceKey)
-        } catch { /* Storage is optional. */ }
-        return null
-      }
-      let trialToken = validToken(receipt) ? receipt : savedReceipt()
-      let restoring = Boolean(trialToken)
-      try {
-        const previous = sessionStorage.getItem(storageKey)
-        if (!trialToken && validToken(previous)) {
-          trialToken = previous
-          restoring = sessionStorage.getItem(storageKey + ':issued') === previous ||
-            Number(sessionStorage.getItem(storageKey + ':until')) > Date.now()
-        }
-      } catch { /* Storage is optional. */ }
-      trialToken ??= crypto.randomUUID()
-      function remember(expiresAt) {
-        // Only persist a verified receipt, never the DNS URL. The server rechecks it on every visit.
-        const limit = Date.now() + 3 * 86400000
-        const until = Math.min(Date.parse(expiresAt) || limit, limit)
-        try {
-          localStorage.setItem(deviceKey, JSON.stringify({ token: trialToken, until }))
-        } catch { /* The current tab can still keep its receipt. */ }
-        try {
-          sessionStorage.setItem(storageKey, trialToken)
-          sessionStorage.removeItem(storageKey + ':issued')
-          sessionStorage.setItem(storageKey + ':until', String(until))
-        } catch { /* Storage is optional. */ }
-      }
-      function showActive(expiresAt) {
-        page('Locket Mod', 'Tài khoản đang có gói còn hạn')
-        summary('@' + handle, title, price)
-        expiry(expiresAt)
-        panel.append(node('p', 'Mở link riêng đã nhận một lần trên trình duyệt này để tự hiện DNS.'))
-        const support = node('a', 'Liên hệ hỗ trợ', 'dns-guide')
-        support.href = document.querySelector('a.zalo-fab').href
-        support.rel = 'noreferrer'
-        panel.append(support)
-      }
-      function expiry(value) {
-        if (!Number.isFinite(Date.parse(value))) return
-        const end = new Date(value).toLocaleString('vi-VN', {
-          timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short'
-        })
-        document.querySelector('#order-duration').textContent = 'Đến ' + end
-        panel.append(node('p', 'Gói còn hiệu lực đến ' + end + ' (giờ Việt Nam).'))
-      }
-      if (!restoring) panel.append(node('p', 'Mỗi tài khoản Locket được dùng thử miễn phí 3 ngày một lần.'))
-      const start = button(restoring ? 'Xem lại liên kết DNS' : 'Xác nhận dùng thử 0đ', async () => {
-        if (start.disabled) return
-        start.disabled = true
-        start.textContent = restoring ? 'Đang tải liên kết…' : 'Đang kiểm tra tài khoản…'
-        try {
-          if (!restoring) {
-            try { sessionStorage.setItem(storageKey, trialToken) } catch { /* Storage is optional. */ }
-          }
-          const result = await orderApi({ action: restoring ? 'trial_receipt' : 'trial', handle, trialToken })
-          if (!panel.isConnected) return
-          remember(result.expiresAt)
-          page('Locket Mod', result.expiresAt ? 'Gói của bạn đang hoạt động' : 'Đã kích hoạt dùng thử 3 ngày')
-          summary('@' + handle, title, price)
-          expiry(result.expiresAt)
-          showLinks(result.links)
-        } catch (error) {
-          if (!panel.isConnected) return
-          if (error.code === 'trial_active') {
-            showActive(error.expiresAt)
-          } else if (error.code === 'trial_unavailable') {
-            start.remove()
-            panel.append(node('p', restoring ? 'Biên nhận không hợp lệ hoặc đã hết hạn.' : 'Tài khoản này không còn lượt dùng thử.'))
-          } else {
-            start.textContent = 'Thử lại'
-            start.disabled = false
-            if (!panel.querySelector('.gold-contact'))
-              zaloContact('Chưa nhận được kết quả. Bạn có thể thử lại hoặc liên hệ hỗ trợ.')
-          }
-        }
-      })
-      panel.append(start)
-      // A private link opened in another tab can unlock the pending checkout here.
-      function syncReceipt(event) {
-        if (event.key !== deviceKey || !panel.isConnected || panel.querySelector('#dns-url')) return
-        const current = savedReceipt()
-        if (!current || current === trialToken) return
-        location.reload()
-      }
-      window.addEventListener('storage', syncReceipt)
-      if (restoring) start.click()
+      openModDialog(plan, handle, { direct: true, onClose: closeCheckout })
       return
     }
+    page('VietQR', 'Thông tin thanh toán')
     if (!handle) {
       panel.append(button('Chọn tài khoản nhận gói', closeCheckout))
       return
@@ -276,60 +170,14 @@ export function openCheckout({
     panel.append(node('p', 'Vui lòng chuyển đúng số tiền và nội dung của đơn hàng.'))
     return clock
   }
-  function showLinks(links) {
-    const trusted = url => typeof url === 'string' && url.startsWith('https://manhlocket.click/') ? url : null
-    const install = trusted(links?.dns_install_url)
-    const guide = trusted(links?.dns_guide_url)
-    if (!install && !guide) {
-      panel.append(node('p', 'Chưa có liên kết DNS. Vui lòng liên hệ hỗ trợ.'))
-      return
-    }
-    const label = node('label', install ? 'Liên kết cài DNS' : 'Liên kết hướng dẫn DNS', 'dns-label')
-    const field = node('textarea', '', 'dns-url')
-    field.id = 'dns-url'
-    label.htmlFor = field.id
-    field.readOnly = true
-    field.spellcheck = false
-    field.rows = 3
-    field.value = install || guide
-    field.onclick = () => field.select()
-    const message = node('small', 'Giữ riêng liên kết này cho tài khoản của bạn.', 'dns-status')
-    message.setAttribute('role', 'status')
-    const copy = button('Sao chép', async () => {
-      try {
-        await navigator.clipboard.writeText(field.value)
-        message.textContent = 'Đã sao chép liên kết DNS.'
-        copy.textContent = 'Đã sao chép'
-      } catch {
-        field.focus()
-        field.select()
-        field.setSelectionRange(0, field.value.length)
-        message.textContent = 'Đã chọn liên kết. Nhấn giữ rồi chọn Sao chép.'
-      }
-    }, 'dns-copy')
-    const header = node('div', '', 'dns-heading')
-    header.append(label, copy)
-    panel.append(header, field, message)
-    if (install) {
-      const quick = node('a', 'Cài DNS nhanh', 'gold-primary gold-contact dns-install')
-      quick.href = install
-      quick.rel = 'noopener noreferrer'
-      panel.append(quick)
-    }
-    if (guide) {
-      const help = node('a', 'Xem hướng dẫn DNS', 'dns-guide')
-      help.href = guide
-      help.target = '_blank'
-      help.rel = 'noopener noreferrer'
-      panel.append(help)
-    }
-  }
   function paid(order, attempts = 0) {
     page('VietQR', 'Thanh toán thành công')
     summary('@' + handle, 'Mã đơn ' + order.orderCode, price)
     if (order.activation === 'ready') {
       panel.append(node('p', 'Đã kích hoạt Locket Mod.'))
-      showLinks(order.links)
+      const view = () => openModDialog(plan, handle, { paid: order })
+      panel.append(button('Xem liên kết DNS', view))
+      view()
     } else if (['queued', 'sending'].includes(order.activation) && attempts < 10) {
       panel.append(node('p', 'Đang kích hoạt Locket Mod. Bạn có thể mở lại liên kết đơn hàng để xem kết quả.'))
       const current = epoch

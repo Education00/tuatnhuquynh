@@ -1,0 +1,336 @@
+import { money } from '../format.js'
+import { lookupLocketProfile } from '../locket-lookup.js'
+import { paymentPlans } from './mod-plans.js'
+import { orderApi, trialSession, checkoutTokenPattern, paymentOrigin } from './mod-client.js'
+
+const day = new Intl.DateTimeFormat('vi-VN', {timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric'})
+function el(tag, cls, text) {
+  const item = document.createElement(tag)
+  if (cls) item.className = cls
+  if (text) item.textContent = text
+  return item
+}
+function button(text, click, cls = 'md-action') {
+  const b = el('button', cls, text)
+  b.type = 'button'
+  b.onclick = click
+  return b
+}
+function getStored(key) {
+  try { return sessionStorage.getItem(key) } catch { return null }
+}
+function store(key, value) {
+  try { sessionStorage.setItem(key, value) } catch { /* Optional private tab history. */ }
+}
+
+export function openModDialog(plan, initial = '', { direct, onClose, paid, profile: initialProfile } = {}) {
+  if (!paymentPlans.has(plan) || document.querySelector('#mod-dialog[open]')) return
+  const [name, amount, duration] = paymentPlans.get(plan)
+  const trial = plan === 'trial'
+  const title = trial ? 'Locket Mod Free 3 Days' : name
+  const dialog = el('dialog')
+  dialog.id = 'mod-dialog'
+  dialog.setAttribute('aria-labelledby', 'md-title')
+  const card = el('section', 'md-panel')
+  const close = button('', () => dialog.close(), 'md-close')
+  close.setAttribute('aria-label', 'Đóng')
+  const tag = el('div', 'md-tag', 'Nâng cấp Locket Mod')
+  const heading = el('h2')
+  heading.id = 'md-title'
+  heading.tabIndex = -1
+  const status = el('p', 'md-error')
+  status.setAttribute('role', 'status')
+  const toast = el('div', 'md-toast')
+  toast.setAttribute('role', 'status')
+  const scope = new AbortController()
+  let timer, trialWatch, view = 0, handle = initial || ''
+  dialog.append(toast, card)
+  document.body.append(dialog)
+  dialog.addEventListener('close', () => {
+    clearTimeout(timer)
+    trialWatch?.abort()
+    scope.abort()
+    dialog.remove()
+    onClose?.()
+  }, { once: true })
+  dialog.onclick = event => { if (event.target === dialog) dialog.close() }
+
+  function screen(text, success = false) {
+    ++view
+    status.textContent = ''
+    heading.textContent = text
+    card.classList.toggle('md-success', success)
+    card.replaceChildren(close, success ? el('div', 'md-done') : tag, heading)
+    card.scrollTop = 0
+    if (dialog.open) heading.focus({ preventScroll: true })
+  }
+
+  function enter(value) {
+    trialWatch?.abort()
+    screen('Dán link Locket của bạn')
+    const form = el('form')
+    const input = el('input', 'md-target')
+    input.value = value
+    input.placeholder = 'Tên người dùng hoặc link Locket'
+    input.setAttribute('aria-label', input.placeholder)
+    input.autocapitalize = 'none'
+    input.autocomplete = 'off'
+    input.spellcheck = false
+    input.enterKeyHint = 'go'
+    input.required = true
+    input.maxLength = 2048
+    const planRow = el('div', 'md-box md-plan')
+    const detail = el('div')
+    detail.append(el('strong', '', title), el('span', '', trial ? '3 ngày · Mỗi tài khoản 1 lần' : duration))
+    planRow.append(detail, el('b', '', trial ? 'Miễn phí' : money(amount)))
+    const coupon = el('details', 'md-coupon')
+    coupon.append(el('summary', '', '+ Bạn có mã giảm giá (Coupon)?'),
+      el('p', '', trial ? 'Gói 0đ đã miễn phí. Mã giảm giá chỉ áp dụng cho Gold gốc.' : 'Mã giảm giá hiện chỉ áp dụng cho các gói Gold gốc.'))
+    const check = el('button', 'md-action', 'Kiểm tra link Locket')
+    check.type = 'submit'
+    form.append(input, planRow, coupon, status, check)
+    card.append(el('p', 'md-hint', 'Mở app Locket > Trang cá nhân > Chia sẻ liên kết rồi dán vào đây.'), form)
+    form.onsubmit = async event => {
+      event.preventDefault()
+      if (check.disabled) return
+      if (!input.value.trim()) {
+        status.textContent = 'Hãy nhập tên người dùng hoặc link Locket.'
+        input.focus()
+        return
+      }
+      check.disabled = input.disabled = true
+      check.textContent = 'Đang kiểm tra…'
+      status.textContent = ''
+      try {
+        const profile = await lookupLocketProfile(input.value)
+        if (!dialog.open) return
+        if (!/^[a-z0-9_.-]{1,64}$/i.test(profile.username)) throw Error()
+        handle = profile.username
+        await confirmProfile(profile)
+      } catch {
+        status.textContent = 'Chưa tìm thấy tài khoản. Hãy kiểm tra lại tên hoặc liên kết.'
+        check.disabled = input.disabled = false
+        check.textContent = 'Kiểm tra link Locket'
+        input.focus()
+      }
+    }
+    if (dialog.open) input.focus()
+  }
+
+  async function confirmProfile(profile) {
+    const session = trial && trialSession(handle, direct)
+    if (session?.restoring) {
+      await submitTrial(session)
+      return
+    }
+    screen('Xác nhận tài khoản')
+    const current = view
+    const selected = handle
+    const box = el('div', 'md-box md-account')
+    const identity = el('div', 'md-person')
+    const photo = el('img')
+    photo.alt = ''
+    photo.referrerPolicy = 'no-referrer'
+    photo.src = '/assets/logos/flat-yellow.webp'
+    const names = el('div')
+    const display = el('strong', '', profile.displayName || selected)
+    names.append(display, el('span', '', '@' + selected))
+    const badge = { Gold: 'GOLD', Free: 'BẢN FREE' }[profile.membership]
+    identity.append(photo, names)
+    if (badge) identity.append(el('b', 'md-badge', badge))
+    function decorate(info) {
+      if (info.displayName) display.textContent = info.displayName
+      if (info.avatar?.startsWith('https://')) {
+        photo.onerror = () => { photo.onerror = null; photo.src = '/assets/logos/flat-yellow.webp' }
+        photo.src = info.avatar
+      }
+    }
+    decorate(profile)
+    if (!profile.avatar) fetch('/api/locket-profile?q=' + encodeURIComponent(selected), {signal: scope.signal})
+      .then(r => r.ok ? r.json() : null)
+      .then(info => { if (info?.username === selected && current === view) decorate(info) })
+      .catch(() => {})
+    const description = el('div', 'md-description')
+    description.append(el('strong', '', title), document.createTextNode(trial ? ' · 0đ' : ' · ' + money(amount)))
+    box.append(identity, button('Không phải bạn? Đổi tài khoản', () => enter(''), 'md-change'), description)
+    card.append(box, status)
+    if (trial) {
+      trialWatch = new AbortController()
+      session.watch(trialWatch.signal, () => {
+        trialWatch.abort()
+        confirmProfile(profile)
+      })
+      const submit = button('Xác nhận dùng thử 0đ', () => submitTrial(session))
+      card.append(submit)
+      return
+    }
+
+    const key = 'mod-pending:' + plan + ':' + selected.toLowerCase()
+    const previous = getStored(key)
+    const match = previous?.match(checkoutTokenPattern)
+    const go = path => location.assign(new URL(path, paymentOrigin))
+    if (match) {
+      status.textContent = 'Đang kiểm tra đơn gần nhất…'
+      try {
+        const order = await orderApi({ action: 'read', token: match[1] })
+        if (!dialog.open || current !== view) return
+        status.textContent = ''
+        if (order.plan === plan && order.handle.toLowerCase() === selected.toLowerCase() && !order.expired) {
+          if (order.paid || order.review) {
+            if (order.paid) store(key, '')
+            description.textContent = order.paid ? 'Đơn này đã thanh toán.' : 'Đơn đang được đối soát. Vui lòng không chuyển thêm tiền.'
+            card.append(button('Xem đơn hàng', () => go(previous)))
+            return
+          }
+          description.textContent = 'Có đơn '
+          description.append(el('strong', '', name + ' · ' + money(order.amount)), document.createTextNode(' đang chờ thanh toán.'))
+          card.append(button('Tiếp tục thanh toán (' + money(order.amount) + ')', () => go(previous)))
+        }
+      } catch {
+        if (!dialog.open || current !== view) return
+        status.textContent = 'Chưa kiểm tra được đơn trước. Vui lòng xem lại trước khi thanh toán.'
+        card.append(button('Xem đơn trước', () => go(previous)))
+        return
+      }
+    }
+    const pending = card.querySelector('.md-action')
+    const requestId = getStored(key + ':request') || crypto.randomUUID()
+    const create = button(pending ? 'Tạo mã QR mới' : 'Tiếp tục thanh toán (' + money(amount) + ')', async () => {
+      if (create.disabled) return
+      if (pending && !window.confirm('Mã cũ có thể còn hiệu lực. Chỉ thanh toán một mã. Tạo đơn mới?')) return
+      store(key + ':request', requestId)
+      create.disabled = true
+      if (pending) pending.disabled = true
+      status.textContent = 'Đang tạo đơn…'
+      try {
+        const order = await orderApi({ action: 'begin', requestId, plan, handle: selected, expectedAmount: amount })
+        if (!checkoutTokenPattern.test(order.checkoutPath)) throw Error()
+        store(key, order.checkoutPath)
+        store(key + ':request', '')
+        if (dialog.open && current === view) go(order.checkoutPath)
+      } catch (e) {
+        if (!dialog.open || current !== view) return
+        status.textContent = ({
+          mod_unavailable: 'Gói này đang tạm ngừng. Bạn chưa cần chuyển tiền.',
+          session_expired: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+          price_changed: 'Giá đã thay đổi. Hãy tải lại trang để kiểm tra.'
+        })[e.code] || 'Chưa tạo được đơn. Vui lòng thử lại.'
+        create.disabled = false
+        if (pending) pending.disabled = false
+      }
+    }, pending ? 'md-action md-secondary' : 'md-action')
+    card.append(create)
+  }
+
+  async function submitTrial(session) {
+    screen(session.restoring ? 'Đang tải liên kết DNS…' : 'Đang kích hoạt…')
+    const current = view
+    try {
+      const result = await session.submit()
+      if (!dialog.open || current !== view) return
+      trialWatch?.abort()
+      success(result, session.restoring, session)
+    } catch (error) {
+      if (!dialog.open || current !== view) return
+      if (error.code === 'trial_active') {
+        screen('Tài khoản đang có gói còn hạn')
+        card.append(el('p', 'md-hint', 'Hãy mở liên kết riêng đã nhận trên trình duyệt này để xem DNS.'))
+        const support = document.querySelector('a.zalo-fab')
+        if (support) {
+          const help = el('a', 'md-action', 'Liên hệ hỗ trợ qua Zalo')
+          help.href = support.href
+          help.target = '_blank'
+          help.rel = 'noopener noreferrer'
+          card.append(help)
+        }
+      } else if (error.code === 'trial_unavailable') {
+        screen('Không còn lượt dùng thử')
+        card.append(el('p', 'md-hint', 'Mỗi tài khoản Locket được dùng thử một lần trong 3 ngày.'))
+      } else {
+        screen('Chưa nhận được kết quả')
+        card.append(button('Thử lại', () => submitTrial(session)))
+      }
+      card.append(button('Đổi tài khoản', () => enter(''), 'md-action md-secondary'))
+    }
+  }
+
+  function success(result, restored = false, session) {
+    const trusted = url => typeof url === 'string' && url.startsWith('https://manhlocket.click/') ? url : null
+    const install = trusted(result.links?.dns_install_url)
+    const guide = trusted(result.links?.dns_guide_url)
+    if (!install && !guide) {
+      screen('Chưa có liên kết DNS')
+      card.append(el('p', 'md-hint', 'Vui lòng liên hệ hỗ trợ. Bạn không cần thanh toán lại.'))
+      return
+    }
+    screen(restored ? 'Gói của bạn đang hoạt động' : trial ? 'Kích hoạt thành công!' : 'Thanh toán & kích hoạt thành công!', true)
+    toast.textContent = 'Đã có liên kết DNS cho @' + handle
+    timer = setTimeout(() => { toast.textContent = '' }, 3800)
+    card.append(el('p', 'md-hint', 'Liên kết DNS đã sẵn sàng. Hãy giữ riêng liên kết này.'))
+    const receipt = el('div', 'md-box md-receipt')
+    function row(label, value, cls) {
+      const entry = el('div', 'md-line')
+      entry.append(el('span', '', label), el('strong', cls, value))
+      receipt.append(entry)
+      return entry
+    }
+    if (result.orderCode) row('Mã đơn', String(result.orderCode))
+    row('Tài khoản', '@' + handle)
+    row('Gói dịch vụ', trial ? 'Free 3 Days' : name, 'md-green')
+    if (Number.isFinite(Date.parse(result.expiresAt))) row('Hết hạn', day.format(Date.parse(result.expiresAt)))
+    else {
+      const period = row('Thời hạn', trial ? '3 ngày' : duration.replace('Thời hạn ', ''))
+      // First-time trials can return only links. Show them immediately while reading the saved expiry.
+      if (trial && !restored) session.read().then(receipt => {
+        const end = Date.parse(receipt.expiresAt)
+        if (!period.isConnected || !Number.isFinite(end)) return
+        period.firstChild.textContent = 'Hết hạn'
+        period.lastChild.textContent = day.format(end)
+      }).catch(() => {})
+    }
+    const label = el('label', 'md-dns-label', install ? 'Link cài đặt cấu hình DNS (Mở bằng Safari)' : 'Link hướng dẫn cài DNS')
+    const field = el('input', 'dns-url')
+    field.id = 'dns-url'
+    label.htmlFor = field.id
+    field.value = install || guide
+    field.readOnly = true
+    field.spellcheck = false
+    field.onclick = () => field.select()
+    const note = el('small', 'dns-status')
+    note.setAttribute('role', 'status')
+    const copy = button('Sao chép', async () => {
+      try {
+        await navigator.clipboard.writeText(field.value)
+        note.textContent = 'Đã sao chép liên kết DNS.'
+      } catch {
+        field.focus()
+        field.select()
+        field.setSelectionRange(0, field.value.length)
+        note.textContent = 'Nhấn giữ liên kết rồi chọn Sao chép.'
+      }
+    }, 'dns-copy')
+    const group = el('div', 'md-copy-row')
+    group.append(field, copy)
+    receipt.append(label, group, note)
+    card.append(receipt)
+    if (install) {
+      const quick = el('a', 'md-action md-dark dns-install', 'Cài DNS nhanh')
+      quick.href = install
+      quick.rel = 'noopener noreferrer'
+      card.append(quick)
+    }
+    if (guide) {
+      const help = el('a', install ? 'md-guide' : 'md-action md-dark', 'Xem hướng dẫn DNS')
+      help.href = guide
+      help.target = '_blank'
+      help.rel = 'noopener noreferrer'
+      card.append(help)
+    }
+  }
+
+  screen('Đang kiểm tra…')
+  dialog.showModal()
+  if (paid) success(paid)
+  else if (handle) confirmProfile(initialProfile || { username: handle })
+  else enter('')
+}
