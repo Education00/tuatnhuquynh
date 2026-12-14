@@ -23,22 +23,23 @@ Deno.serve(async (req) => {
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
   const action = body?.action ?? 'create'
   const byToken = action === 'read' || action === 'resolve'
-  if (!['begin', 'read', 'resolve', 'create', 'status', 'trial'].includes(action))
+  const trial = action === 'trial' || action === 'trial_receipt'
+  if (!trial && !['begin', 'read', 'resolve', 'create', 'status'].includes(action))
     return reply({ error: 'invalid_action' }, 400)
   if (byToken) {
     if (typeof body.token !== 'string' || !uuid.test(body.token))
       return reply({ error: 'invalid_token' }, 400)
   } else {
-    if (action !== 'trial' && (!modPlans.has(body?.plan) || typeof body?.requestId !== 'string' || !uuid.test(body.requestId)))
+    if (!trial && (!modPlans.has(body?.plan) || typeof body?.requestId !== 'string' || !uuid.test(body.requestId)))
       return reply({ error: 'invalid_order' }, 400)
     if (typeof body.handle !== 'string' || !/^[a-z0-9_.-]{1,64}$/i.test(body.handle))
       return reply({ error: 'invalid_handle' }, 400)
   }
   try {
-    if (action === 'trial') {
+    if (trial) {
       if (typeof body.trialToken !== 'string' || !uuid.test(body.trialToken))
         return reply({ error: 'invalid_trial_token' }, 400)
-      const result = await trialMod(shopDatabase(), body.trialToken, body.handle, providerKey())
+      const result = await trialMod(shopDatabase(), body.trialToken, body.handle, providerKey(), fetch, action === 'trial_receipt')
       return reply(result, result.error ? 409 : 200)
     }
     const c = clients()

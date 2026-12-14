@@ -76,7 +76,7 @@ test('trial uses free endpoint once and receipt remains private to the guest tok
   await assert.rejects(trialMod(db, null, 'tester', 'key', send))
   const run = token => trialMod(db, token, 'tester', 'key', send)
   assert.deepEqual(await run('guest-token'), { links })
-  assert.deepEqual(await run('guest-token'), { links })
+  assert.deepEqual((await run('guest-token')).links, links)
   assert.equal((await run('other-token')).error, 'trial_unavailable')
   assert.equal(calls, 1)
 })
@@ -110,4 +110,35 @@ test('Concurrent receipt, webhook and scheduler claim once even on lost response
     assert.equal(calls, 1)
     assert.equal(row.mod_state, lost ? 'review' : 'ready')
   }
+})
+
+test('approved active receipt recovers DNS on trial rejection without replay or guest disclosure', async () => {
+  const expiresAt = new Date(Date.now() + 3600000).toISOString()
+  const row = {uid:'UID', trial_token:'authorized', recovery_pending:true, expires_at:expiresAt}
+  const db = {from: () => ({
+    update(patch) { this.patch = patch; return this },
+    select() { return this },
+    eq(k,v) { if (row[k] !== v) this.hidden = true; return this },
+    gt(k,v) { if (!(row[k] > v)) this.hidden = true; return this },
+    maybeSingle() { return {data: this.hidden ? null : Object.assign(row,this.patch)} },
+    then(resolve) { resolve(this.maybeSingle()) }
+  })}
+  let calls = 0
+  const send = async url => {
+    if (url.endsWith('/lookup')) return Response.json({...profile, trial_eligible:false,has_gold:true,
+      expires_at:expiresAt, ...links})
+    assert.ok(url.endsWith('/trial'))
+    calls++
+    return Response.json({success:false},{status:400})
+  }
+  const run = (token, readOnly=false) => trialMod(db,token,'tester','key',send,readOnly)
+  assert.equal((await run('other')).error,'trial_active')
+  assert.equal((await run('authorized',true)).error,'trial_active')
+  assert.equal(calls,0)
+  const recovered = await run('authorized')
+  assert.equal(recovered.source,'lookup')
+  assert.deepEqual(recovered.links,links)
+  assert.deepEqual(await run('authorized',true),{links,expiresAt})
+  assert.deepEqual(await run('other'),{error:'trial_active',expiresAt})
+  assert.equal(calls,1)
 })

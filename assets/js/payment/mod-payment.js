@@ -1,7 +1,7 @@
 import { money } from '../format.js'
 import { checkoutSkeleton } from '../loading.js'
-import { shopRequest } from '../shop-api.js'
-import { openCheckout } from './mod-checkout.js'
+import { shopRequest } from '../shop-api.js?v=guest2'
+import { openCheckout } from './mod-checkout.js?v=receipt2'
 import { paymentPlans } from './mod-plans.js'
 
 const chosenPlan = new URLSearchParams(location.search).get('plan')
@@ -23,6 +23,7 @@ async function orderApi(payload) {
     const error = new Error('checkout')
     error.status = response.status
     error.code = data.error
+    error.expiresAt = data.expiresAt
     error.providerCode = data.code
     error.retryNew = data.retryNew === true
     throw error

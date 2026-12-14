@@ -72,31 +72,54 @@ export function openCheckout({
         return
       }
       summary('@' + handle, title, price)
-      panel.append(node('p', 'Mỗi tài khoản Locket được dùng thử miễn phí 3 ngày một lần.'))
-      // Retain the private receipt across reloads without placing it in the URL.
+      const params = new URLSearchParams(location.hash.slice(1))
+      const receipt = params.get('receipt')
+      const restoring = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(receipt ?? '')
+      if (receipt) {
+        params.delete('receipt')
+        history.replaceState(null, '', location.pathname + location.search + '#' + params)
+      }
       const storageKey = 'mod-trial:' + handle.toLowerCase()
-      let trialToken = crypto.randomUUID()
+      let trialToken = restoring ? receipt : crypto.randomUUID()
       try {
-        trialToken = sessionStorage.getItem(storageKey) || trialToken
-        sessionStorage.setItem(storageKey, trialToken)
+        if (!restoring) trialToken = sessionStorage.getItem(storageKey) || trialToken
+        if (!restoring) sessionStorage.setItem(storageKey, trialToken)
       } catch {
         // Storage can be disabled. Keep the token in memory for this page.
       }
-      const start = button('Xác nhận dùng thử 0đ', async () => {
+      function expiry(value) {
+        if (!Number.isFinite(Date.parse(value))) return
+        const end = new Date(value).toLocaleString('vi-VN', {
+          timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short'
+        })
+        document.querySelector('#order-duration').textContent = 'Đến ' + end
+        panel.append(node('p', 'Gói còn hiệu lực đến ' + end + ' (giờ Việt Nam).'))
+      }
+      if (!restoring) panel.append(node('p', 'Mỗi tài khoản Locket được dùng thử miễn phí 3 ngày một lần.'))
+      const start = button(restoring ? 'Xem lại liên kết DNS' : 'Xác nhận dùng thử 0đ', async () => {
         if (start.disabled) return
         start.disabled = true
-        start.textContent = 'Đang kích hoạt…'
+        start.textContent = restoring ? 'Đang tải liên kết…' : 'Đang kiểm tra tài khoản…'
         try {
-          const result = await orderApi({ action: 'trial', handle, trialToken })
+          const result = await orderApi({ action: restoring ? 'trial_receipt' : 'trial', handle, trialToken })
           if (!panel.isConnected) return
-          page('Locket Mod', 'Đã kích hoạt dùng thử 3 ngày')
+          if (restoring) {
+            try { sessionStorage.setItem(storageKey, trialToken) } catch { /* private browsing */ }
+          }
+          page('Locket Mod', result.expiresAt ? 'Gói của bạn đang hoạt động' : 'Đã kích hoạt dùng thử 3 ngày')
           summary('@' + handle, title, price)
+          expiry(result.expiresAt)
           showLinks(result.links)
         } catch (error) {
           if (!panel.isConnected) return
-          if (error.code === 'trial_unavailable') {
+          if (error.code === 'trial_active') {
+            page('Locket Mod', 'Tài khoản đang có gói còn hạn')
+            summary('@' + handle, title, price)
+            expiry(error.expiresAt)
+            zaloContact('Mở lại biên nhận riêng để xem liên kết DNS. Nếu mất biên nhận, hãy liên hệ hỗ trợ.')
+          } else if (error.code === 'trial_unavailable') {
             start.remove()
-            panel.append(node('p', 'Tài khoản này không còn lượt dùng thử.'))
+            panel.append(node('p', restoring ? 'Biên nhận không hợp lệ hoặc đã hết hạn.' : 'Tài khoản này không còn lượt dùng thử.'))
           } else {
             start.textContent = 'Thử lại'
             start.disabled = false
@@ -106,6 +129,7 @@ export function openCheckout({
         }
       })
       panel.append(start)
+      if (restoring) start.click()
       return
     }
     if (!handle) {

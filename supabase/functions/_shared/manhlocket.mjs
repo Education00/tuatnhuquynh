@@ -36,8 +36,14 @@ async function request(path, key, body, send) {
     redirect: 'error', cache: 'no-store', credentials: 'omit',
     signal: AbortSignal.timeout(body && path !== 'lookup' ? 10000 : 5000)
   })
-  if (!response.ok) throw Error('provider_error')
+  if (!response.ok && path !== 'trial') throw Error('provider_error')
   const json = await response.json()
+  if (path === 'trial' && (!response.ok || json?.success === false)) {
+    const result = json?.data ?? json
+    // Report only status and presence of link fields, never URLs, identifiers or credentials.
+    const hasLinks = Boolean(result?.dns_install_url || result?.dns_guide_url)
+    throw Error('trial_rejected_' + response.status + (hasLinks ? '_with_links' : ''))
+  }
   if (!json || json.success === false) throw Error('provider_error')
   return json.data ?? json
 }
@@ -98,8 +104,12 @@ export async function issueMod(profile, planId, key, send = fetch, note = '') {
   if (note) body.note = note.slice(0, 120)
   const data = await request(trial ? 'trial' : 'activate', key, body, send)
   if (data.success !== true || data.is_trial !== trial || typeof data.username !== 'string' ||
-      data.username.toLowerCase() !== target.toLowerCase() || data.uid !== profile.uid ||
+      normalizeTarget(data.username).toLowerCase() !== target.toLowerCase() || data.uid !== profile.uid ||
       integer(data.cost_vnd) !== (trial ? 0 : plan.cost)) throw Error('unexpected_activation')
+  return dnsLinks(data, key)
+}
+
+function dnsLinks(data, key) {
   const links = {}
   for (const field of ['dns_guide_url', 'dns_install_url', 'cert_url']) {
     if (typeof data[field] !== 'string') continue
@@ -108,4 +118,13 @@ export async function issueMod(profile, planId, key, send = fetch, note = '') {
   }
   if (!links.dns_guide_url && !links.dns_install_url) throw Error('missing_links')
   return links
+}
+
+// Called only after the private receipt and the active UID have both been checked.
+export async function recoverMod(profile, key, send = fetch) {
+  const target = normalizeTarget(profile.username)
+  const data = await request('lookup', key, { target }, send)
+  if (data.uid !== profile.uid || data.has_gold !== true || !(Date.parse(data.expires_at) > Date.now()))
+    throw Error('inactive_profile')
+  return dnsLinks(data, key)
 }
