@@ -18,6 +18,7 @@ user = {
 }
 me = {"display_name": "Thanh An", "username": "thanh_an", "avatar": None}
 token = "1a0fae76-22c0-4567-a4d7-53f97c32abec"
+activation = {}
 gold = {
     "token": token,
     "orderCode": "45",
@@ -141,6 +142,7 @@ def fulfill(r):
             "amount": 5000,
             "orderCode": 99,
             "handle": "tester",
+            **activation,
             "paid": True,
         }
     if k not in data:
@@ -232,6 +234,10 @@ with sync_playwright() as pw:
         page.get_by_role("button", name="Ở lại trang này").click()
         expect(page.locator(".payment-redirect-notice")).to_have_count(0)
         print("Mod checkout OK")
+        activation.update(activation="ready", links={"dns_guide_url": "https://manhlocket.click/kich-hoat?dns_token=fixture"})
+        page.reload()
+        expect(page.get_by_text("Xem hướng dẫn DNS")).to_have_attribute("href", activation["links"]["dns_guide_url"])
+        expect(page.locator(".payment-redirect-notice")).to_have_count(0)
         gold.update({"state": "paid", "method": "wallet"})
         page.goto("https://payment.huuanh.shop/gold-payment.html#" + token)
         expect(page.locator(".payment-redirect-notice")).to_contain_text("10 giây")

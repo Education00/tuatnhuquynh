@@ -59,3 +59,19 @@ Kiểm thử trình duyệt dùng bản SDK cục bộ và mô phỏng toàn b�
 - Đơn tạo khi đăng nhập được gắn với người mua do máy chủ xác minh. Đơn thanh toán bằng ví có bút toán liên kết. Không tự gán các đơn khách vãng lai cho tài khoản dựa trên tên Locket.
 - Máy chủ chốt giá và mã giảm giá khi đặt đơn. Ví chỉ bị trừ sau khi khách xác nhận. Trạng thái thanh toán dựa trên chữ ký webhook hoặc đối soát với payOS. Kiểm tra thủ công khi số tiền chưa khớp. Không chuyển thêm tiền khi đơn đang được đối soát.
 - Khi đã thanh toán, khách có 10 giây trước khi trở về trang chủ và có thể chọn ở lại. Hỗ trợ kích hoạt Gold qua Zalo. API `locket-original-demo` chỉ tạo tham chiếu thử và không được dùng để kích hoạt.
+
+## Tự kích hoạt Locket Mod sau thanh toán
+
+Chỉ áp dụng cho đơn Mod mới khi bật tính năng. Gói năm gửi `months: 12`, gói trọn đời gửi `package: "lifetime"`. Gói thử vẫn qua Zalo. Giá bán hiện tại 5.000 ₫ và 10.000 ₫ thấp hơn giá CTV đã cung cấp 59.000 ₫ và 66.000 ₫. Kiểm tra giá trước khi bật.
+
+1. Áp dụng migration `20261214000100_mod_activation.sql` trước khi triển khai giao diện và các hàm `create-locket-order`, `payos-webhook`, `reconcile-payments`. Giữ cấu hình xác thực của từng hàm. Kiểm tra lịch đối soát đang chạy.
+2. Thu hồi khóa đã chia sẻ và lưu khóa thay thế trong Supabase Edge Function Secrets với tên `LOCKET_MOD_PROVIDER_API_KEY`. Chỉ đặt `LOCKET_MOD_AUTO_ACTIVATE=true` khi đã sẵn sàng chi tiền CTV. Tắt cờ sẽ tạm dừng cả hàng đợi, các đơn đã xếp hàng sẽ tiếp tục khi bật lại.
+3. Webhook, đối soát định kỳ và trang biên nhận cùng kiểm tra đơn đã trả tiền. Chỉ một tiến trình chuyển được đơn từ `queued` sang `sending`. Khi thành công, khách mở lại đường dẫn riêng `/o/<token>` để nhận hướng dẫn hoặc cấu hình DNS. Không chia sẻ đường dẫn này.
+4. Kiểm tra các đơn cần đối soát bằng truy vấn dưới đây. Đối chiếu với lịch sử CTV theo tài khoản, gói và thời gian trước khi xử lý thủ công. Mất phản hồi có thể xảy ra sau khi CTV đã trừ tiền. Không tự gửi lại yêu cầu kích hoạt.
+
+```sql
+select order_code, locket_handle, plan, mod_state, mod_started_at
+from public.locket_orders
+where mod_state = 'review'
+   or (mod_state = 'sending' and mod_started_at < now() - interval '1 minute');
+```

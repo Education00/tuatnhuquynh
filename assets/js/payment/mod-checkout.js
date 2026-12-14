@@ -171,11 +171,34 @@ export function openCheckout({
     panel.append(node('p', 'Vui lòng chuyển đúng số tiền và nội dung của đơn hàng.'))
     return clock
   }
-  function paid(order) {
+  function paid(order, attempts = 0) {
     page('VietQR', 'Thanh toán thành công')
     summary('@' + handle, 'Mã đơn ' + order.orderCode, price)
+    if (order.activation === 'ready') {
+      panel.append(node('p', 'Đã kích hoạt Locket Mod. Hãy giữ riêng liên kết cài đặt của bạn.'))
+      for (const [field, label] of [['dns_guide_url', 'Xem hướng dẫn DNS'], ['dns_install_url', 'Tải cấu hình DNS']]) {
+        const href = order.links?.[field]
+        if (!href?.startsWith('https://manhlocket.click/')) continue
+        const link = node('a', label, 'gold-primary gold-contact')
+        link.href = href
+        link.target = '_blank'
+        link.rel = 'noopener noreferrer'
+        panel.append(link)
+      }
+    } else if (['queued', 'sending'].includes(order.activation) && attempts < 10) {
+      panel.append(node('p', 'Đang kích hoạt Locket Mod. Bạn có thể mở lại liên kết đơn hàng để xem kết quả.'))
+      const current = epoch
+      timer = setTimeout(async () => {
+        if (!panel.isConnected || epoch !== current) return
+        const next = await orderApi({ action: 'read', token: savedOrder.token }).catch(() => null)
+        if (panel.isConnected && epoch === current) paid(next?.paid ? next : order, attempts + 1)
+      }, 3000)
+      return
+    } else if (order.activation) {
+      panel.append(node('p', 'Chưa xác nhận được kích hoạt. Vui lòng liên hệ hỗ trợ và không thanh toán lại.'))
+    }
     zaloContact('Nếu cần hỗ trợ, hãy gửi mã đơn và tên tài khoản Locket qua Zalo.')
-    showReceiptActions(panel, order.orderCode, new URL('/', storeOrigin).href)
+    if (!order.activation) showReceiptActions(panel, order.orderCode, new URL('/', storeOrigin).href)
   }
   function reviewNewOrder() {
     const url = new URL('/payment.html', storeOrigin)

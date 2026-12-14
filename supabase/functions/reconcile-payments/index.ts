@@ -1,3 +1,4 @@
+import { fulfillMod, modKey } from '../_shared/mod-activation.mjs'
 import { clients } from '../_shared/clients.ts'
 import { paymentTables, reconcile } from '../_shared/reconcile.ts'
 
@@ -16,6 +17,12 @@ Deno.serve(async (request) => {
       return reconcile(c, table, row.code)
     })
   )
+  if (modKey()) {
+    const due = await c.db.from('locket_orders').select('order_code')
+      .eq('mod_state', 'queued').not('paid_at', 'is', null).order('paid_at').limit(10)
+    if (due.error) return new Response(null, { status: 503 })
+    await Promise.all(due.data.map(row => fulfillMod(c.db, row.order_code)))
+  }
   const failed = results.filter((r) => r.status === 'rejected').length
   return Response.json({ checked: results.length, failed }, { status: failed ? 502 : 200 })
 })

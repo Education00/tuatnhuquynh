@@ -1,3 +1,4 @@
+import { fulfillMod } from '../_shared/mod-activation.mjs'
 import { clients } from '../_shared/clients.ts'
 import { paymentTables, reconcile } from '../_shared/reconcile.ts'
 import { verifiedWebhook } from '../_shared/payment-state.mjs'
@@ -36,6 +37,7 @@ Deno.serve(async (req) => {
         // A webhook can precede the create response or cover a partial transfer.
         await reconcile(c, table, row.order_code)
       }
+      if (table === 'locket_orders') await fulfillMod(c.db, row.order_code)
       break
     }
     return Response.json({ ok: true })

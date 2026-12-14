@@ -1,3 +1,4 @@
+import { fulfillMod, modKey } from '../_shared/mod-activation.mjs'
 import { reconcile } from '../_shared/reconcile.ts'
 import { buyerId, clients, site } from '../_shared/clients.ts'
 const production = 'https://www.huuanh.shop'
@@ -40,7 +41,7 @@ Deno.serve(async (req) => {
     const owner = creating ? await buyerId(req, c.db) : null
     if (creating) {
       const inserted = await table.upsert(
-        { user_id: owner, request_id: body.requestId, plan: body.plan, locket_handle: body.handle },
+        { ...(modKey() ? { mod_state: 'queued' } : {}), user_id: owner, request_id: body.requestId, plan: body.plan, locket_handle: body.handle },
         { onConflict: 'request_id', ignoreDuplicates: true }
       )
       if (inserted.error) throw inserted.error
@@ -58,6 +59,22 @@ Deno.serve(async (req) => {
     if (creating && o.user_id !== owner) return reply({ error: 'order_conflict' }, 409)
     if (action === 'begin') return reply({ orderCode: o.order_code, checkoutPath: '/o/' + o.checkout_token })
     const summary = { orderCode: o.order_code, amount: o.amount, plan: o.plan, handle: o.locket_handle }
+    async function paidReceipt() {
+      const paid = { ...summary, paid: true }
+      if (!byToken || !o.mod_state) return reply(paid)
+      if (o.mod_state === 'queued') {
+        await fulfillMod(c!.db, o.order_code)
+        const current = await find()
+        if (!current.data) return reply({ ...paid, activation: 'review' })
+        o = current.data
+      }
+      const stalled = o.mod_state === 'sending' && Date.now() - Date.parse(o.mod_started_at) > 60000
+      return reply({
+        ...paid,
+        activation: stalled ? 'review' : o.mod_state,
+        links: o.mod_state === 'ready' ? o.mod_links : undefined
+      })
+    }
     // checked_at is only a scheduler timestamp. It cannot distinguish a partial transfer
     // from an unpaid order, so never return a QR from that timestamp alone.
     if (!o.paid_at && o.payment_link_id && !o.closed_at) {
@@ -67,7 +84,7 @@ Deno.serve(async (req) => {
       if (current.error || !current.data) throw new Error('order_unavailable')
       o = current.data
     }
-    if (o.paid_at) return reply({ ...summary, paid: true })
+    if (o.paid_at) return await paidReceipt()
     if (o.expires_at && Date.parse(o.expires_at) <= Date.now()) return reply({ ...summary, expired: true })
     if (o.checkout_url && !o.transfer_details?.qr)
       return reply({ ...summary, checkoutUrl: o.checkout_url, expiresAt: o.expires_at })
@@ -91,7 +108,7 @@ Deno.serve(async (req) => {
         })
       } catch (issue) {
         const state = await reconcile(c, 'locket_orders', o.order_code)
-        if (state === 'paid') return reply({ ...summary, paid: true })
+        if (state === 'paid') return await paidReceipt()
         if (state === 'review') return reply({ ...summary, review: true })
         if (state === 'closed') return reply({ ...summary, expired: true })
         if (state === 'pending') {
