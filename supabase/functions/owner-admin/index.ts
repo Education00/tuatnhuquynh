@@ -1,3 +1,4 @@
+import { ownerLocket } from "../_shared/locket.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { checkModConnection } from "./mod-connection.mjs";
 import { verifiedSessionId, ownerAllowed } from "./gates.mjs";
@@ -10,7 +11,7 @@ const baseHeaders = {
   "Cache-Control": "private, no-store",
   "X-Content-Type-Options": "nosniff",
 };
-const actions = new Set(["admin_mod_preflight","admin_mod_connection","admin_snapshot","admin_users","admin_pricing","admin_credit","admin_wallet_state","admin_set_discount","admin_save_coupon","admin_deactivate_coupon"]);
+const actions = new Set(["admin_locket","admin_mod_preflight","admin_mod_connection","admin_snapshot","admin_users","admin_pricing","admin_credit","admin_wallet_state","admin_set_discount","admin_save_coupon","admin_deactivate_coupon"]);
 Deno.serve(async request => {
   const origin = request.headers.get("Origin");
   if (!origin || !allowedOrigins.has(origin)) {
@@ -35,16 +36,22 @@ Deno.serve(async request => {
     const sessionId=verifiedSessionId(token,user!.id);
     if (!sessionId) return reply({error:"not_found"},404);
     const {action,...payload}=body;
+    const locket = action === "admin_locket";
+    if (locket && origin !== "https://adminhuuanh.huuanh.shop") return reply({error:"invalid_request"},400);
     const preflight = action === "admin_mod_preflight";
     const checkingMod = preflight || action === "admin_mod_connection";
     if (checkingMod && (origin !== "https://adminhuuanh.huuanh.shop" || Object.keys(payload).length))
       return reply({error:"invalid_request"},400);
     // Reuse the existing read-only RPC to revalidate the current owner session.
     const {data,error:operationError}=await db.rpc("owner_admin_op",{
-      p_actor:user!.id,p_action:checkingMod ? "admin_snapshot" : action,p_data:payload,p_session_id:sessionId
+      p_actor:user!.id,p_action:checkingMod || locket ? "admin_snapshot" : action,p_data:locket ? {} : payload,p_session_id:sessionId
     });
     if(operationError) return reply({error:"unavailable"},503);
     if(data?.error==="forbidden") return reply({error:"not_found"},404);
+    if (locket) {
+      if (data?.error || data?.capabilities?.write !== true) return reply({error:"not_found"},404);
+      return reply(await ownerLocket(payload, Deno.env.get("LOCKET_MXH1S_API_KEY")));
+    }
     if (checkingMod) {
       if (data?.error || data?.capabilities?.write !== true) return reply({error:"not_found"},404);
       const connection = await checkModConnection((name: string) => Deno.env.get(name));

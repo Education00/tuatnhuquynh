@@ -17,6 +17,7 @@ test('owner-admin binds CORS to each request and checks the verified actor', asy
   const source = readFileSync('supabase/functions/owner-admin/index.ts', 'utf8').replace(/^import .*;$/gm, '')
   vm.runInNewContext(stripTypeScriptTypes(source), {
     Response,
+    ownerLocket: async ({operation}) => ({result: operation}),
     checkModConnection: (read) => checkModConnection(read, async () => {
       connections++
       return Response.json({ privateInfo: 'ignored' })
@@ -90,6 +91,9 @@ test('owner-admin binds CORS to each request and checks the verified actor', asy
   assert.equal((await invoke(www, 'POST', true, check)).status, 400)
   assert.equal((await invoke(admin, 'POST', true, { ...check, url: 'https://invalid.invalid' })).status, 400)
   canWrite = false
+  const locket = { action: "admin_locket", operation: "balance" }
+  assert.equal((await invoke(admin, "POST", true, locket)).status, 404)
+  assert.equal((await invoke(www, "POST", true, locket)).status, 400)
   assert.equal((await invoke(admin, 'POST', true, check)).status, 404)
   assert.equal((await invoke(admin, 'POST', true, preflight)).status, 404)
   assert.equal((await invoke(www, 'POST', true, preflight)).status, 400)
@@ -97,6 +101,8 @@ test('owner-admin binds CORS to each request and checks the verified actor', asy
   assert.equal((await invoke(admin, 'POST', true, { ...preflight, handle: 'fixture' })).status, 400)
   assert.equal(connections, 0)
   canWrite = true
+  assert.deepEqual(await (await invoke(admin, "POST", true, locket)).json(), {result: "balance"})
+  assert.equal(calls.at(-1).p_action, "admin_snapshot")
   const response = await invoke(admin, 'POST', true, check)
   assert.equal(calls.at(-1).p_action, 'admin_snapshot')
   assert.equal(calls.at(-1).p_session_id, session)

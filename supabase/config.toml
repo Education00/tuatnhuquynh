@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.reconcile-payments]
 verify_jwt = false
+
+[functions.locket-webhook]
+verify_jwt = false

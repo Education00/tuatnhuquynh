@@ -500,6 +500,91 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     return card
   }
 
+  function locketCard() {
+    const card = section('LOCKETMXH1S · API v1', 'Thao tác trực tiếp trên tài khoản đại lý. Đơn ở đây không tự cập nhật thanh toán của cửa hàng.')
+    const operations = [
+      ['health', 'Kiểm tra dịch vụ'], ['me', 'Tài khoản đại lý'], ['balance', 'Số dư'],
+      ['plans', 'Bảng giá'], ['lookup', 'Tra cứu Locket', 'q'],
+      ['voucher', 'Kiểm tra mã giảm giá', 'plan_code voucher_code'],
+      ['list', 'Danh sách đơn', 'q? status? sort? page? limit?'],
+      ['order', 'Chi tiết đơn', 'orderCode'], ['status', 'Trạng thái VIP', 'uid'],
+      ['create', 'Kích hoạt gói', 'locket_uid plan_code voucher_code? note? requestId'],
+      ['renew', 'Gia hạn gói', 'orderCode plan_code? voucher_code? note? requestId'],
+      ['profile', 'Hồ sơ DNS', 'orderCode'], ['install', 'Trang cài đặt', 'orderCode'],
+      ['mobileconfig', 'Tải cấu hình', 'orderCode'], ['free', 'Cấu hình miễn phí'],
+      ['banks', 'Ngân hàng'], ['deposits', 'Lịch sử nạp tiền'],
+      ['invoice', 'Tạo hóa đơn VietQR', 'locket_uid plan_code voucher_code? bank_id?'],
+      ['invoiceDetail', 'Tra cứu hóa đơn', 'invoiceCode']
+    ]
+    const labels = {
+      q: 'Từ khóa', plan_code: 'Mã gói', voucher_code: 'Mã giảm giá', orderCode: 'Mã đơn',
+      uid: 'UID', locket_uid: 'UID, tên hoặc liên kết Locket', note: 'Ghi chú', bank_id: 'ID ngân hàng',
+      invoiceCode: 'Mã hóa đơn', page: 'Trang', limit: 'Số dòng (1–50)', status: 'Trạng thái',
+      sort: 'Sắp xếp', requestId: 'Mã yêu cầu duy nhất (dùng lại khi thử lại cùng đơn)'
+    }
+    const select = choice(operations)
+    const form = el('form')
+    const msg = status()
+    const output = el('pre')
+    output.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto'
+    const run = button('Thực hiện')
+    run.type = 'submit'
+    card.append(field('Chức năng', select), form, msg, output)
+    function render() {
+      form.replaceChildren()
+      output.replaceChildren()
+      msg.textContent = ''
+      const [, , spec = ''] = operations[select.selectedIndex]
+      for (const item of spec.split(' ').filter(Boolean)) {
+        const name = item.replace('?', '')
+        const node = input('text', { name, maxlength: 1024, autocomplete: 'off' })
+        node.required = !item.endsWith('?')
+        if (name === 'requestId') node.value = idempotencyId()
+        form.append(field(labels[name] + (node.required ? ' *' : ''), node))
+      }
+      form.append(run)
+    }
+    select.onchange = render
+    render()
+    form.onsubmit = (event) => {
+      event.preventDefault()
+      perform(run, msg, async () => {
+        const operation = select.value
+        const { requestId, ...fields } = Object.fromEntries(new FormData(form))
+        const changes = ['create', 'renew', 'invoice'].includes(operation)
+        select.disabled = true
+        try {
+          if (changes && !(await confirmAction(root, operations[select.selectedIndex][1],
+            (requestId ? 'Thao tác có thể trừ số dư đại lý. ' : '') +
+            'Kiểm tra thông tin trước khi gửi.\n' + Object.entries(fields).filter(([, v]) => v)
+              .map(([k, v]) => labels[k] + ': ' + v).join('\n'), 'Xác nhận'))) return
+          if (!card.isConnected || ended) return
+          output.replaceChildren()
+          msg.textContent = 'Đang gửi yêu cầu…'
+          const data = await request('admin_locket', { operation, fields, requestId })
+          if (data.issue) {
+            msg.textContent = data.issue === 'missing_key' ? 'Chưa cấu hình khóa LOCKETMXH1S.' :
+              'Chưa xác nhận được kết quả. ' + (data.status ? 'HTTP ' + data.status + '. ' : '') +
+              (changes ? 'Kiểm tra lịch sử trước khi thử lại.' : 'Kiểm tra thông tin và kết nối.')
+            return
+          }
+          msg.textContent = 'Đã nhận kết quả.'
+          if (data.link) {
+            const a = el('a', '', 'Mở trên LOCKETMXH1S')
+            a.href = data.link
+            a.target = '_blank'
+            a.rel = 'noopener noreferrer'
+            output.append(a)
+          } else output.textContent = JSON.stringify(data.result, null, 2)
+          if (requestId) form.elements.namedItem('requestId').value = idempotencyId()
+        } finally {
+          select.disabled = false
+        }
+      })
+    }
+    return card
+  }
+
   function showSecurity() {
     const access = section('Quyền của phiên hiện tại', email)
     access.append(
@@ -510,7 +595,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
       )
     )
     if (standalone && location.origin === 'https://adminhuuanh.huuanh.shop' && ownerWrite(snapshot))
-      pane.append(modTestCard(), modConnectionCard())
+      pane.append(modTestCard(), modConnectionCard(), locketCard())
     pane.append(access)
     if (Array.isArray(snapshot.audit)) {
       const audit = section('Lịch sử thao tác', 'Các thay đổi gần đây trong khu quản trị')

@@ -59,6 +59,9 @@ def fixture(route):
         assert set(req.headers) & {'x-supabase-api-version'} == set()
         action = body['action']
         actions.append(action)
+        if action == 'admin_locket':
+            assert write and body['operation'] == 'lookup' and body['fields'] == {'q':'sample'}
+            return route.fulfill(json={'result':{'username':'sample'}}, headers=headers)
         if action == 'admin_mod_preflight':
             assert write and body == {'action': action}
             return route.fulfill(json={'connection':connection, 'paymentConfigured': True,
@@ -124,6 +127,18 @@ with sync_playwright() as pw:
         expect(card).not_to_contain_text('DO_NOT_RENDER')
         fits()
     assert actions[1:] == ['admin_mod_connection'] * 4
+    page.get_by_role('combobox', name='Chức năng').select_option('lookup')
+    page.get_by_label('Từ khóa *').fill('sample')
+    click('Thực hiện')
+    expect(page.locator('pre')).to_contain_text('sample')
+    assert actions.count('admin_locket') == 1
+    page.get_by_role('combobox', name='Chức năng').select_option('create')
+    page.locator('input[name=locket_uid]').fill('sample')
+    page.locator('input[name=plan_code]').fill('full_30d')
+    click('Thực hiện')
+    page.locator('.ha-admin-confirm').get_by_text('Hủy').click()
+    expect(page.locator('.ha-admin-confirm')).to_have_count(0)
+    assert actions.count('admin_locket') == 1
     assert 'admin_mod_preflight' not in actions
     test_box = page.locator('.ha-mod-test')
     for width, connection in [(320, 'responded'), (390, 'rejected'), (1360, 'responded')]:

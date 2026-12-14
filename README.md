@@ -59,3 +59,36 @@ Kiểm thử trình duyệt dùng bản SDK cục bộ và mô phỏng toàn b�
 - Đơn tạo khi đăng nhập được gắn với người mua do máy chủ xác minh. Đơn thanh toán bằng ví có bút toán liên kết. Không tự gán các đơn khách vãng lai cho tài khoản dựa trên tên Locket.
 - Máy chủ chốt giá và mã giảm giá khi đặt đơn. Ví chỉ bị trừ sau khi khách xác nhận. Trạng thái thanh toán dựa trên chữ ký webhook hoặc đối soát với payOS. Kiểm tra thủ công khi số tiền chưa khớp. Không chuyển thêm tiền khi đơn đang được đối soát.
 - Khi đã thanh toán, khách có 10 giây trước khi trở về trang chủ và có thể chọn ở lại. Hỗ trợ kích hoạt Gold qua Zalo. API `locket-original-demo` chỉ tạo tham chiếu thử và không được dùng để kích hoạt.
+
+## API đại lý LOCKETMXH1S
+
+Theo [OpenAPI v1.0.0](https://locket.mxh1s.vn/api/v1/openapi.json), mô-đun
+`supabase/functions/_shared/locket.mjs` hỗ trợ 21 thao tác. Tại
+`adminhuuanh.huuanh.shop/quan-tri/`, mở **Bảo mật → LOCKETMXH1S** bằng
+phiên chủ cửa hàng có quyền cập nhật. Chọn chức năng và nhập các trường có dấu *.
+Ba chức năng cài đặt và tải cấu hình trả liên kết trực tiếp đến nhà cung cấp.
+
+1. Áp dụng migration `20261214090000_locket_webhook_events.sql` trên đúng dự án.
+2. Trong Supabase Edge Functions Secrets, đặt `LOCKET_MXH1S_API_KEY` và
+   `LOCKET_MXH1S_PARTNER_KEY` theo thông tin đại lý. Khóa thứ hai là partner_key ký webhook.
+   Không dùng khóa của ManhLocket hoặc payOS.
+3. Triển khai `supabase functions deploy owner-admin` và
+   `supabase functions deploy locket-webhook`, sau đó phát hành giao diện.
+4. Đặt callback tại nhà cung cấp về
+   `https://<project-ref>.supabase.co/functions/v1/locket-webhook`.
+   Hàm kiểm tra HMAC-SHA256 trên nội dung gốc và ghi mỗi nội dung hợp lệ một lần
+   vào `locket_webhook_events`. Chỉ máy chủ được truy cập bảng. Dữ liệu có thể
+   chứa thông tin khách hàng, cần xóa theo thời hạn lưu trữ của cửa hàng.
+5. Kiểm tra dịch vụ và bảng giá trước, sau đó thử số dư để xác nhận khóa.
+   Tạo đơn và gia hạn có thể trừ tiền đại lý. Nếu mất phản hồi, kiểm tra danh sách
+   đơn trước khi thử lại. Giữ nguyên mã yêu cầu và nội dung khi thử lại trong
+   10 phút. Khi đổi chức năng hoặc tải lại trang, biểu mẫu tạo mã mới.
+   Hóa đơn VietQR không có cam kết chống trùng tương tự.
+
+Chỉ dùng `callLocket({ operation: 'settings', fields: { allowed_ips, callback_url } }, key)`
+và `callLocket({ operation: 'reset' }, key)` trong mã máy chủ tin cậy. Đổi khóa
+sẽ vô hiệu hóa khóa cũ, cần lưu `token` mới vào Supabase Secrets ngay và không ghi log.
+Giao diện quản trị chặn cả hai lệnh. Đơn đại lý và hóa đơn VietQR độc lập với
+đơn tại cửa hàng. Webhook không thay đổi số dư ví, trạng thái payOS hay tự kích hoạt Gold.
+
+Kiểm thử ngoại tuyến bằng `node --test tests/*.test.mjs` và `python3 tests/test_admin.py`.
