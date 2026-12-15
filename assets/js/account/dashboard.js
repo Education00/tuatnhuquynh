@@ -19,6 +19,11 @@ export function setupDashboard(state, { signOut, explain, prepareAvatar, initial
     haSigningOut = false,
     haIntro,
     haEntrance
+  const historyField = 'haAccountView'
+  const historyKey = crypto.randomUUID()
+  const viewEntries = new Map()
+  let viewDepth = 0
+  let historyReady = false
   const haEase = 'cubic-bezier(.22,.78,.28,1)'
   const haMotion = (el) => !reduceMotion.matches && typeof el.animate === 'function'
   const haText = (sel, val) =>
@@ -80,8 +85,12 @@ export function setupDashboard(state, { signOut, explain, prepareAvatar, initial
     haText('[data-wallet-balance]', 'Đang tải…')
     $('#wallet-history').replaceChildren()
     $('#wallet-message').textContent = ''
-    renderHaView(initialView)
-    if (initialView !== 'wallet') loadWallet(false)
+    const entry = currentViewEntry()
+    const start = entry?.view || initialView
+    viewDepth = entry?.depth ?? 0
+    historyReady = Boolean(entry)
+    renderHaView(start)
+    if (start !== 'wallet') loadWallet(false)
   }
   function renderHaView(next) {
     for (const el of haViews) el.hidden = el.dataset.view !== next
@@ -92,14 +101,64 @@ export function setupDashboard(state, { signOut, explain, prepareAvatar, initial
     haBack.hidden = next === 'home'
     haLogout.hidden = next !== 'home'
   }
+  function currentViewEntry(historyState = history.state) {
+    const entry = historyState?.[historyField]
+    return entry?.key === historyKey && haViews.some(el => el.dataset.view === entry.view) ? entry : null
+  }
+  function storeViewEntry(method, view, depth) {
+    history[method]({ ...history.state, [historyField]: { key: historyKey, view, depth } }, '')
+  }
+  // Give native Safari Back/Forward an entry for each in-page view. The URL and auth callback stay unchanged.
+  function openHa(next, trigger, keyboard) {
+    if (state.busy || state.stage !== 'profile' || next === haView ||
+        !haViews.some(el => el.dataset.view === next)) return
+    const previous = { view: haView, scroll: window.scrollY, trigger }
+    try {
+      if (!historyReady) {
+        storeViewEntry('replaceState', haView, viewDepth)
+        historyReady = true
+      }
+      storeViewEntry('pushState', next, viewDepth + 1)
+      history.scrollRestoration = 'manual'
+      viewEntries.set(viewDepth, previous)
+      viewDepth++
+      viewEntries.set(viewDepth, { view: next, scroll: 0 })
+    } catch {
+      haHistory.push(previous)
+    }
+    goHa(next, trigger, false, keyboard)
+  }
+  let backByKeyboard = false
+  function backHa(trigger, keyboard) {
+    if (state.busy || state.stage !== 'profile') return
+    if (haHistory.length) {
+      const previous = haHistory.pop()
+      goHa(previous.view, trigger, true, keyboard, previous)
+    } else if (currentViewEntry()?.depth > 0) {
+      backByKeyboard = keyboard
+      history.back()
+    } else goHa('home', trigger, true, keyboard)
+  }
+  window.addEventListener('popstate', (event) => {
+    if (state.stage !== 'profile') return
+    const entry = currentViewEntry(event.state)
+    if (!entry) return
+    const backward = entry.depth < viewDepth
+    const keyboard = backByKeyboard
+    backByKeyboard = false
+    const leaving = viewEntries.get(viewDepth)
+    viewEntries.set(viewDepth, { ...leaving, view: haView, scroll: window.scrollY })
+    viewDepth = entry.depth
+    haHistory = []
+    if (haDialog.open && !haSigningOut) haDialog.close()
+    goHa(entry.view, null, backward, keyboard, viewEntries.get(entry.depth))
+  })
   // Touch navigation swaps content immediately. Only the incoming view moves.
-  function goHa(next, trigger, backward = false, keyboard = false) {
+  function goHa(next, trigger, backward = false, keyboard = false, previous = null) {
     const incoming = haViews.find((el) => el.dataset.view === next)
-    if (state.busy || state.stage !== 'profile' || next === haView || !incoming) return
-    const previous = backward ? haHistory.pop() : null
-    if (!backward) haHistory.push({ view: haView, scroll: window.scrollY, trigger })
+    if (!incoming || next === haView) return
     haEntrance?.cancel()
-    if (!keyboard) trigger.blur()
+    if (!keyboard) trigger?.blur()
     renderHaView(next)
     window.scrollTo({ top: previous?.scroll || 0, left: 0, behavior: 'instant' })
     if (keyboard) {
@@ -194,8 +253,8 @@ export function setupDashboard(state, { signOut, explain, prepareAvatar, initial
     if (!button) return
     const keyboard = e.detail === 0
     document.documentElement.dataset.haInput = keyboard ? 'keyboard' : 'pointer'
-    if (button === haBack) goHa(haHistory.at(-1)?.view || 'home', button, true, keyboard)
-    else if (button.dataset.go) goHa(button.dataset.go, button, false, keyboard)
+    if (button === haBack) backHa(button, keyboard)
+    else if (button.dataset.go) openHa(button.dataset.go, button, keyboard)
     else if (button.dataset.info) openHaInfo(button.dataset.info)
   })
   $('#info-close').onclick = $('#logout-cancel').onclick = closeHaInfo
