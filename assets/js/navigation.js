@@ -42,6 +42,7 @@ function installCompactShopMenu() {
   let reveals = []
   let menuAnimation
   let closing = false
+  let openedByKeyboard = false
   function pop(opening) {
     if (reduceMotion.matches || typeof menu.animate !== 'function') return
     const collapsed = { opacity: 0, transform: 'translateY(-5px) scale(.974)' }
@@ -54,7 +55,10 @@ function installCompactShopMenu() {
     return menuAnimation
   }
   toggle.onclick = (event) => {
-    if (menu.open && !closing) { closeShopMenu(); return }
+    const keyboard = event.detail === 0
+    if (menu.open && !closing) { closeShopMenu(undefined, keyboard); return }
+    openedByKeyboard = keyboard
+    if (!keyboard) toggle.blur()
     closing = false
     menuAnimation?.cancel()
     const section = location.pathname + location.hash
@@ -68,7 +72,7 @@ function installCompactShopMenu() {
     toggle.setAttribute('aria-expanded', 'true')
     toggle.setAttribute('aria-label', 'Đóng menu')
     if (!menu.open) menu.show()
-    if (event.detail === 0) {
+    if (keyboard) {
       (menu.querySelector('nav a[aria-current]') || menu.querySelector('nav a'))?.focus({ preventScroll: true })
     }
     pop(true)
@@ -83,7 +87,7 @@ function installCompactShopMenu() {
     }
   }
 
-  async function closeShopMenu(destination, restoreFocus = true) {
+  async function closeShopMenu(destination, restoreFocus = openedByKeyboard) {
     if (!menu.open || closing) return
     closing = true
     toggle.setAttribute('aria-expanded', 'false')
@@ -103,6 +107,7 @@ function installCompactShopMenu() {
     reveals = []
     animation?.cancel()
     if (restoreFocus && !destination) toggle.focus({ preventScroll: true })
+    else if (document.activeElement === toggle) toggle.blur()
     if (destination && !visitWithinHome(destination)) location.assign(destination)
   }
   menu.addEventListener('cancel', (event) => {
@@ -124,7 +129,7 @@ function installCompactShopMenu() {
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && menu.open) {
       event.preventDefault()
-      closeShopMenu()
+      closeShopMenu(undefined, true)
     }
   })
   document.addEventListener('pointerdown', (event) => {
