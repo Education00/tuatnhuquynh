@@ -39,8 +39,11 @@ Deno.serve(async (req) => {
     if (trial) {
       if (typeof body.trialToken !== 'string' || !uuid.test(body.trialToken))
         return reply({ error: 'invalid_trial_token' }, 400)
-      const result = await trialMod(shopDatabase(), body.trialToken, body.handle, providerKey(), fetch, action === 'trial_receipt')
-      return reply(result, result.error ? 409 : 200)
+      const db = shopDatabase()
+      // A stale optional login must never prevent a guest from using a private receipt.
+      const account = await buyerId(req, db).catch(() => null)
+      const result = await trialMod(db, body.trialToken, body.handle, providerKey(), fetch, action === 'trial_receipt', account)
+      return reply(result, 'error' in result ? 409 : 200)
     }
     const c = clients()
     if (!c) return reply({ error: 'payments_unconfigured' }, 503)

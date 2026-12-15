@@ -121,10 +121,11 @@ function dnsLinks(data, key) {
 }
 
 // Called only after the private receipt and the active UID have both been checked.
-export async function recoverMod(profile, key, send = fetch) {
+export async function recoverMod(profile, key, send = fetch, latestEnd = Infinity) {
   const target = normalizeTarget(profile.username)
   const data = await request('lookup', key, { target }, send)
   if (data.uid !== profile.uid || data.has_gold !== true || !(Date.parse(data.expires_at) > Date.now()))
     throw Error('inactive_profile')
+  if (Date.parse(data.expires_at) > latestEnd) throw Error('trial_mismatch')
   return dnsLinks(data, key)
 }

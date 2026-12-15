@@ -130,3 +130,4 @@ html:has(#mod-dialog[open]) {overflow:hidden}
 @media(max-height:650px) {
   #mod-dialog .md-toast {display:none}
 }
+#mod-dialog .md-save {display:block;margin:10px auto 0;font-size:13px;color:var(--md-gray)}

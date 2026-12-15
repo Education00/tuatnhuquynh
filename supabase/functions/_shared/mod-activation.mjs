@@ -39,19 +39,46 @@ export async function fulfillMod(db, code, key = modKey(), send = fetch) {
   if (saved.error) throw saved.error
 }
 
-export async function trialMod(db, trialToken, handle, key, send = fetch, readOnly = false) {
+/** @param {string | null} [accountId] Verified by Supabase Auth, never from the request body. */
+export async function trialMod(db, trialToken, handle, key, send = fetch, readOnly = false, accountId = null) {
   if (!trialToken || !key) throw Error('not_configured')
   const profile = await lookupMod(handle, key, send)
   const trials = () => db.from('mod_trials')
   const active = profile.membership === 'Gold' && Date.parse(profile.expiresAt) > Date.now()
   const existing = async () => {
-    const { data, error } = await trials().select('links,created_at,expires_at')
-      .eq('uid', profile.uid).eq('trial_token', trialToken).maybeSingle()
+    const denied = active ? { error: 'trial_active', expiresAt: profile.expiresAt } : { error: 'trial_unavailable' }
+    const { data, error } = await trials()
+      .select('trial_token,owner_id,receipt_account_id,links,created_at,expires_at,recovery_pending')
+      .eq('uid', profile.uid).maybeSingle()
     if (error) throw error
-    const end = data?.expires_at ? Date.parse(data.expires_at) : Date.parse(data?.created_at) + 3 * 86400000
-    if (data?.links && Date.now() < end)
-      return { links: data.links, expiresAt: data.expires_at ?? new Date(end).toISOString() }
-    return active ? { error: 'trial_active', expiresAt: profile.expiresAt } : { error: 'trial_unavailable' }
+    if (!data || data.recovery_pending) return denied
+    const hasToken = data.trial_token === trialToken
+    const hasAccount = accountId && (data.owner_id === accountId || data.receipt_account_id === accountId)
+    if (!hasToken && !hasAccount) return denied
+    const end = data.expires_at ? Date.parse(data.expires_at) : Date.parse(data.created_at) + 3 * 86400000
+    if (!(end > Date.now())) return denied
+
+    // If the first response was lost, restore from a matching active profile.
+    // Never replay /trial or fetch a later paid package with an older receipt.
+    let links = data.links
+    if (!links) {
+      if (!active || Date.parse(profile.expiresAt) > end + 60000) return denied
+      links = await recoverMod(profile, key, send, end + 60000)
+      const saved = await trials().update({ links, expires_at: profile.expiresAt })
+        .eq('uid', profile.uid).is('links', null)
+      if (saved.error) throw saved.error
+    }
+
+    // A verified receipt may be linked once. Neither a handle nor a newly
+    // generated token can take ownership, even in two concurrent browsers.
+    if (hasToken && accountId && !data.receipt_account_id) {
+      const bound = await trials().update({ receipt_account_id: accountId })
+        .eq('uid', profile.uid).eq('trial_token', trialToken).is('receipt_account_id', null)
+      if (bound.error) throw bound.error
+    }
+    const expiresAt = !data.links ? profile.expiresAt : data.expires_at ?? new Date(end).toISOString()
+    // Do not turn an account-only lookup into a persistent guest credential.
+    return { links, expiresAt, ...(!hasToken && { accountReceipt: true }) }
   }
   if (readOnly) return existing()
   const save = async links => {
@@ -82,7 +109,7 @@ export async function trialMod(db, trialToken, handle, key, send = fetch, readOn
     return { links, expiresAt: profile.expiresAt, source, issue }
   }
   if (active || profile.trialEligible !== true) return existing()
-  const claim = await trials().insert({ uid: profile.uid, trial_token: trialToken })
+  const claim = await trials().insert({ uid: profile.uid, trial_token: trialToken, receipt_account_id: accountId })
   if (claim.error?.code === '23505') return existing()
   if (claim.error) throw claim.error
   const links = await issueMod(profile, 'trial', key, send, 'Thu 3 ngay')

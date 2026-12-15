@@ -25,18 +25,23 @@ function loadSupabase() {
   return sdkReady
 }
 
+async function accountAccess(optional) {
+  const login = await storeSession(true, optional ? 1800 : undefined)
+  if (!login.legacy || !login.signedIn) return login.access
+  await loadSupabase()
+  const { client, unwrap } = await import('./account/client.js')
+  const { session } = unwrap(await client.auth.getSession())
+  if (!session?.access_token) throw Object.assign(new Error('session_expired'), { code: 'session_expired' })
+  return session.access_token
+}
+
 export async function shopRequest(path, body) {
   const headers = { Authorization: 'Bearer ' + key, apikey: key, 'Content-Type': 'application/json' }
-  // Refresh an existing login before creating a linked order. Guests can still buy.
-  if (body.action === 'begin') {
-    const login = await storeSession(true)
-    if (login.legacy && login.signedIn) {
-      await loadSupabase()
-      const { client, unwrap } = await import('./account/client.js')
-      const { session } = unwrap(await client.auth.getSession())
-      if (!session?.access_token) throw Object.assign(new Error('session_expired'), { code: 'session_expired' })
-      headers['X-Account-Token'] = session.access_token
-    } else if (login.access) headers['X-Account-Token'] = login.access
+  const trial = body.action === 'trial' || body.action === 'trial_receipt'
+  if (body.action === 'begin' || trial) {
+    // A blocked account iframe or expired login must not stop free guest checkout.
+    const access = trial ? await accountAccess(true).catch(() => null) : await accountAccess(false)
+    if (access) headers['X-Account-Token'] = access
   }
   return fetch(apiRoot + path, {
     method: 'POST',

@@ -81,6 +81,87 @@ test('trial uses free endpoint once and receipt remains private to the guest tok
   assert.equal(calls, 1)
 })
 
+function activeTrial(overrides = {}) {
+  const expiresAt = new Date(Date.now() + 3600000).toISOString()
+  const row = {
+    uid: profile.uid, trial_token: 'original', receipt_account_id: 'buyer', owner_id: null,
+    recovery_pending: false, created_at: new Date().toISOString(), expires_at: expiresAt,
+    links, ...overrides
+  }
+  const db = { from(table) {
+    assert.equal(table, 'mod_trials')
+    const filters = []
+    return {
+      select() { return this },
+      update(patch) { this.patch = patch; return this },
+      eq(k, v) { filters.push(() => row[k] === v); return this },
+      is(k, v) { return this.eq(k, v) },
+      gt(k, v) { filters.push(() => row[k] > v); return this },
+      maybeSingle() {
+        if (!filters.every(match => match())) return { data: null }
+        Object.assign(row, this.patch)
+        return { data: { ...row } }
+      },
+      then(resolve) { resolve(this.maybeSingle()) }
+    }
+  } }
+  const calls = []
+  const send = async url => {
+    calls.push(url.split('/').pop())
+    assert.ok(url.endsWith('/lookup'))
+    return Response.json({ ...profile, has_gold: true, trial_eligible: false, expires_at: expiresAt, ...links })
+  }
+  const read = (token, account, readOnly = true) => trialMod(db, token, 'tester', 'key', send, readOnly, account)
+  return { row, read, calls }
+}
+
+test('an active receipt follows the verified buyer across browsers without replacing the guest token', async () => {
+  const { read, row, calls } = activeTrial()
+  for (const readOnly of [true, false]) {
+    assert.deepEqual((await read('fresh', 'buyer', readOnly)).links, links)
+    assert.equal((await read('fresh', 'stranger', readOnly)).links, undefined)
+    assert.equal((await read('fresh', null, readOnly)).links, undefined)
+  }
+  assert.deepEqual((await read('original', null)).links, links)
+  assert.deepEqual((await read('original', 'stranger')).links, links)
+  assert.equal(row.receipt_account_id, 'buyer')
+  assert.equal(row.trial_token, 'original')
+  assert.ok(calls.every(call => call === 'lookup'))
+
+  const legacy = activeTrial({ trial_token: null, receipt_account_id: null, owner_id: 'buyer' })
+  assert.deepEqual((await legacy.read('fresh', 'buyer')).links, links)
+  assert.equal((await legacy.read('fresh', 'stranger')).links, undefined)
+  assert.equal((await legacy.read('fresh', null)).links, undefined)
+})
+
+test('a guessed username cannot claim an unbound receipt or retrieve a different UID', async () => {
+  const guest = activeTrial({ receipt_account_id: null })
+  assert.equal((await guest.read('fresh', 'stranger', false)).links, undefined)
+  assert.equal(guest.row.receipt_account_id, null)
+  assert.deepEqual((await guest.read('original', null)).links, links)
+  assert.equal(guest.row.receipt_account_id, null)
+  assert.deepEqual((await guest.read('original', 'buyer')).links, links)
+  assert.equal(guest.row.receipt_account_id, 'buyer')
+  assert.equal((await guest.read('fresh', 'buyer')).accountReceipt, true)
+  assert.equal((await guest.read('fresh', 'stranger')).links, undefined)
+  const changed = activeTrial({ uid: 'another-uid' })
+  assert.equal((await changed.read('original', 'buyer')).links, undefined)
+})
+
+test('a matching receipt can recover missing links by lookup alone within its own expiry', async () => {
+  const { read, row, calls } = activeTrial({ links: null })
+  assert.equal((await read('fresh', 'stranger')).links, undefined)
+  assert.equal(row.links, null)
+  assert.deepEqual((await read('original', null)).links, links)
+  assert.deepEqual(row.links, links)
+  assert.ok(calls.every(call => call === 'lookup'))
+  for (const saved of [links, null]) {
+    const expired = activeTrial({ links: saved, expires_at: new Date(Date.now() - 60000).toISOString() })
+    assert.equal((await expired.read('original', 'buyer')).links, undefined)
+    assert.deepEqual(expired.row.links, saved)
+  }
+})
+
 test('Concurrent receipt, webhook and scheduler claim once even on lost response', async () => {
   for (const lost of [false, true]) {
     const row = { ...order, order_code: 42, mod_state: 'queued' }

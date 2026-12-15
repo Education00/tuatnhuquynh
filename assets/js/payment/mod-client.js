@@ -1,4 +1,4 @@
-import { shopRequest } from '../shop-api.js'
+import { shopRequest } from '../shop-api.js?v=restore1'
 
 export const paymentOrigin = ['www.huuanh.shop', 'huuanh.shop'].includes(location.hostname)
   ? 'https://payment.huuanh.shop' : location.origin
@@ -74,12 +74,17 @@ export function trialSession(handle, direct) {
     read() {
       return orderApi({ action: 'trial_receipt', handle, trialToken })
     },
-    async submit() {
-      if (!restoring) {
+    receiptUrl() {
+      const url = new URL('/payment.html?plan=trial', location.origin)
+      url.hash = new URLSearchParams({ handle, receipt: trialToken })
+      return url.href
+    },
+    async submit(readOnly = restoring) {
+      if (!readOnly) {
         try { sessionStorage.setItem(storageKey, trialToken) } catch { /* Storage is optional. */ }
       }
-      const result = await orderApi({ action: restoring ? 'trial_receipt' : 'trial', handle, trialToken })
-      remember(result.expiresAt)
+      const result = await orderApi({ action: readOnly ? 'trial_receipt' : 'trial', handle, trialToken })
+      if (!result.accountReceipt) remember(result.expiresAt)
       return result
     }
   }

@@ -1,7 +1,7 @@
 import { money } from '../format.js'
-import { lookupLocketProfile } from '../locket-lookup.js'
+import { lookupLocketProfile } from '../locket-lookup.js?v=restore1'
 import { paymentPlans } from './mod-plans.js'
-import { orderApi, trialSession, checkoutTokenPattern, paymentOrigin } from './mod-client.js'
+import { orderApi, trialSession, checkoutTokenPattern, paymentOrigin } from './mod-client.js?v=restore1'
 
 const day = new Intl.DateTimeFormat('vi-VN', {timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric'})
 function el(tag, cls, text) {
@@ -119,9 +119,14 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
 
   async function confirmProfile(profile) {
     const session = trial && trialSession(handle, direct)
-    if (session?.restoring) {
-      await submitTrial(session)
-      return
+    if (trial) {
+      trialWatch?.abort()
+      trialWatch = new AbortController()
+      session.watch(trialWatch.signal, () => confirmProfile(profile))
+      if (session.restoring || (profile.membership === 'Gold' && Date.parse(profile.expiresAt) > Date.now())) {
+        await submitTrial(session, true)
+        return
+      }
     }
     screen('Xác nhận tài khoản')
     const current = view
@@ -155,11 +160,6 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     box.append(identity, button('Không phải bạn? Đổi tài khoản', () => enter(''), 'md-change'), description)
     card.append(box, status)
     if (trial) {
-      trialWatch = new AbortController()
-      session.watch(trialWatch.signal, () => {
-        trialWatch.abort()
-        confirmProfile(profile)
-      })
       const submit = button('Xác nhận dùng thử 0đ', () => submitTrial(session))
       card.append(submit)
       return
@@ -222,22 +222,23 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     card.append(create)
   }
 
-  async function submitTrial(session) {
-    screen(session.restoring ? 'Đang tải liên kết DNS…' : 'Đang kích hoạt…')
+  async function submitTrial(session, readOnly = false) {
+    screen(readOnly ? 'Đang tải liên kết DNS…' : 'Đang kích hoạt…')
     const current = view
     try {
-      const result = await session.submit()
+      const result = await session.submit(readOnly)
       if (!dialog.open || current !== view) return
       trialWatch?.abort()
-      success(result, session.restoring, session)
+      success(result, readOnly || result.accountReceipt, session)
     } catch (error) {
       if (!dialog.open || current !== view) return
       if (error.code === 'trial_active') {
         screen('Tài khoản đang có gói còn hạn')
-        card.append(el('p', 'md-hint', 'Hãy mở liên kết riêng đã nhận trên trình duyệt này để xem DNS.'))
+        card.append(el('p', 'md-hint', 'Mở biên nhận riêng hoặc dùng Ha Account đã liên kết với @' + handle + ' để xem lại DNS.'))
+        card.append(button('Kiểm tra lại DNS', () => submitTrial(trialSession(handle, direct), true)))
         const support = document.querySelector('a.zalo-fab')
         if (support) {
-          const help = el('a', 'md-action', 'Liên hệ hỗ trợ qua Zalo')
+          const help = el('a', 'md-guide', 'Liên hệ hỗ trợ qua Zalo')
           help.href = support.href
           help.target = '_blank'
           help.rel = 'noopener noreferrer'
@@ -248,7 +249,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
         card.append(el('p', 'md-hint', 'Mỗi tài khoản Locket được dùng thử một lần trong 3 ngày.'))
       } else {
         screen('Chưa nhận được kết quả')
-        card.append(button('Thử lại', () => submitTrial(session)))
+        card.append(button('Thử lại', () => submitTrial(session, readOnly)))
       }
       card.append(button('Đổi tài khoản', () => enter(''), 'md-action md-secondary'))
     }
@@ -325,6 +326,18 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       help.target = '_blank'
       help.rel = 'noopener noreferrer'
       card.append(help)
+    }
+    if (trial && !result.accountReceipt) {
+      const save = button('Sao chép biên nhận riêng', async () => {
+        const url = session.receiptUrl()
+        try {
+          await navigator.clipboard.writeText(url)
+          note.textContent = 'Đã sao chép biên nhận. Mở link này trên thiết bị khác để nhận DNS. Hãy giữ kín link.'
+        } catch {
+          window.prompt('Sao chép biên nhận riêng để mở trên thiết bị khác', url)
+        }
+      }, 'md-guide md-save')
+      card.append(save)
     }
   }
 

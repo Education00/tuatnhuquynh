@@ -20,7 +20,7 @@ export function watchAccount(update) {
   })
 }
 
-export async function storeSession(checkout = false) {
+export async function storeSession(checkout = false, timeout = 6000) {
   const legacy = () => ({ legacy: true, signedIn: !!localStorage.getItem('huuanh-account-session') })
   if (!storefront) return legacy()
   // Each request has a private reply port. Never put credentials in navigation or storage here.
@@ -28,7 +28,7 @@ export async function storeSession(checkout = false) {
   const loaded = connect()
   const target = frame
   const result = await new Promise(resolve => {
-    const timer = setTimeout(() => resolve({ error: true }), 6000)
+    const timer = setTimeout(() => resolve({ error: true }), timeout)
     port1.onmessage = ({ data }) => {
       clearTimeout(timer)
       resolve(data)

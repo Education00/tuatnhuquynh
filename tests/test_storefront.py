@@ -45,6 +45,7 @@ requests = []
 fail_wallet = False
 needs_profile = False
 google_enabled = False
+restore_by_account = False
 
 
 def fulfill(r):
@@ -137,6 +138,8 @@ def fulfill(r):
     if k == "mod-ctv":
         assert body == {"action":"lookup","target":"tester"}
         data[k] = {"username":"tester", "uid":"testuid", "membership":"Free", "trialEligible":True}
+        if restore_by_account:
+            data[k].update(membership="Gold",trialEligible=False,expiresAt="2099-01-01T00:00:00Z")
     if k == "create-locket-order":
         if body.get("action") == "begin":
             assert "x-account-token" in r.request.headers
@@ -151,13 +154,18 @@ def fulfill(r):
             **activation,
         }
         if body.get("action") == "trial":
-            assert "x-account-token" not in r.request.headers
+            assert ("x-account-token" in r.request.headers) == (r.request.frame.page is not guest)
             assert len(body["trialToken"]) == 36
             if body["handle"] == "active":
                 return r.fulfill(status=409, json={"error":"trial_active"}, headers={"Access-Control-Allow-Origin":"*"})
             assert body["handle"] == "tester"
             data[k] = {"links":{"dns_guide_url":"https://manhlocket.click/kich-hoat?dns_token=trial"}}
         if body.get("action") == "trial_receipt":
+            if restore_by_account:
+                assert r.request.headers.get("x-account-token") == session["access_token"]
+                assert body["handle"] == "tester"
+                return r.fulfill(json={"expiresAt":"2099-01-01T00:00:00Z", "accountReceipt":True,
+                    "links":{"dns_install_url":install}}, headers={"Access-Control-Allow-Origin":"*"})
             if body["handle"] == "tester":
                 return r.fulfill(json={"expiresAt":"2026-12-17T10:30:00Z", "links":{"dns_install_url":install}}, headers={"Access-Control-Allow-Origin":"*"})
             assert body["trialToken"] == token
@@ -219,6 +227,8 @@ with sync_playwright() as pw:
     guest.get_by_text('Sao chép', exact=True).click()
     expect(guest.locator('.dns-status')).to_contain_text("Đã sao chép")
     assert guest.evaluate('window.copied') == install
+    guest.locator('.md-save').click()
+    assert guest.evaluate('window.copied') == "https://www.huuanh.shop/payment.html?plan=trial#handle=active&receipt="+token
     reopened = new_tab()
     reopened.goto("https://www.huuanh.shop/payment.html?plan=trial#handle=active")
     expect(reopened.locator('#dns-url')).to_have_value(install)
@@ -311,7 +321,17 @@ with sync_playwright() as pw:
         dialog.get_by_text("Kiểm tra link Locket").click()
         expect(dialog.locator("#dns-url")).to_have_value(install)
         expect(dialog.locator(".dns-install")).to_have_attribute("href", install)
+        # A second browser has the same verified Ha Account but no local guest token.
+        page.evaluate("localStorage.clear(); sessionStorage.clear()")
+        restore_by_account = True
+        go("?plan=trial")
+        dialog.locator(".md-target").fill("tester")
+        dialog.get_by_text("Kiểm tra link Locket").click()
+        expect(dialog.locator("#dns-url")).to_have_value(install)
+        expect(dialog.locator(".md-save")).to_have_count(0)
+        assert not page.evaluate("localStorage.getItem('mod-trial:tester:receipt')")
         assert requests.count(("create-locket-order","trial")) == 1
+        restore_by_account = False
         go("")
         page.fill("#lookup-input", "tester")
         page.locator("#profile-lookup button").click()
