@@ -547,15 +547,14 @@ document.querySelectorAll('[data-signout]').forEach((b) => (b.onclick = () => da
 $('#retry').onclick = () => action(init)
 
 // Enable only after verifying the Google Cloud OAuth client and callback end to end.
-const googleVerified = false
 async function offerGoogle() {
-  if (!googleVerified || location.origin !== 'https://account.huuanh.shop') return
+  if (location.origin !== 'https://account.huuanh.shop') return
   try {
     const response = await fetch(authUrl + '/auth/v1/settings', {
       headers: { apikey: publicKey },
       cache: 'no-store'
     })
-    if (!response.ok || !(await response.json()).external?.google) return
+    if (!response.ok || (await response.json()).external?.google !== true) return
     $('#google').hidden = false
     $('#google-divider').hidden = false
   } catch {
