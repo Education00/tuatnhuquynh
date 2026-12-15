@@ -136,8 +136,10 @@ def fulfill(r):
         else:
             data[k] = gold
     if k == "mod-ctv":
-        assert body == {"action":"lookup","target":"tester"}
+        assert body["action"] == "lookup" and body["target"] in ("tester", "expired")
         data[k] = {"username":"tester", "uid":"testuid", "membership":"Free", "trialEligible":True}
+        if body["target"] == "expired":
+            data[k].update(username="expired",trialEligible=False,expiresAt="2026-01-01T00:00:00Z")
         if restore_by_account:
             data[k].update(membership="Gold",trialEligible=False,expiresAt="2099-01-01T00:00:00Z")
     if k == "create-locket-order":
@@ -156,6 +158,8 @@ def fulfill(r):
         if body.get("action") == "trial":
             assert ("x-account-token" in r.request.headers) == (r.request.frame.page is not guest)
             assert len(body["trialToken"]) == 36
+            if body["handle"] == "expired":
+                return r.fulfill(status=409, json={"error":"trial_unavailable"}, headers={"Access-Control-Allow-Origin":"*"})
             if body["handle"] == "active":
                 return r.fulfill(status=409, json={"error":"trial_active"}, headers={"Access-Control-Allow-Origin":"*"})
             assert body["handle"] == "tester"
@@ -243,6 +247,14 @@ with sync_playwright() as pw:
     for width in (320,390,768,1280):
         guest.set_viewport_size({"width":width,"height":844})
         assert guest.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    guest.goto("https://www.huuanh.shop/payment.html?plan=trial#handle=expired")
+    guest.get_by_text("Xác nhận dùng thử 0đ").click()
+    guest.get_by_text("Nâng cấp gói trả phí").click()
+    expect(guest.locator(".md-option")).to_have_count(5)
+    guest.locator(".md-option").first.click()
+    expect(guest.locator(".md-person span")).to_have_text("@expired")
+    expect(guest.locator(".md-action")).to_contain_text("10.000")
+    assert ("create-locket-order", "begin") not in requests
     guest_context.close()
     requests.clear()
     page = open_page()
@@ -332,6 +344,25 @@ with sync_playwright() as pw:
         assert not page.evaluate("localStorage.getItem('mod-trial:tester:receipt')")
         assert requests.count(("create-locket-order","trial")) == 1
         restore_by_account = False
+        go("?plan=trial")
+        dialog.locator(".md-target").fill("expired")
+        dialog.get_by_text("Kiểm tra link Locket").click()
+        dialog.get_by_text("Nâng cấp gói trả phí").click()
+        expect(dialog.locator(".md-option")).to_have_count(5)
+        for index, price in enumerate(["10.000","25.000","45.000","65.000","99.000"]):
+            dialog.locator(".md-option").nth(index).click()
+            expect(dialog.locator(".md-person span")).to_have_text("@expired")
+            expect(dialog.locator(".md-action")).to_contain_text(price)
+            dialog.get_by_text("Chọn gói khác").click()
+        go("")
+        page.fill("#lookup-input", "expired")
+        page.locator("#profile-lookup button").click()
+        page.locator("#lookup-response .md-upgrade").click()
+        expect(dialog.locator(".md-option")).to_have_count(5)
+        expect(dialog.locator(".md-hint")).to_contain_text("@expired")
+        assert requests.count(("create-locket-order","trial")) == 1
+        assert ("create-locket-order","begin") not in requests
+        print("Trial upgrade, preserved handle, all paid prices OK")
         go("")
         page.fill("#lookup-input", "tester")
         page.locator("#profile-lookup button").click()

@@ -57,6 +57,13 @@ lookupForm?.addEventListener('submit', async (event) => {
       avatar.onerror = () => avatar.remove()
       result.prepend(avatar)
     }
+    if (profile.trialEligible === false) {
+      const upgrade = document.createElement('button')
+      upgrade.type = 'button'
+      upgrade.className = 'md-upgrade'
+      upgrade.textContent = 'Nâng cấp gói trả phí'
+      details.append(upgrade)
+    }
     const plans = document.createElement('a')
     plans.href = '#pricing'
     plans.onclick = () => document.querySelector('[aria-controls="mod-plans"]').click()

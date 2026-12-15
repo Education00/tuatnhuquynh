@@ -1,10 +1,15 @@
-import { openModDialog } from './payment/mod-dialog.js?v=restore1'
+import { openModDialog } from './payment/mod-dialog.js?v=upgrade1'
 import { money as goldCurrency } from './format.js'
-import { lastLookupProfile } from './locket-lookup.js?v=restore1'
+import { lastLookupProfile } from './locket-lookup.js?v=upgrade1'
 import { shopRequest } from './shop-api.js?v=restore1'
 
 const one = (selector) => document.querySelector(selector)
 const all = (selector) => [...document.querySelectorAll(selector)]
+one('#lookup-response')?.addEventListener('click', event => {
+  if (event.target.closest('.md-upgrade') && lastLookupProfile) {
+    openModDialog('trial', lastLookupProfile.username, { profile: lastLookupProfile, upgrade: true })
+  }
+})
 if (one('#mod-plans') && new URLSearchParams(location.search).get('plan') === 'trial') {
   one('[aria-controls="mod-plans"]').click()
   const trial = one('[data-plan="trial"]').closest('.plan')

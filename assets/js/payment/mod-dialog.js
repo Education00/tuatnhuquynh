@@ -1,5 +1,5 @@
 import { money } from '../format.js'
-import { lookupLocketProfile } from '../locket-lookup.js?v=restore1'
+import { lookupLocketProfile } from '../locket-lookup.js?v=upgrade1'
 import { paymentPlans } from './mod-plans.js'
 import { orderApi, trialSession, checkoutTokenPattern, paymentOrigin } from './mod-client.js?v=restore1'
 
@@ -23,11 +23,13 @@ function store(key, value) {
   try { sessionStorage.setItem(key, value) } catch { /* Optional private tab history. */ }
 }
 
-export function openModDialog(plan, initial = '', { direct, onClose, paid, profile: initialProfile } = {}) {
+export function openModDialog(plan, initial = '', { direct, onClose, paid, profile: initialProfile, upgrade = false } = {}) {
   if (!paymentPlans.has(plan) || document.querySelector('#mod-dialog[open]')) return
-  const [name, amount, duration] = paymentPlans.get(plan)
-  const trial = plan === 'trial'
-  const title = trial ? 'Locket Mod Free 3 Days' : name
+  function planDetails() {
+    const [name, amount, duration] = paymentPlans.get(plan)
+    const trial = plan === 'trial'
+    return { name, amount, duration, trial, title: trial ? 'Locket Mod Free 3 Days' : name }
+  }
   const dialog = el('dialog')
   dialog.id = 'mod-dialog'
   dialog.setAttribute('aria-labelledby', 'md-title')
@@ -65,7 +67,37 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     if (dialog.open) heading.focus({ preventScroll: true })
   }
 
+  function showPaidPlans(profile) {
+    trialWatch?.abort()
+    screen('Chọn gói Locket Mod')
+    card.append(el('p', 'md-hint', 'Nâng cấp cho @' + handle))
+    const list = el('div', 'md-options')
+    for (const [id, [label, price]] of paymentPlans) {
+      if (price <= 0) continue
+      const option = button('', () => {
+        plan = id
+        confirmProfile(profile)
+      }, 'md-option')
+      option.append(el('span', '', label), el('strong', '', money(price)))
+      list.append(option)
+    }
+    card.append(list, button('Đổi tài khoản', () => {
+      plan = 'trial'
+      enter('')
+    }, 'md-guide'))
+  }
+
+  function trialUnavailable(profile) {
+    screen('Không còn lượt dùng thử')
+    card.append(
+      el('p', 'md-hint', '@' + handle + ' đã dùng thử 3 ngày. Mỗi tài khoản chỉ được dùng thử một lần.'),
+      button('Nâng cấp gói trả phí', () => showPaidPlans(profile)),
+      button('Đổi tài khoản', () => enter(''), 'md-action md-secondary')
+    )
+  }
+
   function enter(value) {
+    const { title, amount, duration, trial } = planDetails()
     trialWatch?.abort()
     screen('Dán link Locket của bạn')
     const form = el('form')
@@ -118,6 +150,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
   }
 
   async function confirmProfile(profile) {
+    const { title, amount, trial, name } = planDetails()
     const session = trial && trialSession(handle, direct)
     if (trial) {
       trialWatch?.abort()
@@ -127,6 +160,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
         await submitTrial(session, true)
         return
       }
+      if (profile.trialEligible === false) return trialUnavailable(profile)
     }
     screen('Xác nhận tài khoản')
     const current = view
@@ -165,6 +199,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       return
     }
 
+    card.append(button('Chọn gói khác', () => showPaidPlans(profile), 'md-guide'))
     const key = 'mod-pending:' + plan + ':' + selected.toLowerCase()
     const previous = getStored(key)
     const match = previous?.match(checkoutTokenPattern)
@@ -245,8 +280,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
           card.append(help)
         }
       } else if (error.code === 'trial_unavailable') {
-        screen('Không còn lượt dùng thử')
-        card.append(el('p', 'md-hint', 'Mỗi tài khoản Locket được dùng thử một lần trong 3 ngày.'))
+        return trialUnavailable({ username: handle })
       } else {
         screen('Chưa nhận được kết quả')
         card.append(button('Thử lại', () => submitTrial(session, readOnly)))
@@ -256,6 +290,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
   }
 
   function success(result, restored = false, session) {
+    const { trial, name, duration } = planDetails()
     const trusted = url => typeof url === 'string' && url.startsWith('https://manhlocket.click/') ? url : null
     const install = trusted(result.links?.dns_install_url)
     const guide = trusted(result.links?.dns_guide_url)
@@ -344,6 +379,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
   screen('Đang kiểm tra…')
   dialog.showModal()
   if (paid) success(paid)
+  else if (upgrade && handle) showPaidPlans(initialProfile || { username: handle })
   else if (handle) confirmProfile(initialProfile || { username: handle })
   else enter('')
 }
