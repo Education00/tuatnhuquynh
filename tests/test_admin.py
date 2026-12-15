@@ -202,8 +202,19 @@ with sync_playwright() as pw:
     click('Làm mới')
     expect(page.locator('.ha-admin-notice')).to_contain_text('Có quyền cập nhật')
     click('Ưu đãi')
+    discount = page.locator('.ha-admin-rule input[type=number]').first
+    discount.fill('100')
+    assert discount.evaluate("e=>e.checkValidity()")
+    page.locator('.ha-admin-rule input[type=checkbox]').first.check()
     page.get_by_text('Lưu giảm giá').first.click()
+    expect(page.get_by_text('miễn phí cho mọi khách',exact=False)).to_be_visible()
     click('Hủy')
+    click('Mã ưu đãi')
+    pct = page.locator('.ha-admin-coupon-form input[type=number]').first
+    pct.fill('101')
+    assert not pct.evaluate("e=>e.checkValidity()")
+    pct.fill('100')
+    assert pct.evaluate("e=>e.checkValidity()")
     empty = True
     click('Tổng quan')
     click('Làm mới')

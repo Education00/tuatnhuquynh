@@ -245,6 +245,8 @@ test('discounted Mod activations require the matching coupon and exact settled p
   const paid = {...order, amount:58500, discount_amount:6500, coupon_code:'SAVE10'}
   const send = async url => Response.json(url.endsWith('/lookup') ? profile : result)
   assert.deepEqual(await activateMod(paid,'key',send),links)
-  for (const patch of [{coupon_code:null}, {discount_amount:1}, {amount:0,discount_amount:65000}])
+  assert.deepEqual(await activateMod({...paid, amount:0, discount_amount:65000},'key',send),links)
+  for (const patch of [{coupon_code:null}, {discount_amount:1}, {amount:0,discount_amount:64999},
+    {amount:1,discount_amount:64999}, {amount:0,discount_amount:65000,coupon_code:null}])
     await assert.rejects(activateMod({...paid,...patch},'key',()=>assert.fail()), /invalid_plan/)
 })

@@ -73,3 +73,19 @@ test('admin role and session are checked separately', () => {
   assert.equal(verifiedSessionId(encode({ sub: 'owner' }), 'owner'), null)
   assert.equal(verifiedSessionId('invalid', 'owner'), null)
 })
+
+test('zero Gold checkout requires a settled full discount and never invokes payOS', async () => {
+  const order = {code:45, token, amount:0, baseAmount:10000, discountAmount:10000,
+    paidAt:Date.now(), promo:'FREE100', plan:'gold-1'}
+  const orders = { reserve: async () => ({order}), byToken: async () => order }
+  const handle = checkout({orders, enabled:true})
+  const start = await handle({action:'begin',plan:order.plan,requestId:crypto.randomUUID(),promo:'FREE100',expectedAmount:0})
+  assert.equal(start.data.checkoutPath,'/gold-payment.html#'+token)
+  for (const action of ['read','confirm_qr']) {
+    const response = await handle({action,token})
+    assert.equal(response.data.state,'paid')
+    assert.equal(response.data.method,'free')
+  }
+  order.paidAt=null
+  assert.equal((await handle({action:'read',token})).status,409)
+})

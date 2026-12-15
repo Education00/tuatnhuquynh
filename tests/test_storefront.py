@@ -124,9 +124,11 @@ def fulfill(r):
             "plan": "gold-1",
         }
     if k == "create-locket-gold-order":
-        if body.get("action") == "begin":
+        if body.get("action") == "begin" and r.request.frame.url.startswith("https://www."):
             assert "x-account-token" in r.request.headers
-        if body.get("action") == "catalog":
+        if body.get("action") == "availability":
+            data[k] = {"enabled": True, "walletEnabled": True}
+        elif body.get("action") == "catalog":
             data[k] = {"plans": [gold]}
         elif body.get("action") == "confirm_qr":
             data[k] = {**gold, "state": "pending", "qr": "test", "expiresAt": int((time.time() + 900) * 1000)}
@@ -142,10 +144,10 @@ def fulfill(r):
     if k == "create-locket-order":
         if body.get("action") == "quote":
             signed_in = "x-account-token" in r.request.headers
-            if body.get("promo") not in (None,"SAVE10"):
+            if body.get("promo") not in (None,"SAVE10","FREE100"):
                 return r.fulfill(status=409,json={"error":"invalid_promo"},headers={"Access-Control-Allow-Origin":"*"})
             price = dict(month=10000,quarter=25000,halfYear=45000,year=65000,lifetime=99000)[body["plan"]]
-            saved = price//10 if body.get("promo") else 0
+            saved = price if body.get("promo") == "FREE100" else price//10 if body.get("promo") else 0
             return r.fulfill(json={"amount":price-saved,"discountAmount":saved,"promo":body.get("promo"),
                 "balance":(0 if body["plan"]=="quarter" else 100000) if signed_in else None,"owner":user["id"] if signed_in else None,
                 "walletEnabled":True}, headers={"Access-Control-Allow-Origin":"*"})
@@ -156,7 +158,11 @@ def fulfill(r):
             activation.update(amount=9000,plan="month",method="wallet")
         if body.get("action") == "begin":
             assert "x-account-token" in r.request.headers
-            assert body["expectedAmount"] == 65000
+            if body.get("promo") == "FREE100":
+                assert body["expectedAmount"] == 0
+                activation.update(amount=0,plan=body["plan"],method="free")
+            else:
+                assert body["expectedAmount"] == 65000
         data[k] = {
             "checkoutPath": "/o/" + token,
             "plan": "year",
@@ -466,6 +472,30 @@ with sync_playwright() as pw:
         expect(page.locator(".payment-redirect-notice")).to_contain_text("10 giây")
         page.get_by_role("button", name="Ở lại trang này").click()
         expect(page.locator(".payment-redirect-notice")).to_have_count(0)
+        go("payment.html?plan=quarter#handle=tester")
+        dialog.locator(".md-coupon summary").click()
+        dialog.locator(".md-code input").fill("FREE100")
+        dialog.locator(".md-apply").click()
+        expect(dialog.locator(".md-methods")).to_be_hidden()
+        dialog.get_by_text("Xác nhận kích hoạt 0đ").click()
+        page.wait_for_url("**/o/*")
+        expect(page.locator("#dns-url")).to_have_value(install)
+        expect(page.locator(".gold-tag")).to_have_text("Miễn phí")
+        assert requests.count(("create-locket-order","wallet")) == 1
+        gold.update(amount=0,discountAmount=10000,method="free",promo="FREE100")
+        go("")
+        page.locator('[data-gold-plan="gold-1"]').click()
+        page.fill("#gold-promo-code", "FREE100")
+        page.locator("#gold-promo-check").click()
+        page.get_by_text("Xác nhận đơn 0đ",exact=True).click()
+        page.wait_for_url("**/gold-payment.html#*")
+        expect(page.get_by_text("Đã xác nhận đơn 0đ")).to_be_visible()
+        expect(page.locator(".transfer-qr, [value=wallet]")).to_have_count(0)
+        gold.update(promo=None)
+        page.goto("https://payment.huuanh.shop/gold-payment.html?plan=gold-1")
+        page.get_by_text("Xác nhận đơn 0đ",exact=True).click()
+        expect(page.get_by_text("Đã xác nhận đơn 0đ")).to_be_visible()
+        print("100% Gold and Mod checkout OK")
         for mode in ("signup", "password", "recovery"):
             page.close()
             page = open_page()

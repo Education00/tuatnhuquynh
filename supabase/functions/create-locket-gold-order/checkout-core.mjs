@@ -22,14 +22,14 @@ export function checkout({ orders, provider, enabled = false, now = Date.now }) 
     months: catalog[o.plan].months
   })
   const receipt = (o) =>
-    body(200, { ...summary(o), state: 'paid', method: o.walletPaid ? 'wallet' : 'qr', support })
+    body(200, { ...summary(o), state: 'paid', method: o.amount === 0 ? 'free' : o.walletPaid ? 'wallet' : 'qr', support })
   const validOrder = (o) =>
     o &&
     validPlan(o.plan) &&
     catalog[o.plan].amount === o.baseAmount &&
     Number.isSafeInteger(o.amount) &&
     Number.isSafeInteger(o.discountAmount) &&
-    o.amount >= 2000 &&
+    (o.amount >= 2000 || (o.amount === 0 && o.paidAt && !o.payment && !o.walletPaid)) &&
     o.discountAmount >= 0 &&
     o.amount === o.baseAmount - o.discountAmount &&
     Number.isSafeInteger(o.code) &&
@@ -61,7 +61,7 @@ export function checkout({ orders, provider, enabled = false, now = Date.now }) 
           typeof a.requestId !== 'string' ||
           !uuid.test(a.requestId) ||
           (a.expectedAmount != null &&
-            (!Number.isSafeInteger(a.expectedAmount) || a.expectedAmount < 2000 || a.expectedAmount > 85000))
+            (!Number.isSafeInteger(a.expectedAmount) || (a.expectedAmount !== 0 && a.expectedAmount < 2000) || a.expectedAmount > 85000))
         )
           return fail(400, 'invalid_order')
         const res = await orders.reserve({

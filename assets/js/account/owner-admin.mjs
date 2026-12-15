@@ -856,7 +856,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
       row.append(el('strong', '', label))
       const percent = input('number', {
         min: '0',
-        max: '90',
+        max: '100',
         step: '1',
         required: '',
         value: rule?.percent ?? 0,
@@ -877,14 +877,14 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
         void perform(save, msg, async () => {
           const rate = Number(percent.value)
           const on = active.checked
-          if (!Number.isInteger(rate) || rate < 0 || rate > 90 || (on && rate === 0)) {
-            resultMessage(msg, 'Khi bật giảm giá, nhập mức từ 1% đến 90%', true)
+          if (!Number.isInteger(rate) || rate < 0 || rate > 100 || (on && rate === 0)) {
+            resultMessage(msg, 'Khi bật giảm giá, nhập mức từ 1% đến 100%', true)
             return
           }
           const description =
             label +
             ': ' +
-            (on ? 'giảm ' + rate + '%' : 'tắt giảm giá') +
+            (on ? rate === 100 ? 'miễn phí cho mọi khách' : 'giảm ' + rate + '%' : 'tắt giảm giá') +
             (enabled ? ' · Đơn đã tạo giữ nguyên giá.' : ' · Thay đổi này chỉ lưu dưới dạng bản nháp.')
           if (
             !(await confirmAction(root, 'Xác nhận lưu giảm giá', description, 'Lưu giảm giá')) ||
@@ -919,7 +919,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
       spellcheck: 'false',
       placeholder: 'VÍ DỤ: GOLD10'
     })
-    const percent = input('number', { min: '1', max: '90', step: '1', required: '', inputmode: 'numeric' })
+    const percent = input('number', { min: '1', max: '100', step: '1', required: '', inputmode: 'numeric' })
     const plan = choice(COUPON_PLANS)
     const maxUses = input('number', {
       min: '1',
@@ -959,7 +959,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
           !/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(value) ||
           !Number.isInteger(rate) ||
           rate < 1 ||
-          rate > 90 ||
+          rate > 100 ||
           !Number.isSafeInteger(uses) ||
           uses < 1 ||
           uses > 10000 ||
@@ -975,6 +975,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
           rate +
           '% · ' +
           PLAN_NAMES.get(plan.value) +
+          (rate === 100 ? ' · Khách trả 0đ' : '') +
           '\n' +
           number.format(uses) +
           ' lượt · Hết hạn ' +

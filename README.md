@@ -36,7 +36,7 @@ python3 tests/test_home.py
 python3 tests/test_admin.py
 ```
 
-Kiểm thử trình duyệt dùng bản SDK cục bộ và mô phỏng toàn bộ phản hồi mạng. Để kiểm tra SQL, dùng một dự án Supabase cục bộ trống, chạy các migration theo thứ tự, rồi chạy `psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/checkout.sql -f tests/mod-checkout.sql`. Kịch bản tự hoàn tác các thay đổi. Migration lập lịch cần pg_cron, pg_net, pgcrypto và Vault của Supabase.
+Kiểm thử trình duyệt dùng bản SDK cục bộ và mô phỏng toàn bộ phản hồi mạng. Để kiểm tra SQL, dùng một dự án Supabase cục bộ trống, chạy các migration theo thứ tự, rồi chạy `psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/checkout.sql -f tests/mod-checkout.sql -f tests/full-discount.sql`. Kịch bản tự hoàn tác các thay đổi. Migration lập lịch cần pg_cron, pg_net, pgcrypto và Vault của Supabase.
 
 ## Vận hành
 
@@ -66,7 +66,7 @@ Web dùng `mod-ctv` để tra cứu tên hoặc liên kết mời. Khách không
 Trong **Quản trị → Bảo mật**, chủ cửa hàng có quyền cập nhật có thể kiểm tra số dư và lịch sử CTV.
 Khóa chỉ nằm trong Supabase Edge Function Secrets với tên `LOCKET_MOD_PROVIDER_API_KEY`.
 Đặt `LOCKET_MOD_AUTO_ACTIVATE=false` để tạm dừng đơn trả phí. Khi đã có khóa, mặc định tự động bật.
-Trong **Quản trị → Mã ưu đãi**, chọn **Tất cả gói Mod trả phí** hoặc riêng từng thời hạn. Mã Gold cũ giữ nguyên phạm vi. Mã Mod áp dụng cho cả VietQR và ví Ha Account, với giá thanh toán tối thiểu 2.000 ₫. Giá sau giảm có thể thấp hơn chi phí kích hoạt.
+Trong **Quản trị → Mã ưu đãi**, chọn **Tất cả gói Mod trả phí** hoặc riêng từng thời hạn. Mã Gold cũ giữ nguyên phạm vi. Mã Mod áp dụng cho cả VietQR và ví Ha Account. Với Gold và Mod, giảm 100% tạo đơn 0 ₫ khi khách xác nhận, không tạo QR và không trừ ví. Giảm dưới 100% giữ mức thanh toán tối thiểu 2.000 ₫. Đơn Mod 0 ₫ vẫn dùng số dư CTV như đơn trả phí. Giá sau giảm có thể thấp hơn chi phí kích hoạt.
 Khách đăng nhập có thể thanh toán bằng số dư ở bước xác nhận. Ví và đơn hàng được cập nhật trong cùng giao dịch. Bấm lại với cùng mã yêu cầu sẽ trả về đơn cũ. Đơn đã tạo QR giữ nguyên giá và phương thức thanh toán.
 
 | Gói Mod | Giá bán | Chi phí dự kiến |
@@ -82,7 +82,7 @@ Khách đăng nhập có thể thanh toán bằng số dư ở bước xác nh�
 - Với gói đang còn hạn, chỉ người giữ biên nhận hoặc Ha Account đã liên kết mới được xem lại DNS. Máy chủ không cấp mã biên nhận mới khi khôi phục qua Ha Account. Nếu đơn đã cấp nhưng thiếu link do mất phản hồi, máy chủ đối chiếu UID và hạn dùng rồi lấy lại DNS qua tra cứu. Khi hỗ trợ đã xác minh chủ tài khoản, có thể cấp biên nhận riêng trong `mod_trials` cho UID chưa có đơn nội bộ, dùng UUID ngẫu nhiên, thời hạn thực tế và `recovery_pending`. Lần xác nhận với đúng mã sẽ tiêu thụ quyền khôi phục một lần. Nếu nhà cung cấp từ chối cấp thử, hệ thống chỉ nhận lại liên kết từ tra cứu khi đúng UID và còn hạn. Không tự gia hạn. Đường dẫn biên nhận dùng `/payment.html?plan=trial#handle=<username>&receipt=<mã riêng>`. Mở đường dẫn không gọi kích hoạt hay gia hạn.
 - Cả 5 gói Mod trả phí dùng giá do cơ sở dữ liệu chốt. Máy chủ kiểm tra lại UID trước khi tạo QR. Mỗi mã chỉ dùng cho một lần thanh toán. Sau khi payOS xác nhận đủ tiền hoặc ví đã ghi nợ, máy chủ kiểm tra số dư CTV rồi mới gọi `/activate`. Khi thiếu số dư hoặc chưa xác nhận được kết quả, đơn chuyển sang `review` để cửa hàng hỗ trợ qua Zalo. Nạp thêm tiền không tự gửi lại đơn này. Đối chiếu lịch sử CTV trước khi xử lý thủ công.
 - Chỉ một tiến trình chuyển được đơn từ `queued` sang `sending`. Sau khi kiểm tra lại UID, máy chủ gửi 1, 3, 6 hoặc 12 tháng, hoặc `package: lifetime`. Đơn thành công hiển thị liên kết DNS trên biên nhận riêng `/o/<token>`. Giữ kín đường dẫn này.
-- Áp dụng migration `20261214164442_mod_activation.sql`, `20261214164453_mod_prices_and_trials.sql`, `20261214165334_guest_mod_trials.sql`, `20261214165608_mod_trial_recovery.sql`, `20261215010412_mod_trial_receipt_account.sql`, `20261215114736_mod_coupon_wallet.sql` và `20261215114834_mod_coupon_scope.sql`. Triển khai `mod-ctv`, `create-locket-order`, `payos-webhook`, `reconcile-payments` rồi chạy `supabase/admin/schedule-reconciliation.sql` sau khi kiểm tra URL dự án. Lịch chạy mỗi 5 phút.
+- Áp dụng migration `20261214164442_mod_activation.sql`, `20261214164453_mod_prices_and_trials.sql`, `20261214165334_guest_mod_trials.sql`, `20261214165608_mod_trial_recovery.sql`, `20261215010412_mod_trial_receipt_account.sql`, `20261215114736_mod_coupon_wallet.sql`, `20261215114834_mod_coupon_scope.sql` và `20261215134153_full_discount_checkout.sql`. Triển khai `mod-ctv`, `create-locket-order`, `payos-webhook`, `reconcile-payments` rồi chạy `supabase/admin/schedule-reconciliation.sql` sau khi kiểm tra URL dự án. Lịch chạy mỗi 5 phút.
 - Khi mất phản hồi, nhà cung cấp có thể đã trừ tiền. Đối chiếu lịch sử CTV trước khi xử lý đơn sau đây, tránh gửi lệnh trùng.
 
 ```sql

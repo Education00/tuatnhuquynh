@@ -1,4 +1,4 @@
-import { openModDialog } from './payment/mod-dialog.js?v=modwallet1'
+import { openModDialog } from './payment/mod-dialog.js?v=free100'
 import { money as goldCurrency } from './format.js'
 import { lastLookupProfile } from './locket-lookup.js?v=upgrade1'
 import { shopRequest } from './shop-api.js?v=modwallet1'
@@ -31,7 +31,7 @@ const quoteValid = (q) =>
   Number.isSafeInteger(q.discountAmount) &&
   q.discountAmount >= 0 &&
   q.amount === q.baseAmount - q.discountAmount &&
-  q.amount >= 2000
+  (q.amount === 0 || q.amount >= 2000)
 const getGoldApi = () => import('./payment/gold-order-client.mjs').then((m) => m.goldOrderApi)
 if (one('#original-plan')) {
   // A failed catalog lookup leaves list prices alone; the modal always loads a fresh quote.
@@ -88,6 +88,7 @@ function openGoldUpgrade(term, plan, price) {
       if (!current() || version !== count || code() !== promo) return
       if (!quoteValid(q) || q.plan !== plan || (q.promo ?? '') !== promo) throw Error('quote')
       quote = q
+      confirm.textContent = q.amount === 0 ? 'Xác nhận đơn 0đ' : 'Xác nhận thanh toán'
       priceNode.textContent = goldCurrency(q.amount)
       status.textContent =
         notice ||
@@ -159,7 +160,7 @@ function openGoldUpgrade(term, plan, price) {
       if (!current()) return
       submitting = false
       input.disabled = apply.disabled = false
-      confirm.textContent = 'Xác nhận thanh toán'
+      confirm.textContent = chosen.amount === 0 ? 'Xác nhận đơn 0đ' : 'Xác nhận thanh toán'
       if (e.code === 'session_expired') {
         error.textContent = 'Phiên đăng nhập đã hết hạn. '
         error.append(

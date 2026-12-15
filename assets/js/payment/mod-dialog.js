@@ -149,7 +149,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       try {
         const q = await orderApi({ action: 'quote', plan, promo })
         if (!field.isConnected) return
-        if (!Number.isSafeInteger(q.amount) || q.amount < 2000 || q.amount + q.discountAmount !== amount ||
+        if (!Number.isSafeInteger(q.amount) || (q.amount !== 0 && q.amount < 2000) || q.amount + q.discountAmount !== amount ||
             q.promo !== promo || Boolean(promo) !== (q.discountAmount > 0)) throw Error()
         pricing = q
         code.value = promo || ''
@@ -349,7 +349,8 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       }
       const loggedIn = !!pricing?.owner
       const low = loggedIn && pricing.balance < total
-      wallet.disabled = !loggedIn || !pricing.walletEnabled || low
+      methods.hidden = total === 0
+      wallet.disabled = total === 0 || !loggedIn || !pricing.walletEnabled || low
       if (wallet.disabled) qr.checked = true
       funds.textContent = !pricing ? 'Chưa tải được số dư.' : !pricing.walletEnabled ? 'Ví đang tạm ngừng.' :
         !loggedIn ? 'Đăng nhập Ha Account để dùng ví.' :
@@ -357,15 +358,15 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       account.hidden = !!pricing && (!pricing.walletEnabled || (loggedIn && !low))
       account.textContent = loggedIn ? 'Nạp tiền' : 'Đăng nhập'
       create.disabled = !coupon.valid()
-      create.textContent = wallet.checked ? 'Thanh toán bằng ví (' + money(total) + ')' :
+      create.textContent = total === 0 ? 'Xác nhận kích hoạt 0đ' : wallet.checked ? 'Thanh toán bằng ví (' + money(total) + ')' :
         pending ? 'Tạo mã QR mới (' + money(total) + ')' : 'Tiếp tục thanh toán (' + money(total) + ')'
     }
 
     const attempts = new Map()
     const create = button('', async () => {
       if (create.disabled || !coupon.valid()) return
-      const useWallet = wallet.checked
       const total = pricing?.amount ?? amount
+      const useWallet = total > 0 && wallet.checked
       const promo = pricing?.promo || null
       if (pending && !window.confirm('Mã cũ có thể còn hiệu lực. Chỉ thanh toán một đơn. Tạo đơn mới?')) return
       if (useWallet && !window.confirm('Trừ ' + money(total) + ' từ ví để mua ' + name + ' cho @' + selected + '?')) return

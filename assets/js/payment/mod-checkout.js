@@ -1,4 +1,4 @@
-import { openModDialog } from './mod-dialog.js?v=modwallet1'
+import { openModDialog } from './mod-dialog.js?v=free100'
 import { showReceiptActions } from './receipt.js'
 import { money } from '../format.js'
 import { checkoutSkeleton } from '../loading.js'
@@ -146,7 +146,8 @@ export function openCheckout({
     return clock
   }
   function paid(order, attempts = 0) {
-    page(order.method === 'wallet' ? 'Ví Ha Account' : 'VietQR', 'Thanh toán thành công')
+    if (order.amount === 0) page('Miễn phí', 'Đã xác nhận đơn 0đ')
+    else page(order.method === 'wallet' ? 'Ví Ha Account' : 'VietQR', 'Thanh toán thành công')
     summary('@' + handle, 'Mã đơn ' + order.orderCode, price)
     if (order.activation === 'ready') {
       panel.append(node('p', 'Đã kích hoạt Locket Mod.'))

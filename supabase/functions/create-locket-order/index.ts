@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
     const table = c.db.from('locket_orders')
     const owner = creating ? await buyerId(req, c.db) : null
     if (wallet && (!owner || owner !== body.expectedOwner)) return reply({ error: 'session_expired' }, 401)
-    if (creating && (!Number.isSafeInteger(body.expectedAmount) || body.expectedAmount < 2000 ||
+    if (creating && (!Number.isSafeInteger(body.expectedAmount) || (body.expectedAmount < 2000 && (body.expectedAmount !== 0 || action !== 'begin' || !promo)) ||
         body.expectedAmount > modPlans.get(body.plan)!.price))
       return reply({ error: 'price_changed' }, 409)
     const find = () =>
@@ -94,9 +94,11 @@ Deno.serve(async (req) => {
       return reply({ error: 'order_conflict' }, 409)
     if (creating && (o.user_id !== owner || Boolean(o.wallet_paid_at) !== wallet ||
         (o.coupon_code ?? null) !== promo || (o.mod_state && o.amount !== body.expectedAmount))) return reply({ error: 'order_conflict' }, 409)
+    if (o.amount === 0 && (!o.paid_at || !o.coupon_code || o.wallet_paid_at || o.payment_link_id))
+      return reply({ error: 'order_conflict' }, 409)
     if (wallet || action === 'begin') return reply({ orderCode: o.order_code, checkoutPath: '/o/' + o.checkout_token })
     const summary = { orderCode: o.order_code, amount: o.amount, plan: o.plan, handle: o.locket_handle,
-      method: o.wallet_paid_at ? 'wallet' : 'qr', discountAmount: o.discount_amount ?? 0 }
+      method: o.amount === 0 ? 'free' : o.wallet_paid_at ? 'wallet' : 'qr', discountAmount: o.discount_amount ?? 0 }
     async function paidReceipt() {
       const paid = { ...summary, paid: true }
       if (!byToken || !o.mod_state) return reply(paid)

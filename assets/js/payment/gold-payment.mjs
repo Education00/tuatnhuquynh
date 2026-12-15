@@ -87,12 +87,12 @@ function renderGoldPayment() {
     showSummary(plan, amount)
     card(
       'Locket Gold',
-      'Chọn cách thanh toán',
+      amount === 0 ? 'Xác nhận đơn miễn phí' : 'Chọn cách thanh toán',
       orderCode
         ? 'Mã đơn ' + orderCode + ' · ' + format(amount)
         : 'Locket Gold · ' + plan.slice(5) + ' tháng · ' + format(amount)
     )
-    const { qr, wallet } = showPaymentMethods(walletEnabled)
+    const methods = amount === 0 ? null : showPaymentMethods(walletEnabled)
     const requestId = token
       ? null
       : history.state?.goldPlan === plan &&
@@ -103,11 +103,12 @@ function renderGoldPayment() {
     if (!token) history.replaceState({ goldPlan: plan, goldAmount: amount, goldRequestId: requestId }, '')
     const error = node('p', '', 'gold-order-error')
     error.hidden = true
-    const confirm = button('Xác nhận', async () => {
-      if ((!qr.checked && !wallet.checked) || confirm.disabled) return
+    const label = amount === 0 ? 'Xác nhận đơn 0đ' : 'Xác nhận'
+    const confirm = button(label, async () => {
+      if ((methods && !methods.qr.checked && !methods.wallet.checked) || confirm.disabled) return
       confirm.disabled = true
-      const useWallet = wallet.checked && walletEnabled
-      confirm.textContent = useWallet ? 'Đang mở ví…' : 'Đang tạo mã QR…'
+      const useWallet = methods?.wallet.checked && walletEnabled
+      confirm.textContent = amount === 0 ? 'Đang xác nhận…' : useWallet ? 'Đang mở ví…' : 'Đang tạo mã QR…'
       error.hidden = true
       try {
         if (!token) {
@@ -124,6 +125,7 @@ function renderGoldPayment() {
           token = hash
           history.replaceState(null, '', '/gold-payment.html#' + token)
         }
+        if (amount === 0) return read(token)
         if (useWallet) {
           location.assign('https://account.huuanh.shop/tai-khoan/#goldWallet=' + token)
           return
@@ -148,20 +150,22 @@ function renderGoldPayment() {
           } catch {}
         }
         confirm.disabled = false
-        confirm.textContent = 'Xác nhận'
-        error.textContent = useWallet
+        confirm.textContent = label
+        error.textContent = amount === 0 ? 'Chưa xác nhận được đơn. Vui lòng thử lại.' : useWallet
           ? 'Chưa mở được ví. Bạn có thể thử lại.'
           : 'Chưa nhận được mã QR. Vui lòng kiểm tra lại đơn sau ít phút.'
         error.hidden = false
       }
     })
+    panel.append(error)
+    if (!methods) return
+    const { qr, wallet } = methods
     confirm.disabled = true
     for (const radio of [qr, wallet])
       radio.addEventListener('change', () => {
         confirm.disabled = !qr.checked && !wallet.checked
         confirm.textContent = wallet.checked ? 'Thanh toán bằng ví' : 'Xác nhận'
       })
-    panel.append(error)
   }
   let poll,
     lastState = '',
@@ -173,7 +177,7 @@ function renderGoldPayment() {
     Number.isSafeInteger(o.discountAmount) &&
     o.discountAmount >= 0 &&
     Number.isSafeInteger(o.amount) &&
-    o.amount >= 2000 &&
+    (o.amount === 0 || o.amount >= 2000) &&
     o.amount === o.baseAmount - o.discountAmount
   const validSummary = (o) => validPrice(o) && typeof o.orderCode === 'string' && /^\d+$/.test(o.orderCode)
   function renderOrder(o, token) {
@@ -186,7 +190,8 @@ function renderGoldPayment() {
     }
     if (o.state === 'paid') {
       clearTimeout(poll)
-      card(o.method === 'wallet' ? 'Ví của tôi' : 'VietQR', 'Thanh toán thành công', 'Mã đơn ' + o.orderCode)
+      if (o.amount === 0) card('Miễn phí', 'Đã xác nhận đơn 0đ', 'Mã đơn ' + o.orderCode)
+      else card(o.method === 'wallet' ? 'Ví của tôi' : 'VietQR', 'Thanh toán thành công', 'Mã đơn ' + o.orderCode)
       panel.insertBefore(successMark(), panel.querySelector('h2'))
       const link = node('a', 'Liên hệ Zalo để kích hoạt Gold', 'gold-primary gold-contact')
       link.href = 'https://zalo.me/0369587039'

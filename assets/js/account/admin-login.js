@@ -16,7 +16,7 @@ if (location.origin !== 'https://adminhuuanh.huuanh.shop') {
 
 async function start() {
   const { client, unwrap, adminStorageKey } = await import('./client.js')
-  const { openOwnerConsole } = await import('./owner-access.js')
+  const { openOwnerConsole } = await import('./owner-access.js?v=free100')
   let busy = false
   let exiting = false
 
