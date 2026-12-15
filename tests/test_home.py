@@ -25,9 +25,6 @@ def route(r):
         if f.is_dir():
             f /= "index.html"
         assert f.resolve().is_relative_to(Path.cwd()) and f.is_file(), f
-        if f.name == "auth.js" and approved:
-            return r.fulfill(body=f.read_text().replace("const googleVerified = false", "const googleVerified = true"),
-                             content_type="text/javascript")
         csp = next((h["value"] for group in config["headers"] if group["source"] == u.path
                     for h in group["headers"] if h["key"] == "Content-Security-Policy"), "")
         return r.fulfill(path=f, content_type=mimetypes.guess_type(f)[0], headers={"Content-Security-Policy": csp})
@@ -46,7 +43,7 @@ def route(r):
     if u.path.endswith("/token"):
         assert r.request.post_data_json["code_verifier"]
         oauth.append("exchange")
-    data = {"settings":{"external":{"google":True}}, "token":{"access_token":"mock", "refresh_token":"mock",
+    data = {"settings":{"external":{"google":approved}}, "token":{"access_token":"mock", "refresh_token":"mock",
             "user":user, "expires_in":3600, "token_type":"bearer"}, "user":user,
             "customer_accounts":{"display_name":"Test", "username":"test"}, "my_orders":[],
             "my_wallet_balance":0, "my_wallet_activity":[], "shop_ratings":{"count":0}}
