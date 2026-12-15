@@ -1,7 +1,6 @@
 import { openModDialog } from './payment/mod-dialog.js?v=free100'
 import { money as goldCurrency } from './format.js'
 import { lastLookupProfile } from './locket-lookup.js?v=upgrade1'
-import { shopRequest } from './shop-api.js?v=modwallet1'
 
 const one = (selector) => document.querySelector(selector)
 const all = (selector) => [...document.querySelectorAll(selector)]
@@ -16,7 +15,7 @@ if (one('#mod-plans') && new URLSearchParams(location.search).get('plan') === 't
   trial.scrollIntoView({ block: 'center', inline: 'center' })
   openModDialog('trial', '')
 }
-one('[aria-label="Cuộn xuống"]')?.addEventListener('click', () => one('#shortcuts').scrollIntoView())
+one('[aria-label="Cuộn xuống"]')?.addEventListener('click', () => one('#pricing')?.scrollIntoView())
 const goldUpgrade = one('#gold-upgrade-dialog')
 const goldPending = new Map()
 const goldPaymentOrigin = 'https://payment.huuanh.shop'
@@ -207,24 +206,6 @@ all('.plan button').forEach((button) => {
   })
 })
 
-async function loadRatings() {
-  const text = one('#review-summary')
-  try {
-    const response = await shopRequest('/rest/v1/rpc/shop_ratings', {})
-    if (!response.ok) throw new Error('ratings')
-    const { count, average } = await response.json()
-    text.textContent =
-      count > 0
-        ? Number(average).toLocaleString('vi-VN', { minimumFractionDigits: 1 }) +
-          ' / 5 sao · ' +
-          count +
-          ' đánh giá'
-        : 'Chưa có đánh giá. Bạn có thể đánh giá sau khi thanh toán.'
-  } catch {
-    text.textContent = 'Chưa tải được đánh giá. Vui lòng thử lại sau.'
-  }
-}
-loadRatings()
 const widget = one('.phone-widget')
 if (widget && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const tile = widget.parentElement

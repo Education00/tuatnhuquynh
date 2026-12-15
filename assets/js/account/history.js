@@ -29,36 +29,6 @@ function activityEntry(row) {
   return entry
 }
 
-function ratingForm(row) {
-  const form = document.createElement('form')
-  form.className = 'order-rating'
-  const stars = document.createElement('select')
-  stars.setAttribute('aria-label', 'Số sao cho đơn ' + row.order_code)
-  stars.required = true
-  stars.add(new Option('Chọn số sao', ''))
-  for (let i = 5; i >= 1; i--) stars.add(new Option(i + ' sao', String(i)))
-  stars.value = String(row.stars || '')
-  const button = node('button', row.stars ? 'Cập nhật' : 'Đánh giá')
-  const message = node('small', '')
-  message.setAttribute('role', 'status')
-  form.append(stars, button, message)
-  form.onsubmit = async (event) => {
-    event.preventDefault()
-    if (button.disabled) return
-    button.disabled = true
-    try {
-      unwrap(await client.rpc('rate_order', { p_code: row.order_code, p_stars: Number(stars.value) }))
-      button.textContent = 'Cập nhật'
-      message.textContent = 'Đã lưu đánh giá.'
-    } catch {
-      message.textContent = 'Chưa lưu được. Vui lòng thử lại.'
-    } finally {
-      button.disabled = false
-    }
-  }
-  return form
-}
-
 function orderEntry(row) {
   const entry = document.createElement('article')
   entry.className = 'wallet-entry'
@@ -78,7 +48,6 @@ function orderEntry(row) {
     node('span', money(row.amount) + ' · ' + status),
     link
   )
-  if (row.paid_at) entry.append(ratingForm(row))
   return entry
 }
 
