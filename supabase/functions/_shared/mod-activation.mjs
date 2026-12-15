@@ -1,11 +1,17 @@
 import { accountMod, issueMod, lookupMod, modKey, modPlans, recoverMod } from './manhlocket.mjs'
 
+// Reserving an unpaid order requires a valid package, provider and Locket UID.
 export async function checkModOrder(plan, handle, key, send = fetch) {
+  if (!modPlans.has(plan) || !key) throw Error('mod_unavailable')
+  return lookupMod(handle, key, send)
+}
+
+export async function modFunded(plan, key, send = fetch) {
   const terms = modPlans.get(plan)
   if (!terms || !key) throw Error('mod_unavailable')
   const { balance } = await accountMod(key, send)
-  if (balance == null || balance < terms.cost) throw Error('mod_unavailable')
-  return lookupMod(handle, key, send)
+  if (balance == null) throw Error('mod_unavailable')
+  return balance >= terms.cost
 }
 
 export async function activateMod(order, key, send = fetch) {

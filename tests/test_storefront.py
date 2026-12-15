@@ -63,9 +63,6 @@ def fulfill(r):
             path = Path("payment.html")
         if path.is_dir():
             path = path / "index.html"
-        if u.path == "/assets/js/account/auth.js" and google_enabled:
-            return r.fulfill(body=path.read_text().replace('const googleVerified = false', 'const googleVerified = true'),
-                             content_type="text/javascript")
         if path.is_file() and path.resolve().is_relative_to(Path.cwd()):
             return r.fulfill(
                 path=path, content_type=mimetypes.guess_type(path)[0] or "application/octet-stream"
@@ -387,6 +384,15 @@ with sync_playwright() as pw:
         dialog.get_by_text("Tiếp tục thanh toán", exact=False).click()
         page.wait_for_url("**/o/*")
         assert requests.count(("create-locket-order","begin")) == 1
+        activation.update(paid=False, amount=65000, awaitingStock=True)
+        page.reload()
+        expect(page.get_by_text('Đã giữ đơn cho bạn')).to_be_visible()
+        expect(page.locator('.transfer-qr')).to_have_count(0)
+        activation.update(awaitingStock=False, transfer={"qr":"fixture", "bin":"test", "account":"12345"})
+        page.get_by_text('Kiểm tra lại và lấy mã QR').click()
+        expect(page.locator('.transfer-qr')).to_be_visible()
+        assert requests.count(("create-locket-order","begin")) == 1
+        activation.clear()
         print("Mod checkout OK")
         activation.update(activation="ready", links={"dns_install_url":install,"dns_guide_url": "https://manhlocket.click/kich-hoat?dns_token=fixture"})
         page.reload()

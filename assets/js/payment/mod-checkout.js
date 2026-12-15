@@ -219,6 +219,16 @@ export function openCheckout({
       if (!panel.isConnected || epoch !== current) return
       if (order.paid === true) return paid(order)
       if (order.expired) return expired()
+      if (order.awaitingStock) {
+        page('Locket Mod', 'Đã giữ đơn cho bạn')
+        summary('@' + handle, title, price)
+        panel.append(
+          node('p', 'Mã đơn ' + order.orderCode + ' chưa thể thanh toán. Hãy giữ đường dẫn này để lấy mã QR khi cửa hàng sẵn sàng kích hoạt gói.'),
+          button('Kiểm tra lại và lấy mã QR', () => pay())
+        )
+        zaloContact('Bạn có thể gửi mã đơn cho cửa hàng để hỏi thời gian mở thanh toán.')
+        return
+      }
       if (order.review || validPaymentUrl(order.checkoutUrl)) {
         page('VietQR', order.review ? 'Đang đối soát giao dịch' : 'Đơn hàng đang chờ thanh toán')
         panel.append(node('p', 'Mã đơn ' + order.orderCode))

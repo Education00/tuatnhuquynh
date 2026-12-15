@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activateMod, checkModOrder, fulfillMod, trialMod } from '../supabase/functions/_shared/mod-activation.mjs'
+import { activateMod, checkModOrder, fulfillMod, modFunded, trialMod } from '../supabase/functions/_shared/mod-activation.mjs'
 import { historyMod, lookupMod, issueMod, modPlans } from '../supabase/functions/_shared/manhlocket.mjs'
 import { paymentPlans } from '../assets/js/payment/mod-plans.js'
 
@@ -38,10 +38,26 @@ test('Mod checkout prices, UID and paid packages agree', async () => {
     await assert.rejects(issueMod(profile, 'year', 'key', async () => Response.json({ ...result, ...patch })))
 })
 
-test('balance gate, sanitized lookup and history', async () => {
-  for (const balance of [0, 58999, null]) {
-    await assert.rejects(checkModOrder('year', 'tester', 'key', async () => Response.json({ balance })), /mod_unavailable/)
+test('all paid plans can reserve an order before funding and check the exact provider cost separately', async () => {
+  for (const [plan, terms] of modPlans) {
+    const account = await checkModOrder(plan, 'tester', 'key', async url => {
+      assert.ok(url.endsWith('/lookup'))
+      return Response.json(profile)
+    })
+    assert.equal(account.uid, profile.uid)
+    for (const balance of [0, terms.cost - 1, terms.cost]) {
+      assert.equal(await modFunded(plan, 'key', async url => {
+        assert.ok(url.endsWith('/me'))
+        return Response.json({ balance })
+      }), balance >= terms.cost)
+    }
   }
+  await assert.rejects(modFunded('year', 'key', async () => Response.json({ balance: null })), /mod_unavailable/)
+  await assert.rejects(checkModOrder('trial', 'tester', 'key'), /mod_unavailable/)
+  await assert.rejects(checkModOrder('month', 'tester', null), /mod_unavailable/)
+})
+
+test('sanitized lookup and history', async () => {
   const p = await lookupMod('https://locket.cam/share/tester', 'key', async (_, init) => {
     assert.deepEqual(JSON.parse(init.body), { target: '@tester' })
     return Response.json({ ...result, ...profile })
