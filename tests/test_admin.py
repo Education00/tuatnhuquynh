@@ -191,6 +191,8 @@ with sync_playwright() as pw:
         expect(page.get_by_text('Lưu giảm giá').first).to_be_disabled()
         click('Mã ưu đãi')
         expect(page.get_by_text('Tạo mã',exact=True)).to_be_disabled()
+        expect(page.locator('.ha-admin-coupon-form option[value="mod"]')).to_have_text('Tất cả gói Mod trả phí')
+        expect(page.locator('.ha-admin-coupon-form option[value="year"]')).to_have_text('Mod 1 năm')
         fits()
         click('Bảo mật')
         expect(page.locator('.ha-mod-connection, .ha-mod-test')).to_have_count(0)

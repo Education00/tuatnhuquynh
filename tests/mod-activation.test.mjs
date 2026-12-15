@@ -240,3 +240,11 @@ test('approved active receipt recovers DNS on trial rejection without replay or 
   assert.deepEqual(await run('other'),{error:'trial_active',expiresAt})
   assert.equal(calls,1)
 })
+
+test('discounted Mod activations require the matching coupon and exact settled price', async () => {
+  const paid = {...order, amount:58500, discount_amount:6500, coupon_code:'SAVE10'}
+  const send = async url => Response.json(url.endsWith('/lookup') ? profile : result)
+  assert.deepEqual(await activateMod(paid,'key',send),links)
+  for (const patch of [{coupon_code:null}, {discount_amount:1}, {amount:0,discount_amount:65000}])
+    await assert.rejects(activateMod({...paid,...patch},'key',()=>assert.fail()), /invalid_plan/)
+})

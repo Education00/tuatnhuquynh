@@ -1,4 +1,4 @@
-import { openModDialog } from './mod-dialog.js?v=upgrade1'
+import { openModDialog } from './mod-dialog.js?v=modwallet1'
 import { showReceiptActions } from './receipt.js'
 import { money } from '../format.js'
 import { checkoutSkeleton } from '../loading.js'
@@ -12,7 +12,6 @@ export function openCheckout({
   trigger,
   savedOrder,
   handle,
-  beginOrder,
   orderApi,
   storeOrigin
 }) {
@@ -20,7 +19,7 @@ export function openCheckout({
   const panel = document.createElement('section')
   panel.className = 'gold-checkout'
   panel.setAttribute('aria-labelledby', 'gold-heading')
-  if (plan !== 'trial') document.querySelector('#checkout-content').append(panel)
+  if (savedOrder) document.querySelector('#checkout-content').append(panel)
   let epoch = 0,
     timer,
     poll
@@ -64,41 +63,7 @@ export function openCheckout({
     panel.append(link)
   }
   function paymentDetails() {
-    if (plan === 'trial') {
-      openModDialog(plan, handle, { direct: true, onClose: closeCheckout })
-      return
-    }
-    page('VietQR', 'Thông tin thanh toán')
-    if (!handle) {
-      panel.append(button('Chọn tài khoản nhận gói', closeCheckout))
-      return
-    }
-    summary('@' + handle, title, price)
-    const message = node('div')
-    message.setAttribute('role', 'status')
-    const confirm = button('Xác nhận thanh toán', async () => {
-      if (confirm.disabled) return
-      confirm.disabled = true
-      message.replaceChildren(checkoutSkeleton('Đang tạo đơn thanh toán'))
-      const requestId = history.state?.checkoutRequest || crypto.randomUUID()
-      history.replaceState({ checkoutRequest: requestId }, '')
-      try {
-        const url = await beginOrder(plan, handle, requestId)
-        location.assign(url)
-      } catch (error) {
-        if (error.code === 'session_expired') {
-          message.textContent = 'Phiên đăng nhập đã hết hạn. '
-          message.append(Object.assign(node('a', 'Đăng nhập lại'), { href: 'https://account.huuanh.shop/tai-khoan/' }))
-          return
-        }
-        message.textContent = error.code === 'price_changed' ? 'Giá đã thay đổi. Hãy tải lại trang để kiểm tra.' :
-          error.code === 'mod_unavailable' ? 'Gói này đang tạm ngừng. Bạn chưa cần chuyển tiền.' :
-          'Chưa tạo được đơn. Bạn có thể bấm xác nhận để thử lại.'
-      } finally {
-        confirm.disabled = false
-      }
-    })
-    panel.append(confirm, message)
+    openModDialog(plan, handle, { direct: true, onClose: closeCheckout })
   }
   function qrNotice() {
     const notice = node('div', '', 'mod-qr-notice')
@@ -181,7 +146,7 @@ export function openCheckout({
     return clock
   }
   function paid(order, attempts = 0) {
-    page('VietQR', 'Thanh toán thành công')
+    page(order.method === 'wallet' ? 'Ví Ha Account' : 'VietQR', 'Thanh toán thành công')
     summary('@' + handle, 'Mã đơn ' + order.orderCode, price)
     if (order.activation === 'ready') {
       panel.append(node('p', 'Đã kích hoạt Locket Mod.'))

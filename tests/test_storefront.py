@@ -140,6 +140,20 @@ def fulfill(r):
         if restore_by_account:
             data[k].update(membership="Gold",trialEligible=False,expiresAt="2099-01-01T00:00:00Z")
     if k == "create-locket-order":
+        if body.get("action") == "quote":
+            signed_in = "x-account-token" in r.request.headers
+            if body.get("promo") not in (None,"SAVE10"):
+                return r.fulfill(status=409,json={"error":"invalid_promo"},headers={"Access-Control-Allow-Origin":"*"})
+            price = dict(month=10000,quarter=25000,halfYear=45000,year=65000,lifetime=99000)[body["plan"]]
+            saved = price//10 if body.get("promo") else 0
+            return r.fulfill(json={"amount":price-saved,"discountAmount":saved,"promo":body.get("promo"),
+                "balance":(0 if body["plan"]=="quarter" else 100000) if signed_in else None,"owner":user["id"] if signed_in else None,
+                "walletEnabled":True}, headers={"Access-Control-Allow-Origin":"*"})
+        if body.get("action") == "wallet":
+            assert r.request.headers.get("x-account-token") == session["access_token"]
+            assert body["plan"] == "month" and body["promo"] == "SAVE10" and body["expectedAmount"] == 9000
+            assert body["expectedOwner"] == user["id"]
+            activation.update(amount=9000,plan="month",method="wallet")
         if body.get("action") == "begin":
             assert "x-account-token" in r.request.headers
             assert body["expectedAmount"] == 65000
@@ -252,6 +266,8 @@ with sync_playwright() as pw:
     expect(guest.locator(".md-person span")).to_have_text("@expired")
     expect(guest.locator(".md-action")).to_contain_text("10.000")
     assert ("create-locket-order", "begin") not in requests
+    expect(guest.locator(".md-account-link")).to_contain_text("Đăng nhập")
+    expect(guest.locator('input[value="wallet"]')).to_be_disabled()
     guest_context.close()
     requests.clear()
     page = open_page()
@@ -350,6 +366,10 @@ with sync_playwright() as pw:
             dialog.locator(".md-option").nth(index).click()
             expect(dialog.locator(".md-person span")).to_have_text("@expired")
             expect(dialog.locator(".md-action")).to_contain_text(price)
+            if index == 1:
+                expect(dialog.locator(".md-methods")).to_contain_text("Thiếu 25.000")
+                expect(dialog.locator('input[value="wallet"]')).to_be_disabled()
+                expect(dialog.locator('input[value="qr"]')).to_be_checked()
             dialog.get_by_text("Chọn gói khác").click()
         go("")
         page.fill("#lookup-input", "expired")
@@ -408,6 +428,39 @@ with sync_playwright() as pw:
         expect(page.locator(".payment-redirect-notice")).to_have_count(0)
         expect(page.get_by_text("Cài DNS nhanh")).to_have_attribute("href", install)
         expect(page.locator('#dns-url')).to_have_value(install)
+        go("")
+        page.locator('[aria-controls="mod-plans"]').click()
+        page.locator('#mod-plans .plan:has([data-plan=month]) button').click()
+        dialog.locator(".md-target").fill("tester")
+        dialog.locator(".md-coupon summary").click()
+        dialog.locator(".md-code input").fill("invalid")
+        dialog.locator(".md-apply").click()
+        expect(dialog.locator(".md-coupon p")).to_contain_text("không hợp lệ")
+        expect(dialog.locator(".md-action")).to_be_disabled()
+        dialog.locator(".md-code input").fill("save10")
+        dialog.locator(".md-apply").click()
+        expect(dialog.locator(".md-plan b")).to_contain_text("9.000")
+        dialog.locator(".md-action").click()
+        expect(dialog.locator(".md-methods")).to_contain_text("100.000")
+        dialog.locator(".md-apply").click()
+        expect(dialog.locator(".md-action")).to_contain_text("10.000")
+        dialog.locator(".md-code input").fill("save10")
+        dialog.locator(".md-apply").click()
+        expect(dialog.locator(".md-action")).to_contain_text("9.000")
+        dialog.locator('input[value="wallet"]').check()
+        expect(dialog.locator(".md-action")).to_contain_text("Thanh toán bằng ví")
+        for width in (320,390):
+            page.set_viewport_size({"width":width,"height":844})
+            assert dialog.locator(".md-panel").evaluate("e=>e.scrollWidth<=e.clientWidth")
+        page.once("dialog", lambda d: d.accept())
+        dialog.locator(".md-action").click()
+        page.wait_for_url("**/o/*")
+        expect(page.locator(".gold-tag")).to_have_text("Ví Ha Account")
+        expect(page.locator("#order-price")).to_contain_text("9.000")
+        expect(page.locator("#dns-url")).to_have_value(install)
+        assert requests.count(("create-locket-order","wallet")) == 1
+        assert requests.count(("create-locket-order","begin")) == 1
+        print("Mod coupon, apply/remove, wallet and activation OK")
         gold.update({"state": "paid", "method": "wallet"})
         page.goto("https://payment.huuanh.shop/gold-payment.html#" + token)
         expect(page.locator(".payment-redirect-notice")).to_contain_text("10 giây")

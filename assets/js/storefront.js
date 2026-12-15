@@ -1,7 +1,7 @@
-import { openModDialog } from './payment/mod-dialog.js?v=upgrade1'
+import { openModDialog } from './payment/mod-dialog.js?v=modwallet1'
 import { money as goldCurrency } from './format.js'
 import { lastLookupProfile } from './locket-lookup.js?v=upgrade1'
-import { shopRequest } from './shop-api.js?v=restore1'
+import { shopRequest } from './shop-api.js?v=modwallet1'
 
 const one = (selector) => document.querySelector(selector)
 const all = (selector) => [...document.querySelectorAll(selector)]

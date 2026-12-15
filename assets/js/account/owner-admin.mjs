@@ -5,7 +5,13 @@ const PLANS = [
   ['gold-6', 'Gold 6 tháng'],
   ['gold-12', 'Gold 12 tháng']
 ]
-const PLAN_NAMES = new Map(PLANS)
+const COUPON_PLANS = [
+  ['', 'Tất cả gói Gold'], ...PLANS,
+  ['mod', 'Tất cả gói Mod trả phí'],
+  ['month', 'Mod 1 tháng'], ['quarter', 'Mod 3 tháng'], ['halfYear', 'Mod 6 tháng'],
+  ['year', 'Mod 1 năm'], ['lifetime', 'Mod trọn đời']
+]
+const PLAN_NAMES = new Map(COUPON_PLANS)
 const number = new Intl.NumberFormat('vi-VN')
 const array = (v) => (Array.isArray(v) ? v : [])
 const asText = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '')
@@ -914,7 +920,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
       placeholder: 'VÍ DỤ: GOLD10'
     })
     const percent = input('number', { min: '1', max: '90', step: '1', required: '', inputmode: 'numeric' })
-    const plan = choice([['', 'Tất cả gói Gold'], ...PLANS])
+    const plan = choice(COUPON_PLANS)
     const maxUses = input('number', {
       min: '1',
       max: '10000',
@@ -968,7 +974,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
           ' · ' +
           rate +
           '% · ' +
-          (PLAN_NAMES.get(plan.value) || 'Tất cả gói Gold') +
+          PLAN_NAMES.get(plan.value) +
           '\n' +
           number.format(uses) +
           ' lượt · Hết hạn ' +
@@ -1027,7 +1033,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
       return [
         c.code,
         asText(c.percent) + '%',
-        c.plan ? PLAN_NAMES.get(c.plan) || c.plan : 'Tất cả',
+        PLAN_NAMES.get(c.plan || '') || c.plan,
         (Number.isSafeInteger(c.used) && c.used >= 0 ? asText(c.used) : '—') +
           ' / ' +
           asText(c.max_uses ?? '—'),

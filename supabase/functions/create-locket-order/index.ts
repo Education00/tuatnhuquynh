@@ -24,9 +24,18 @@ Deno.serve(async (req) => {
   const action = body?.action ?? 'create'
   const byToken = action === 'read' || action === 'resolve'
   const trial = action === 'trial' || action === 'trial_receipt'
-  if (!trial && !['begin', 'read', 'resolve', 'create', 'status'].includes(action))
+  const wallet = action === 'wallet'
+  const quote = action === 'quote'
+  const creating = wallet || action === 'begin' || action === 'create'
+  const promo = typeof body?.promo === 'string' ? body.promo.trim().toUpperCase() || null : null
+  if ((creating || quote) && body?.promo != null &&
+    (typeof body.promo !== 'string' || (promo && !/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(promo))))
+    return reply({ error: 'invalid_promo' }, 400)
+  if (!trial && !['wallet', 'quote', 'begin', 'read', 'resolve', 'create', 'status'].includes(action))
     return reply({ error: 'invalid_action' }, 400)
-  if (byToken) {
+  if (quote) {
+    if (!modPlans.has(body.plan)) return reply({ error: 'invalid_plan' }, 400)
+  } else if (byToken) {
     if (typeof body.token !== 'string' || !uuid.test(body.token))
       return reply({ error: 'invalid_token' }, 400)
   } else {
@@ -36,6 +45,15 @@ Deno.serve(async (req) => {
       return reply({ error: 'invalid_handle' }, 400)
   }
   try {
+    if (quote) {
+      const db = shopDatabase()
+      const owner = await buyerId(req, db)
+      const { data, error } = await db.rpc('mod_price_quote', {
+        p_plan: body.plan, p_coupon: promo, p_owner: owner
+      })
+      if (error || !data) throw error
+      return reply(data, data.error ? 409 : 200)
+    }
     if (trial) {
       if (typeof body.trialToken !== 'string' || !uuid.test(body.trialToken))
         return reply({ error: 'invalid_trial_token' }, 400)
@@ -48,8 +66,11 @@ Deno.serve(async (req) => {
     const c = clients()
     if (!c) return reply({ error: 'payments_unconfigured' }, 503)
     const table = c.db.from('locket_orders')
-    const creating = action === 'begin' || action === 'create'
     const owner = creating ? await buyerId(req, c.db) : null
+    if (wallet && (!owner || owner !== body.expectedOwner)) return reply({ error: 'session_expired' }, 401)
+    if (creating && (!Number.isSafeInteger(body.expectedAmount) || body.expectedAmount < 2000 ||
+        body.expectedAmount > modPlans.get(body.plan)!.price))
+      return reply({ error: 'price_changed' }, 409)
     const find = () =>
       c.db.from('locket_orders')
         .select('*')
@@ -58,24 +79,24 @@ Deno.serve(async (req) => {
     let { data: o, error } = await find()
     if (error) throw error
     if (creating && !o) {
-      const price = modPlans.get(body.plan)!.price
-      if (body.expectedAmount !== price) return reply({ error: 'price_changed' }, 409)
       const profile = await checkModOrder(body.plan, body.handle, modKey())
-      const inserted = await table.upsert(
-        { mod_state: 'queued', mod_uid: profile.uid, user_id: owner, request_id: body.requestId,
-          plan: body.plan, locket_handle: body.handle },
-        { onConflict: 'request_id', ignoreDuplicates: true }
-      )
-      if (inserted.error) throw inserted.error
-      ;({ data: o, error } = await find())
+      const reserved = await c.db.rpc('reserve_mod_order', {
+        p_request: body.requestId, p_plan: body.plan, p_handle: body.handle, p_uid: profile.uid,
+        p_owner: owner, p_coupon: promo, p_expected: body.expectedAmount, p_wallet: wallet
+      })
+      if (reserved.error || !reserved.data) throw reserved.error
+      if (reserved.data.error) return reply({ error: reserved.data.error }, 409)
+      o = reserved.data.order
     }
     if (error) throw error
     if (!o) return reply({ error: 'order_not_found' }, 404)
     if (!byToken && (o.plan !== body.plan || o.locket_handle !== body.handle))
       return reply({ error: 'order_conflict' }, 409)
-    if (creating && o.user_id !== owner) return reply({ error: 'order_conflict' }, 409)
-    if (action === 'begin') return reply({ orderCode: o.order_code, checkoutPath: '/o/' + o.checkout_token })
-    const summary = { orderCode: o.order_code, amount: o.amount, plan: o.plan, handle: o.locket_handle }
+    if (creating && (o.user_id !== owner || Boolean(o.wallet_paid_at) !== wallet ||
+        (o.coupon_code ?? null) !== promo || (o.mod_state && o.amount !== body.expectedAmount))) return reply({ error: 'order_conflict' }, 409)
+    if (wallet || action === 'begin') return reply({ orderCode: o.order_code, checkoutPath: '/o/' + o.checkout_token })
+    const summary = { orderCode: o.order_code, amount: o.amount, plan: o.plan, handle: o.locket_handle,
+      method: o.wallet_paid_at ? 'wallet' : 'qr', discountAmount: o.discount_amount ?? 0 }
     async function paidReceipt() {
       const paid = { ...summary, paid: true }
       if (!byToken || !o.mod_state) return reply(paid)
@@ -102,7 +123,7 @@ Deno.serve(async (req) => {
       o = current.data
     }
     if (o.paid_at) return await paidReceipt()
-    if (o.expires_at && Date.parse(o.expires_at) <= Date.now()) return reply({ ...summary, expired: true })
+    if (o.closed_at || (o.expires_at && Date.parse(o.expires_at) <= Date.now())) return reply({ ...summary, expired: true })
     if (o.checkout_url && !o.transfer_details?.qr)
       return reply({ ...summary, checkoutUrl: o.checkout_url, expiresAt: o.expires_at })
     if (action === 'read' || action === 'status' || o.transfer_details)
@@ -114,7 +135,25 @@ Deno.serve(async (req) => {
         const profile = await checkModOrder(o.plan, o.locket_handle, modKey())
         if (profile.uid !== o.mod_uid) return reply({ error: 'invalid_profile' }, 409)
       }
-      const expires = Math.floor(Date.now() / 1000) + 900
+      // A coupon reservation cannot be extended by reopening the checkout URL.
+      const expires = o.coupon_code ? Math.floor(Date.parse(o.expires_at) / 1000) : Math.floor(Date.now() / 1000) + 900
+      if (o.coupon_code) {
+        if (expires <= Date.now() / 1000) return reply({ ...summary, expired: true })
+        const claim = await c.db.from('locket_orders').update({ qr_claim_at: new Date().toISOString() })
+          .eq('order_code', o.order_code).is('qr_claim_at', null).is('paid_at', null)
+          .is('closed_at', null).gt('expires_at', new Date().toISOString()).select('order_code').maybeSingle()
+        if (claim.error) throw claim.error
+        if (!claim.data) {
+          const state = await reconcile(c, 'locket_orders', o.order_code)
+          if (state === 'paid') return await paidReceipt()
+          if (state === 'closed') return reply({ ...summary, expired: true })
+          if (state === 'pending') {
+            const saved = await find()
+            if (saved.data?.checkout_url) return reply({ ...summary, checkoutUrl: saved.data.checkout_url })
+          }
+          return reply({ ...summary, review: true })
+        }
+      }
       let link
       try {
         link = await c.payos.paymentRequests.create({

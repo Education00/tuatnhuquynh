@@ -1,4 +1,4 @@
-import { shopRequest } from '../shop-api.js?v=restore1'
+import { shopRequest } from '../shop-api.js?v=modwallet1'
 
 export const paymentOrigin = ['www.huuanh.shop', 'huuanh.shop'].includes(location.hostname)
   ? 'https://payment.huuanh.shop' : location.origin

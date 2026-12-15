@@ -11,7 +11,7 @@ function activityEntry(row) {
   entry.className = 'wallet-entry'
   const title =
     row.kind === 'debit'
-      ? 'Thanh toán Locket Gold'
+      ? (row.id.startsWith('m') ? 'Thanh toán Locket Mod' : 'Thanh toán Locket Gold')
       : row.kind === 'credit'
         ? 'Cộng tiền vào ví'
         : row.paid_at

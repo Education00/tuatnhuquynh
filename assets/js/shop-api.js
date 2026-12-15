@@ -38,7 +38,7 @@ async function accountAccess(optional) {
 export async function shopRequest(path, body) {
   const headers = { Authorization: 'Bearer ' + key, apikey: key, 'Content-Type': 'application/json' }
   const trial = body.action === 'trial' || body.action === 'trial_receipt'
-  if (body.action === 'begin' || trial) {
+  if (body.action === 'begin' || trial || (path === '/functions/v1/create-locket-order' && ['quote', 'wallet'].includes(body.action))) {
     // A blocked account iframe or expired login must not stop free guest checkout.
     const access = trial ? await accountAccess(true).catch(() => null) : await accountAccess(false)
     if (access) headers['X-Account-Token'] = access

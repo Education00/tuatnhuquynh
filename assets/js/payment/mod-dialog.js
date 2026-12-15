@@ -1,7 +1,7 @@
 import { money } from '../format.js'
 import { lookupLocketProfile } from '../locket-lookup.js?v=upgrade1'
 import { paymentPlans } from './mod-plans.js'
-import { orderApi, trialSession, checkoutTokenPattern, paymentOrigin } from './mod-client.js?v=restore1'
+import { orderApi, trialSession, checkoutTokenPattern, paymentOrigin } from './mod-client.js?v=modwallet1'
 
 const day = new Intl.DateTimeFormat('vi-VN', {timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric'})
 function el(tag, cls, text) {
@@ -55,7 +55,12 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     dialog.remove()
     onClose?.()
   }, { once: true })
-  dialog.onclick = event => { if (event.target === dialog) dialog.close() }
+  dialog.onclick = event => { if (event.target === dialog && !card.inert) dialog.close() }
+
+  // A page restored from the back-forward cache must recheck the previous order.
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && card.inert) location.reload()
+  }, { signal: scope.signal })
 
   function screen(text, success = false) {
     ++view
@@ -75,6 +80,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     for (const [id, [label, price]] of paymentPlans) {
       if (price <= 0) continue
       const option = button('', () => {
+        pricing = null
         plan = id
         confirmProfile(profile)
       }, 'md-option')
@@ -96,6 +102,81 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     )
   }
 
+  let pricing = null
+  function couponField(changed) {
+    const { amount } = planDetails()
+    const field = el('details', 'md-coupon')
+    const label = el('summary', '', '+ Bạn có mã giảm giá?')
+    const row = el('div', 'md-code')
+    const code = el('input')
+    code.placeholder = 'Mã giảm giá'
+    code.setAttribute('aria-label', code.placeholder)
+    code.maxLength = 32
+    code.autocomplete = 'off'
+    code.spellcheck = false
+    code.value = pricing?.promo || ''
+    field.open = !!code.value
+    const apply = button('Áp dụng', () => refresh(), 'md-apply')
+    const note = el('p')
+    note.setAttribute('role', 'status')
+    const value = () => code.value.trim().toUpperCase() || null
+    let loading = false
+    function render() {
+      const active = pricing?.promo && value() === pricing.promo
+      apply.textContent = active ? 'Gỡ mã' : 'Áp dụng'
+      note.textContent = active ? 'Đã giảm ' + money(pricing.discountAmount) + ' · Còn ' + money(pricing.amount) : ''
+      label.textContent = active ? 'Mã ' + pricing.promo + ' · Giảm ' + money(pricing.discountAmount) : '+ Bạn có mã giảm giá?'
+    }
+    function edited() {
+      status.textContent = ''
+      if (pricing?.promo) pricing = { ...pricing, promo: null, amount, discountAmount: 0 }
+      render()
+      changed()
+    }
+    async function refresh(initial = false) {
+      if (loading) return
+      if (!initial && pricing?.promo && value() === pricing.promo) {
+        code.value = ''
+        edited()
+        return
+      }
+      const promo = value()
+      if (!initial && !promo) { code.focus(); return }
+      status.textContent = ''
+      loading = code.disabled = apply.disabled = true
+      note.textContent = promo ? 'Đang kiểm tra mã…' : ''
+      changed()
+      try {
+        const q = await orderApi({ action: 'quote', plan, promo })
+        if (!field.isConnected) return
+        if (!Number.isSafeInteger(q.amount) || q.amount < 2000 || q.amount + q.discountAmount !== amount ||
+            q.promo !== promo || Boolean(promo) !== (q.discountAmount > 0)) throw Error()
+        pricing = q
+        code.value = promo || ''
+        render()
+      } catch (e) {
+        if (!field.isConnected) return
+        note.textContent = e.code === 'invalid_promo' ? 'Mã không hợp lệ, đã hết lượt hoặc không áp dụng cho gói này.' :
+          promo ? 'Chưa kiểm tra được mã. Vui lòng thử lại.' : ''
+        if (promo) field.open = true
+      } finally {
+        loading = code.disabled = apply.disabled = false
+        if (field.isConnected) changed()
+      }
+    }
+    code.oninput = edited
+    code.onkeydown = e => {
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        if (!pricing?.promo) refresh()
+      }
+    }
+    row.append(code, apply)
+    field.append(label, row, note)
+    render()
+    return { field, refresh, valid: () => !loading && value() === (pricing?.promo || null) }
+  }
+
   function enter(value) {
     const { title, amount, duration, trial } = planDetails()
     trialWatch?.abort()
@@ -115,12 +196,15 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     const detail = el('div')
     detail.append(el('strong', '', title), el('span', '', trial ? '3 ngày · Mỗi tài khoản 1 lần' : duration))
     planRow.append(detail, el('b', '', trial ? 'Miễn phí' : money(amount)))
-    const coupon = el('details', 'md-coupon')
-    coupon.append(el('summary', '', '+ Bạn có mã giảm giá (Coupon)?'),
-      el('p', '', trial ? 'Gói 0đ đã miễn phí. Mã giảm giá chỉ áp dụng cho Gold gốc.' : 'Mã giảm giá hiện chỉ áp dụng cho các gói Gold gốc.'))
     const check = el('button', 'md-action', 'Kiểm tra link Locket')
     check.type = 'submit'
-    form.append(input, planRow, coupon, status, check)
+    const coupon = !trial && couponField(() => {
+      planRow.lastChild.textContent = money(pricing?.amount ?? amount)
+      check.disabled = !coupon.valid()
+    })
+    form.append(input, planRow)
+    if (coupon) form.append(coupon.field)
+    form.append(status, check)
     card.append(el('p', 'md-hint', 'Mở app Locket > Trang cá nhân > Chia sẻ liên kết rồi dán vào đây.'), form)
     form.onsubmit = async event => {
       event.preventDefault()
@@ -130,6 +214,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
         input.focus()
         return
       }
+      if (coupon) coupon.field.inert = true
       check.disabled = input.disabled = true
       check.textContent = 'Đang kiểm tra…'
       status.textContent = ''
@@ -141,6 +226,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
         await confirmProfile(profile)
       } catch {
         status.textContent = 'Chưa tìm thấy tài khoản. Hãy kiểm tra lại tên hoặc liên kết.'
+        if (coupon) coupon.field.inert = false
         check.disabled = input.disabled = false
         check.textContent = 'Kiểm tra link Locket'
         input.focus()
@@ -229,32 +315,100 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       }
     }
     const pending = card.querySelector('.md-action')
-    const requestId = getStored(key + ':request') || crypto.randomUUID()
-    const create = button(pending ? 'Tạo mã QR mới' : 'Tiếp tục thanh toán (' + money(amount) + ')', async () => {
-      if (create.disabled) return
-      if (pending && !window.confirm('Mã cũ có thể còn hiệu lực. Chỉ thanh toán một mã. Tạo đơn mới?')) return
-      store(key + ':request', requestId)
+    if (pending) card.append(el('p', 'md-hint', 'Mã giảm giá và phương thức bên dưới chỉ áp dụng cho đơn mới.'))
+    const coupon = couponField(update)
+    const methods = el('fieldset', 'md-methods')
+    methods.append(el('legend', '', 'Phương thức thanh toán'))
+    function method(id, label) {
+      const row = el('label')
+      const input = el('input')
+      input.type = 'radio'
+      input.name = 'mod-payment'
+      input.value = id
+      input.onchange = update
+      row.append(input, el('span', '', label))
+      methods.append(row)
+      return input
+    }
+    const qr = method('qr', 'Chuyển khoản VietQR')
+    const wallet = method('wallet', 'Thanh toán bằng số dư')
+    qr.checked = true
+    const funds = el('small')
+    const account = el('a', 'md-account-link')
+    account.href = 'https://account.huuanh.shop/tai-khoan/#wallet'
+    account.target = '_blank'
+    account.rel = 'noopener'
+    const reload = button('Cập nhật số dư', () => coupon.refresh(true), 'md-refresh')
+    methods.append(funds, account, reload)
+    function update() {
+      const total = pricing?.amount ?? amount
+      if (!pending) {
+        description.replaceChildren(el('strong', '', title), document.createTextNode(' · '))
+        if (total !== amount) description.append(el('s', '', money(amount)), document.createTextNode(' '))
+        description.append(el('b', '', money(total)))
+      }
+      const loggedIn = !!pricing?.owner
+      const low = loggedIn && pricing.balance < total
+      wallet.disabled = !loggedIn || !pricing.walletEnabled || low
+      if (wallet.disabled) qr.checked = true
+      funds.textContent = !pricing ? 'Chưa tải được số dư.' : !pricing.walletEnabled ? 'Ví đang tạm ngừng.' :
+        !loggedIn ? 'Đăng nhập Ha Account để dùng ví.' :
+        'Số dư ' + money(pricing.balance) + (low ? ' · Thiếu ' + money(total - pricing.balance) : '')
+      account.hidden = !!pricing && (!pricing.walletEnabled || (loggedIn && !low))
+      account.textContent = loggedIn ? 'Nạp tiền' : 'Đăng nhập'
+      create.disabled = !coupon.valid()
+      create.textContent = wallet.checked ? 'Thanh toán bằng ví (' + money(total) + ')' :
+        pending ? 'Tạo mã QR mới (' + money(total) + ')' : 'Tiếp tục thanh toán (' + money(total) + ')'
+    }
+
+    const attempts = new Map()
+    const create = button('', async () => {
+      if (create.disabled || !coupon.valid()) return
+      const useWallet = wallet.checked
+      const total = pricing?.amount ?? amount
+      const promo = pricing?.promo || null
+      if (pending && !window.confirm('Mã cũ có thể còn hiệu lực. Chỉ thanh toán một đơn. Tạo đơn mới?')) return
+      if (useWallet && !window.confirm('Trừ ' + money(total) + ' từ ví để mua ' + name + ' cho @' + selected + '?')) return
+      const requestKey = key + ':request:' + (useWallet ? pricing.owner : 'qr') + ':' + (promo || '') + ':' + total
+      const requestId = getStored(requestKey) || attempts.get(requestKey) || crypto.randomUUID()
+      attempts.set(requestKey, requestId)
+      store(requestKey, requestId)
       create.disabled = true
-      if (pending) pending.disabled = true
-      status.textContent = 'Đang tạo đơn…'
+      card.inert = true
+      dialog.oncancel = e => e.preventDefault()
+      status.textContent = useWallet ? 'Đang thanh toán…' : 'Đang tạo đơn…'
       try {
-        const order = await orderApi({ action: 'begin', requestId, plan, handle: selected, expectedAmount: amount })
+        const order = await orderApi({ action: useWallet ? 'wallet' : 'begin', requestId, plan, handle: selected,
+          expectedAmount: total, promo, expectedOwner: useWallet ? pricing.owner : undefined })
         if (!checkoutTokenPattern.test(order.checkoutPath)) throw Error()
         store(key, order.checkoutPath)
-        store(key + ':request', '')
+        attempts.delete(requestKey)
+        store(requestKey, '')
         if (dialog.open && current === view) go(order.checkoutPath)
       } catch (e) {
         if (!dialog.open || current !== view) return
         status.textContent = ({
           mod_unavailable: 'Gói này đang tạm ngừng. Bạn chưa cần chuyển tiền.',
-          session_expired: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
-          price_changed: 'Giá đã thay đổi. Hãy tải lại trang để kiểm tra.'
-        })[e.code] || 'Chưa tạo được đơn. Vui lòng thử lại.'
+          session_expired: 'Phiên đăng nhập đã thay đổi. Hãy đăng nhập và cập nhật số dư.',
+          price_changed: 'Giá đã thay đổi. Hãy tải lại trang để kiểm tra.',
+          invalid_promo: 'Mã đã hết hiệu lực. Vui lòng gỡ mã hoặc nhập mã khác.',
+          insufficient: 'Số dư không đủ. Hãy nạp thêm hoặc chọn VietQR.',
+          wallet_disabled: 'Ví đang tạm ngừng. Hãy chọn VietQR.',
+          wallet_frozen: 'Ví đang bị khóa. Vui lòng liên hệ hỗ trợ.'
+        })[e.code] || (useWallet ? 'Chưa xác nhận được thanh toán. Hãy kiểm tra lịch sử ví trước khi thử lại.' :
+          'Chưa tạo được đơn. Vui lòng thử lại.')
         create.disabled = false
-        if (pending) pending.disabled = false
+        card.inert = false
+        dialog.oncancel = null
       }
     }, pending ? 'md-action md-secondary' : 'md-action')
-    card.append(create)
+    card.append(coupon.field, methods, status, create)
+    update()
+    if (!pricing) {
+      const loading = coupon.refresh(true)
+      funds.textContent = 'Đang tải số dư…'
+      await loading
+    }
   }
 
   async function submitTrial(session, readOnly = false) {

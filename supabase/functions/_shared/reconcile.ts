@@ -18,7 +18,7 @@ export async function reconcile(c: Clients, table: PaymentTable, code: number) {
     const detail = (cause as { desc?: string })?.desc ?? ''
     if (row.payment_link_id || !/^(Mã thanh toán không tồn tại|Payment link not found)[.!]?$/i.test(detail))
       throw cause
-    if (table === 'gold_qr_orders' && row.qr_claim_at && Date.now() - Date.parse(row.qr_claim_at) > 60_000) {
+    if ((table === 'gold_qr_orders' || table === 'locket_orders') && row.qr_claim_at && Date.now() - Date.parse(row.qr_claim_at) > 60_000) {
       const cleared = await db
         .update({ qr_claim_at: null, checked_at: now })
         .eq('order_code', code)

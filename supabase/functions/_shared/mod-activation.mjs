@@ -18,7 +18,9 @@ export async function activateMod(order, key, send = fetch) {
   if (!order.paid_at || !order.mod_uid || !/^[a-zA-Z0-9._-]{1,64}$/.test(order.locket_handle ?? ''))
     throw Error('invalid_order')
   const plan = modPlans.get(order.plan)
-  if (!plan || order.amount !== plan.price) throw Error('invalid_plan')
+  const discount = order.discount_amount ?? 0
+  if (!plan || !Number.isSafeInteger(discount) || discount < 0 || Boolean(order.coupon_code) !== (discount > 0) ||
+      order.amount < 2000 || order.amount !== plan.price - discount) throw Error('invalid_plan')
   const profile = await lookupMod(order.locket_handle, key, send)
   if (profile.uid !== order.mod_uid) throw Error('target_changed')
   return issueMod(profile, order.plan, key, send, 'Don #' + order.order_code)
@@ -31,7 +33,7 @@ export async function fulfillMod(db, code, key = modKey(), send = fetch) {
   const orders = () => db.from('locket_orders')
   const claim = await orders().update({ mod_state: 'sending', mod_started_at: new Date().toISOString() })
     .eq('order_code', code).eq('mod_state', 'queued').not('paid_at', 'is', null)
-    .select('plan,locket_handle,paid_at,mod_uid,amount,order_code').maybeSingle()
+    .select('plan,locket_handle,paid_at,mod_uid,amount,discount_amount,coupon_code,order_code').maybeSingle()
   if (claim.error) throw claim.error
   if (!claim.data) return
   let links = null
