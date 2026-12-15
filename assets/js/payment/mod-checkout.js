@@ -60,7 +60,8 @@ export function openCheckout({
     link.href = document.querySelector('a.zalo-fab').href
     link.target = '_blank'
     link.rel = 'noopener noreferrer'
-    panel.append(node('p', message), link)
+    if (message) panel.append(node('p', message))
+    panel.append(link)
   }
   function paymentDetails() {
     if (plan === 'trial') {
@@ -99,6 +100,14 @@ export function openCheckout({
     })
     panel.append(confirm, message)
   }
+  function qrNotice() {
+    const notice = node('div', '', 'mod-qr-notice')
+    notice.append(
+      node('strong', 'Mã QR chỉ sử dụng 1 lần'),
+      node('small', 'Một số đơn cần hỗ trợ kích hoạt qua Zalo sau khi thanh toán.')
+    )
+    return notice
+  }
   function renderTransfer(order) {
     const pending = node('div', '', 'payment-pending')
     pending.setAttribute('role', 'status')
@@ -135,6 +144,7 @@ export function openCheckout({
         'Mở ứng dụng ngân hàng để quét mã VietQR hoặc chuyển khoản theo thông tin bên dưới.',
         'transfer-guide'
       ),
+      qrNotice(),
       figure
     )
     const rows = node('div', '', 'gold-rows')
@@ -188,7 +198,15 @@ export function openCheckout({
       }, 3000)
       return
     } else if (order.activation) {
-      panel.append(node('p', 'Chưa xác nhận được kích hoạt. Vui lòng liên hệ hỗ trợ và không thanh toán lại.'))
+      const issue = node('div', '', 'mod-activation-error')
+      issue.setAttribute('role', 'alert')
+      issue.append(
+        node('strong', order.activation === 'review' ? 'Lỗi kích hoạt Locket Mod' : 'Chưa xác nhận được kích hoạt'),
+        node('span', 'Gửi mã đơn và tên tài khoản qua Zalo để được hỗ trợ.')
+      )
+      panel.append(issue)
+      zaloContact()
+      return
     }
     zaloContact('Nếu cần hỗ trợ, hãy gửi mã đơn và tên tài khoản Locket qua Zalo.')
     if (!order.activation) showReceiptActions(panel, order.orderCode, new URL('/', storeOrigin).href)
@@ -219,16 +237,6 @@ export function openCheckout({
       if (!panel.isConnected || epoch !== current) return
       if (order.paid === true) return paid(order)
       if (order.expired) return expired()
-      if (order.awaitingStock) {
-        page('Locket Mod', 'Đã giữ đơn cho bạn')
-        summary('@' + handle, title, price)
-        panel.append(
-          node('p', 'Mã đơn ' + order.orderCode + ' chưa thể thanh toán. Hãy giữ đường dẫn này để lấy mã QR khi cửa hàng sẵn sàng kích hoạt gói.'),
-          button('Kiểm tra lại và lấy mã QR', () => pay())
-        )
-        zaloContact('Bạn có thể gửi mã đơn cho cửa hàng để hỏi thời gian mở thanh toán.')
-        return
-      }
       if (order.review || validPaymentUrl(order.checkoutUrl)) {
         page('VietQR', order.review ? 'Đang đối soát giao dịch' : 'Đơn hàng đang chờ thanh toán')
         panel.append(node('p', 'Mã đơn ' + order.orderCode))
@@ -236,6 +244,7 @@ export function openCheckout({
           panel.append(node('p', 'Vui lòng kiểm tra lại trạng thái đơn trước khi chuyển thêm tiền.'))
         else
           panel.append(
+            qrNotice(),
             Object.assign(node('a', 'Mở mã QR trên payOS', 'gold-primary gold-contact'), {
               href: order.checkoutUrl
             })

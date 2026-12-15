@@ -36,7 +36,11 @@ export async function fulfillMod(db, code, key = modKey(), send = fetch) {
   if (!claim.data) return
   let links = null
   try {
-    links = await activateMod(claim.data, key, send)
+    // Check funding only for a claimed, paid order. Unfunded orders go to
+    // manual review so a later poll cannot duplicate a support activation.
+    if (await modFunded(claim.data.plan, key, send)) {
+      links = await activateMod(claim.data, key, send)
+    }
   } catch {
     // Owner checks CTV history before any manual intervention.
   }

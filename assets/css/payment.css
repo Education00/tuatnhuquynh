@@ -206,6 +206,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+.mod-qr-notice,
+.mod-activation-error {
+  display: grid;
+  gap: 4px;
+  margin: 16px 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  line-height: 1.45;
+  background: #fff4d0;
+  color: #694700;
+  text-align: center;
+}
+.mod-qr-notice small {font-size: 0.9rem}
+.mod-activation-error {
+  color: #92263a;
+  background: #fff0f0;
+  text-align: left;
+}
 .transfer-guide,
 .transfer-qr {
   text-align: center;

@@ -197,6 +197,7 @@ test('Concurrent receipt, webhook and scheduler claim once even on lost response
     } }
     let calls = 0
     const run = () => fulfillMod(db, 42, 'key', async url => {
+      if (url.endsWith('/me')) return Response.json({balance: 59000})
       if (url.endsWith('/lookup')) return Response.json(profile)
       calls++
       if (lost) throw Error('timeout')

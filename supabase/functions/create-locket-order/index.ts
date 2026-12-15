@@ -1,5 +1,5 @@
 import { modKey, modPlans, providerKey } from '../_shared/manhlocket.mjs'
-import { checkModOrder, fulfillMod, modFunded, trialMod } from '../_shared/mod-activation.mjs'
+import { checkModOrder, fulfillMod, trialMod } from '../_shared/mod-activation.mjs'
 import { reconcile } from '../_shared/reconcile.ts'
 import { buyerId, clients, shopDatabase, site } from '../_shared/clients.ts'
 const production = 'https://www.huuanh.shop'
@@ -111,10 +111,8 @@ Deno.serve(async (req) => {
     let transfer, expiresAt
     if (!url) {
       if (o.mod_state === 'queued') {
-        const key = modKey()
-        const profile = await checkModOrder(o.plan, o.locket_handle, key)
+        const profile = await checkModOrder(o.plan, o.locket_handle, modKey())
         if (profile.uid !== o.mod_uid) return reply({ error: 'invalid_profile' }, 409)
-        if (!await modFunded(o.plan, key)) return reply({ ...summary, awaitingStock: true, paid: false })
       }
       const expires = Math.floor(Date.now() / 1000) + 900
       let link

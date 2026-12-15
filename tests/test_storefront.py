@@ -384,13 +384,21 @@ with sync_playwright() as pw:
         dialog.get_by_text("Tiếp tục thanh toán", exact=False).click()
         page.wait_for_url("**/o/*")
         assert requests.count(("create-locket-order","begin")) == 1
-        activation.update(paid=False, amount=65000, awaitingStock=True)
+        activation.update(paid=False, amount=65000, transfer={"qr":"fixture", "bin":"test", "account":"12345"})
         page.reload()
-        expect(page.get_by_text('Đã giữ đơn cho bạn')).to_be_visible()
-        expect(page.locator('.transfer-qr')).to_have_count(0)
-        activation.update(awaitingStock=False, transfer={"qr":"fixture", "bin":"test", "account":"12345"})
-        page.get_by_text('Kiểm tra lại và lấy mã QR').click()
         expect(page.locator('.transfer-qr')).to_be_visible()
+        expect(page.get_by_text("Mã QR chỉ sử dụng 1 lần", exact=True)).to_be_visible()
+        activation.clear()
+        activation.update(activation="review", amount=65000)
+        page.get_by_text("Kiểm tra giao dịch ngay").click()
+        for refresh in range(2):
+            if refresh:
+                page.reload()
+            expect(page.locator('.mod-activation-error')).to_contain_text("Lỗi kích hoạt Locket Mod")
+            expect(page.locator('#checkout-content .gold-card')).to_contain_text("Mã đơn 99")
+            expect(page.locator('#checkout-content h2')).to_have_text("Thanh toán thành công")
+            expect(page.locator('#checkout-content .gold-contact')).to_have_attribute("href", "https://zalo.me/0369587039")
+            expect(page.locator('.transfer-qr, .mod-qr-notice, .payment-redirect-notice, #dns-url')).to_have_count(0)
         assert requests.count(("create-locket-order","begin")) == 1
         activation.clear()
         print("Mod checkout OK")
