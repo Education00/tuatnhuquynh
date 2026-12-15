@@ -35,7 +35,7 @@
     <link rel="canonical" href="https://www.huuanh.shop/" />
     <link href="/assets/css/storefront.css" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/css/checkout.css?v=ha-2" />
-    <script type="module" src="/assets/js/navigation.js?v=ha-ui-2"></script>
+    <script type="module" src="/assets/js/navigation.js?v=ha-menu-focus-3"></script>
     <script type="module" src="/assets/js/storefront.js?v=upgrade1"></script>
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
     <link rel="stylesheet" href="/assets/css/hero-season.css" />
@@ -44,6 +44,15 @@
     <link rel="stylesheet" href="/assets/css/shop-nav.css?v=ha-ui-2" />
     <link rel="stylesheet" href="/assets/css/home-night.css?v=ha-2" />
     <link rel="stylesheet" href="/assets/css/mod-dialog.css?v=upgrade1" />
+    <style>
+      /* Prevent the storefront's global amber focus outline on this one control. */
+      #shop-toggle:focus { outline: none; }
+      #shop-toggle:focus-visible .shop-menu-glyph {
+        outline: 2px dashed currentColor;
+        outline-offset: 4px;
+        border-radius: 2px;
+      }
+    </style>
   </head>
   <body class="min-h-svh antialiased">
     <div aria-hidden="true" id="opening-screen">
