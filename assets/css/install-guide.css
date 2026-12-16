@@ -54,16 +54,6 @@
   border-radius: 16px;
   font-size: 14px;
 }
-.site-index .lk-guide .lk-step .dns-caution {
-  background: #fff1ef;
-  border-color: #efd2cb;
-  color: #743c39;
-}
-.lk-guide .dns-caution strong {
-  display: block;
-  color: #882c35;
-  margin-bottom: 4px;
-}
 .lk-guide .lk-faq a {
   text-decoration: underline;
   text-underline-offset: 3px;
