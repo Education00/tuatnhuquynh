@@ -53,7 +53,7 @@ test('all five plans issue one QR before checking funds and send paid unfunded o
     }
     vm.runInNewContext(stripTypeScriptTypes(source), {
       Response, Deno: {serve: fn => {handle = fn}}, site: 'https://example.invalid',
-      clients: () => ({db,payos}), buyerId: () => null, modKey: () => 'key', modPlans,
+      clients: () => ({db,payos}), buyerId: () => 'verified-owner', modKey: () => 'key', modPlans,
       checkModOrder: (...args) => checkModOrder(...args,send),
       fulfillMod: (db,code) => fulfillMod(db, code, 'key', send), reconcile: () => 'pending'
     })

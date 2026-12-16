@@ -1,4 +1,5 @@
-import { openModDialog } from './payment/mod-dialog.js?v=dnssteps2'
+import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js'
+import { openModDialog } from './payment/mod-dialog.js?v=purchase1'
 import { money as goldCurrency } from './format.js'
 import { lastLookupProfile } from './locket-lookup.js?v=upgrade1'
 
@@ -170,7 +171,7 @@ function openGoldUpgrade(term, plan, price) {
       if (e.code === 'session_expired') {
         error.textContent = 'Phiên đăng nhập đã hết hạn. '
         error.append(
-          Object.assign(document.createElement('a'), { href: 'https://account.huuanh.shop/tai-khoan/', textContent: 'Đăng nhập lại' })
+          Object.assign(document.createElement('a'), { href: loginForPurchase(plan), textContent: 'Đăng nhập lại' })
         )
       } else if (e.code === 'rate_limit' || e.code === 'gold_not_open') {
         error.textContent =
@@ -192,26 +193,40 @@ function openGoldUpgrade(term, plan, price) {
 goldUpgrade?.addEventListener('click', (event) => {
   if (event.target === goldUpgrade) goldUpgrade.close()
 })
-all('.plan button').forEach((button) => {
-  const plan = button.closest('.plan')
-  const title = plan.querySelector('.pname')
-  const product = title.dataset.plan
-  button.addEventListener('click', async () => {
-    if (button.classList.contains('official-upgrade-btn')) {
-      openGoldUpgrade(
-        plan.getAttribute('aria-label'),
-        button.dataset.goldPlan,
-        plan.querySelector('.price').textContent.trim()
-      )
-      return
-    }
-    if (!product) {
-      console.error('Missing plan identifier')
-      return
-    }
+async function choosePlan(button, returning = false) {
+  const card = button.closest('.plan')
+  const gold = button.dataset.goldPlan
+  const product = gold || card.querySelector('.pname').dataset.plan
+  if (product === 'trial') {
     openModDialog(product, lastLookupProfile?.username, { profile: lastLookupProfile })
-  })
-})
+    return
+  }
+  const handle = gold ? '' : returning ? takePurchaseTarget(product) : lastLookupProfile?.username
+  if (!await requireBuyer(product, handle, returning)) return
+  one('#purchase-status').hidden = true
+  if (gold) {
+    openGoldUpgrade(card.getAttribute('aria-label'), gold, card.querySelector('.price').textContent.trim())
+  } else {
+    openModDialog(product, handle, { profile: lastLookupProfile })
+  }
+}
+
+all('.plan button').forEach(button => button.addEventListener('click', () => choosePlan(button)))
+
+// Resume only the review step. Returning from sign-in never submits an order.
+const query = new URLSearchParams(location.search)
+const resume = purchasePlan(query.get('resume'))
+const selected = resume || purchasePlan(query.get('buy'))
+if (selected) {
+  history.replaceState(history.state, '', '/#pricing')
+  const gold = one('[data-gold-plan="' + selected + '"]')
+  const button = gold || one('[data-plan="' + selected + '"]')?.closest('.plan').querySelector('button')
+  if (button) {
+    if (!gold) one('[aria-controls="mod-plans"]').click()
+    button.closest('.plan').scrollIntoView({ block: 'center', inline: 'center' })
+    choosePlan(button, Boolean(resume))
+  }
+}
 
 const widget = one('.phone-widget')
 if (widget && !matchMedia('(prefers-reduced-motion: reduce)').matches) {

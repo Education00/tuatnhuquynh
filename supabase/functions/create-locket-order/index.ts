@@ -65,9 +65,9 @@ Deno.serve(async (req) => {
     }
     const c = clients()
     if (!c) return reply({ error: 'payments_unconfigured' }, 503)
-    const table = c.db.from('locket_orders')
     const owner = creating ? await buyerId(req, c.db) : null
-    if (wallet && (!owner || owner !== body.expectedOwner)) return reply({ error: 'session_expired' }, 401)
+    if (creating && (!owner || (wallet && owner !== body.expectedOwner))) return reply({ error: 'session_expired' }, 401)
+    const table = c.db.from('locket_orders')
     if (creating && (!Number.isSafeInteger(body.expectedAmount) || (body.expectedAmount < 2000 && (body.expectedAmount !== 0 || action !== 'begin' || !promo)) ||
         body.expectedAmount > modPlans.get(body.plan)!.price))
       return reply({ error: 'price_changed' }, 409)

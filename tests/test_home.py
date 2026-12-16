@@ -85,8 +85,6 @@ with sync_playwright() as pw:
                 expect(p.locator(".theme-wash")).to_have_count(0)
             p.wait_for_function("!document.documentElement.classList.contains('theme-changing')")
             assert p.evaluate("document.documentElement.classList.contains('shop-night')") == dark
-            if dark:
-                assert p.locator(".shortcut-icon").evaluate_all("icons=>icons.length===4 && icons.every(i=>getComputedStyle(i).mixBlendMode==='normal')")
     expect(p.locator(".lookup-icon")).to_have_attribute("src", "/assets/index/appicons/icon-9.png")
     for width in (320, 375, 390, 430, 719, 1280):
         p.set_viewport_size({"width":width, "height":844})
@@ -105,7 +103,11 @@ with sync_playwright() as pw:
             assert first["x"] == mod["x"] > 0 and first["width"] == mod["width"], (width, first, mod)
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
     print("PASS menu, theme x2, fallback, reduced motion, Gold/Mod widths 320–1280")
-    p.locator(".shop-account").click()
+    expect(p.locator(".shop-receive")).to_have_text("Nhận Gold")
+    p.locator(".shop-receive").click()
+    p.wait_for_url(shop + "/#pricing")
+    p.locator("#shop-toggle").click()
+    p.locator("[data-account-label]").click()
     p.wait_for_url(account)
     expect(p.locator("[name=email]")).to_be_visible()
     expect(p.locator("#google")).to_be_hidden()
@@ -135,7 +137,8 @@ with sync_playwright() as pw:
     assert p.url == account and oauth == ["redirect", "exchange"], (p.url, oauth)
     p.locator("#view-back").click()
     p.locator("#account-home").click()
-    expect(p.locator(".shop-account")).to_have_text("Tài khoản của tôi")
+    expect(p.locator(".shop-receive")).to_have_text("Nhận Gold")
+    expect(p.locator("[data-account-label] span")).to_have_text("Tài khoản của tôi")
     assert not p.evaluate("localStorage.getItem('huuanh-account-session')")
     # A signed-out account must not revive an older storefront session.
     p.evaluate("""localStorage.setItem('huuanh-account-session', JSON.stringify({user:{id:'old'}}))""")
@@ -144,7 +147,14 @@ with sync_playwright() as pw:
     p.reload()
     p.wait_for_function("document.querySelector('iframe[hidden]') !== null")
     assert not p.evaluate("async()=> (await (await import('/assets/js/account/store-session.js')).storeSession()).signedIn")
-    expect(p.locator(".shop-account")).to_have_text("Đăng nhập")
+    expect(p.locator("[data-account-label] span")).to_have_text("Đăng nhập")
+    p.locator('[data-gold-plan="gold-3"]').click()
+    p.wait_for_url(account + "?purchase=gold-3")
+    expect(p.locator("#title")).to_have_text("Đăng nhập để mua gói")
+    p.locator("#google").click()
+    p.wait_for_url(shop + "/#pricing")
+    expect(p.locator("#gold-upgrade-dialog")).to_be_visible()
+    expect(p.locator(".shop-receive")).to_have_text("Nhận Gold")
     assert not errors, errors
     print("PASS new/old entry, deep links, error, gated Google PKCE, profile and storefront session")
     browser.close()

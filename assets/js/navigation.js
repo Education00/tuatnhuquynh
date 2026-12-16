@@ -32,6 +32,9 @@ function ordinaryLink(event, link) {
     event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !link.target
   )
 }
+one('.shop-receive')?.addEventListener('click', event => {
+  if (ordinaryLink(event, event.currentTarget) && visitWithinHome(event.currentTarget.href)) event.preventDefault()
+})
 one('.shop-brand')?.addEventListener('click', (event) => {
   const link = event.currentTarget
   if (ordinaryLink(event, link) && visitWithinHome(link.href)) event.preventDefault()
@@ -281,12 +284,6 @@ async function updateAccountLink() {
     if ((await storeSession()).signedIn) label = 'Tài khoản của tôi'
   } catch { label = 'Tài khoản' }
   if (request !== labelRequest) return
-  const account = one('.shop-account')
-  if (account) {
-    account.setAttribute('aria-label', label)
-    account.title = label
-    if (account.classList.contains("shop-account-cta")) account.textContent = label
-  }
   const menuLabel = one('[data-account-label] span')
   if (menuLabel) menuLabel.textContent = label
 }

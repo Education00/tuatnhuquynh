@@ -40,6 +40,7 @@ Deno.serve(async (req) => {
     if (!c) return reply({ error: 'unconfigured' }, 503)
     const { db, payos } = c
     const owner = args?.action === 'begin' ? await buyerId(req, db) : null
+    if (args?.action === 'begin' && !owner) return reply({ error: 'session_expired' }, 401)
     const { data: control, error: configError } = await db
       .from('gold_qr_checkout_control')
       .select('enabled,wallet_enabled,discounts_enabled')

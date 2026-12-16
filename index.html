@@ -35,13 +35,13 @@
     <link rel="canonical" href="https://www.huuanh.shop/" />
     <link href="/assets/css/storefront.css?v=modapps1" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/css/checkout.css?v=ha-2" />
-    <script type="module" src="/assets/js/navigation.js?v=ha-menu-focus-3"></script>
-    <script type="module" src="/assets/js/storefront.js?v=dnssteps2"></script>
+    <script type="module" src="/assets/js/navigation.js?v=receive1"></script>
+    <script type="module" src="/assets/js/storefront.js?v=purchase1"></script>
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
     <link rel="stylesheet" href="/assets/css/hero-season.css?v=brand1" />
     <script defer src="/assets/js/hero-season.js"></script>
     <link rel="stylesheet" href="/assets/css/home-holiday.css" />
-    <link rel="stylesheet" href="/assets/css/shop-nav.css?v=ha-ui-2" />
+    <link rel="stylesheet" href="/assets/css/shop-nav.css?v=receive1" />
     <link rel="stylesheet" href="/assets/css/home-night.css?v=ha-2" />
     <link rel="stylesheet" href="/assets/css/mod-dialog.css?v=dnssteps1" />
     <style>
@@ -79,9 +79,7 @@
               ><a class="shop-wide" href="/#pricing">Bảng giá</a
               ><a class="shop-wide" href="/tuy-chinh/">Khung viền</a>
             </div>
-            <a class="shop-account shop-account-cta" href="https://account.huuanh.shop/tai-khoan/" aria-label="Đăng nhập" title="Đăng nhập"
-              >Đăng nhập</a
-            >
+            <a class="shop-buy shop-receive" href="/#pricing">Nhận Gold</a>
             <button type="button" data-theme-switch aria-label="Bật giao diện tối">
               <svg aria-hidden="true" class="nav-icon"><use href="/assets/menu-icons.svg#moon"></use></svg>
             </button>
@@ -657,6 +655,7 @@
               <div class="sec-head">
                 <p class="kicker">Bảng giá</p>
                 <h2>Chọn gói Locket</h2>
+                <p id="purchase-status" tabindex="-1" role="status" hidden></p>
                 <div class="product-switch" role="group" aria-label="Loại gói">
                   <button type="button" aria-pressed="true" aria-controls="original-plan">
                     Locket Gold gốc</button

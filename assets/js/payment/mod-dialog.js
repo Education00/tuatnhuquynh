@@ -1,3 +1,4 @@
+import { loginForPurchase, requireBuyer } from '../account/purchase.js'
 import { money } from '../format.js'
 import { lookupLocketProfile } from '../locket-lookup.js?v=upgrade1'
 import { paymentPlans } from './mod-plans.js'
@@ -79,7 +80,8 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     const list = el('div', 'md-options')
     for (const [id, [label, price]] of paymentPlans) {
       if (price <= 0) continue
-      const option = button('', () => {
+      const option = button('', async () => {
+        if (!await requireBuyer(id, handle) || !dialog.open || !option.isConnected) return
         pricing = null
         plan = id
         confirmProfile(profile)
@@ -398,6 +400,11 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
           wallet_frozen: 'Ví đang bị khóa. Vui lòng liên hệ hỗ trợ.'
         })[e.code] || (useWallet ? 'Chưa xác nhận được thanh toán. Hãy kiểm tra lịch sử ví trước khi thử lại.' :
           'Chưa tạo được đơn. Vui lòng thử lại.')
+        if (e.code === 'session_expired') {
+          const login = el('a', 'md-guide', 'Đăng nhập lại')
+          login.href = loginForPurchase(plan, selected)
+          status.append(' ', login)
+        }
         create.disabled = false
         card.inert = false
         dialog.oncancel = null

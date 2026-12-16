@@ -56,7 +56,7 @@ Kiểm thử trình duyệt dùng bản SDK cục bộ và mô phỏng toàn b�
 ## Đơn hàng và ví
 
 - Khách chọn gói tại cửa hàng. Sau khi xác nhận, trang thanh toán mở bằng đường dẫn riêng `/o/<token>` cho Mod hoặc `/gold-payment.html#<token>` cho Gold. Bảo mật các liên kết này như biên nhận cá nhân.
-- Đơn tạo khi đăng nhập được gắn với người mua do máy chủ xác minh. Đơn thanh toán bằng ví có bút toán liên kết. Không tự gán các đơn khách vãng lai cho tài khoản dựa trên tên Locket.
+- Cần đăng nhập để tạo đơn Gold gốc và Mod trả phí, kể cả khi giảm 100%. Máy chủ xác minh tài khoản trước khi tạo đơn. Khách vẫn xem được bảng giá và dùng thử Mod 3 ngày. Đơn thanh toán bằng ví có bút toán liên kết. Không tự gán các đơn khách vãng lai cho tài khoản dựa trên tên Locket.
 - Máy chủ chốt giá và mã giảm giá khi đặt đơn. Ví chỉ bị trừ sau khi khách xác nhận. Trạng thái thanh toán dựa trên chữ ký webhook hoặc đối soát với payOS. Kiểm tra thủ công khi số tiền chưa khớp. Không chuyển thêm tiền khi đơn đang được đối soát.
 - Khi đã thanh toán, khách có 10 giây trước khi trở về trang chủ và có thể chọn ở lại. Hỗ trợ kích hoạt Gold qua Zalo. API `locket-original-demo` chỉ tạo tham chiếu thử và không được dùng để kích hoạt.
 

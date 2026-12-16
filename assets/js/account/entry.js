@@ -30,5 +30,5 @@ if (storefront && !callback && !pending()) {
   if (location.origin === account) {
     for (const link of document.querySelectorAll('a[href="/"]')) link.href = 'https://www.huuanh.shop/'
   }
-  import('./auth.js?v=ha-2')
+  import('./auth.js?v=purchase1')
 }

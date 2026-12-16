@@ -1,4 +1,5 @@
 import { client, $, authUrl, publicKey, unwrap } from './client.js'
+import { purchasePlan } from './purchase.js'
 import { setupDashboard } from './dashboard.js'
 import { openGoldWallet } from './wallet.js'
 
@@ -153,7 +154,7 @@ function show(name, message = '') {
   document.querySelectorAll('[data-mail]').forEach((el) => {
     el.textContent = email
   })
-  $('#title').textContent = name === 'email' ? (signupMode ? 'Đăng ký' : 'Chào mừng trở lại') : titles[name]
+  $('#title').textContent = name === 'email' ? (signupMode ? 'Đăng ký' : purchase ? 'Đăng nhập để mua gói' : 'Chào mừng trở lại') : titles[name]
   $('#status').textContent = message
   if (name === 'email') {
     $('[name="email"]').value = email
@@ -286,6 +287,10 @@ async function loadProfile(message = '', afterSignup = false) {
       const form = $('[data-pane="setup"]')
       form.elements.name.value ||= user.user_metadata?.full_name || ''
       show('setup', message)
+      return
+    }
+    if (purchase) {
+      location.replace('https://www.huuanh.shop/?resume=' + encodeURIComponent(purchase) + '#pricing')
       return
     }
     dashboard.display(profile)
@@ -654,6 +659,7 @@ if (walletReturn && /^\d+$/.test(walletReturn)) history.replaceState(null, '', l
 const params = new URLSearchParams(location.search)
 const activeToken = new URLSearchParams(location.hash.slice(1)).get('goldWallet')
 let intent = {
+  purchase: purchasePlan(params.get('purchase')),
   token: isOrderToken(activeToken) ? activeToken : null,
   wallet: location.hash === '#wallet' || params.get('view') === 'wallet',
   orders: location.hash === '#orders' || params.get('view') === 'orders'
@@ -665,6 +671,7 @@ try {
     if (saved && Date.now() - saved.at < 15 * 60000) intent = saved
   }
 } catch {}
+const purchase = purchasePlan(intent.purchase)
 const goldWalletToken = isOrderToken(intent.token) ? intent.token : null
 const { wallet: walletRequested, orders: ordersRequested } = intent
 const state = {
@@ -690,6 +697,7 @@ for (const id of ['to-login', 'to-signup']) {
   const url = new URL(link.href)
   if (walletRequested || ordersRequested)
     url.searchParams.set('view', ordersRequested ? 'orders' : 'wallet')
+  if (purchase) url.searchParams.set('purchase', purchase)
   if (goldWalletToken) url.hash = 'goldWallet=' + goldWalletToken
   link.href = url.href
 }

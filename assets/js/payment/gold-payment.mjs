@@ -88,19 +88,9 @@ function renderGoldPayment() {
     card(
       'Locket Gold',
       amount === 0 ? 'Xác nhận đơn miễn phí' : 'Chọn cách thanh toán',
-      orderCode
-        ? 'Mã đơn ' + orderCode + ' · ' + format(amount)
-        : 'Locket Gold · ' + plan.slice(5) + ' tháng · ' + format(amount)
+      'Mã đơn ' + orderCode + ' · ' + format(amount)
     )
     const methods = amount === 0 ? null : showPaymentMethods(walletEnabled)
-    const requestId = token
-      ? null
-      : history.state?.goldPlan === plan &&
-          history.state?.goldAmount === amount &&
-          tokenPattern.test(history.state.goldRequestId)
-        ? history.state.goldRequestId
-        : crypto.randomUUID()
-    if (!token) history.replaceState({ goldPlan: plan, goldAmount: amount, goldRequestId: requestId }, '')
     const error = node('p', '', 'gold-order-error')
     error.hidden = true
     const label = amount === 0 ? 'Xác nhận đơn 0đ' : 'Xác nhận'
@@ -111,20 +101,6 @@ function renderGoldPayment() {
       confirm.textContent = amount === 0 ? 'Đang xác nhận…' : useWallet ? 'Đang mở ví…' : 'Đang tạo mã QR…'
       error.hidden = true
       try {
-        if (!token) {
-          const o = await api({ action: 'begin', plan, expectedAmount: amount, requestId })
-          const hash = o.checkoutPath?.slice('/gold-payment.html#'.length)
-          if (
-            !validSummary(o) ||
-            o.plan !== plan ||
-            o.amount !== amount ||
-            !o.checkoutPath?.startsWith('/gold-payment.html#') ||
-            !tokenPattern.test(hash)
-          )
-            throw Error('order mismatch')
-          token = hash
-          history.replaceState(null, '', '/gold-payment.html#' + token)
-        }
         if (amount === 0) return read(token)
         if (useWallet) {
           location.assign('https://account.huuanh.shop/tai-khoan/#goldWallet=' + token)
@@ -140,15 +116,7 @@ function renderGoldPayment() {
         )
           throw Error('order mismatch')
         renderOrder(o, token)
-      } catch (e) {
-        if (!token && e.code === 'price_changed') {
-          try {
-            const fresh = await api({ action: 'quote', plan })
-            if (!validPrice(fresh) || fresh.plan !== plan) throw Error('price')
-            chooseMethod(plan, fresh.amount, null, null, walletEnabled)
-            return
-          } catch {}
-        }
+      } catch {
         confirm.disabled = false
         confirm.textContent = label
         error.textContent = amount === 0 ? 'Chưa xác nhận được đơn. Vui lòng thử lại.' : useWallet
@@ -304,15 +272,7 @@ function renderGoldPayment() {
     card('Thanh toán', 'Đang tải thông tin đơn', '')
     read(token)
   } else if (Object.hasOwn(priceByPlan, plan)) {
-    card('VietQR', 'Đang kiểm tra gói', '')
-    Promise.all([api({ action: 'availability' }), api({ action: 'quote', plan })])
-      .then(([r, q]) => {
-        if (r.enabled === true && validPrice(q) && q.plan === plan)
-          chooseMethod(plan, q.amount, null, null, r.walletEnabled === true)
-        else card('VietQR', 'Tạm ngừng nhận đơn Gold', 'Đơn hàng chưa được tạo. Bạn chưa cần chuyển khoản.')
-      })
-      .catch(() =>
-        card('VietQR', 'Chưa mở được trang thanh toán', 'Đơn hàng chưa được tạo. Bạn chưa cần chuyển khoản.')
-      )
+    // Only the storefront can access the customer's account session.
+    location.replace('https://www.huuanh.shop/?buy=' + plan + '#pricing')
   } else card('VietQR', 'Chưa chọn gói Gold', 'Quay lại bảng giá để chọn gói.')
 }
