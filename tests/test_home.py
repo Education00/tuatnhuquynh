@@ -107,10 +107,15 @@ with sync_playwright() as pw:
     for _ in range(2):
         p.locator(".shop-receive").click()
         p.wait_for_url(shop + "/?plan=trial#pricing")
-        expect(p.locator("#mod-plans")).to_be_visible()
-        expect(p.locator("#mod-dialog .md-plan")).to_contain_text("3 ngày")
-        expect(p.locator("#mod-dialog .md-plan")).to_contain_text("Miễn phí")
+        expect(p.locator("#mod-dialog")).to_have_count(0)
+        trial = p.locator("#mod-plans .plan").first
+        expect(trial.locator(".pname")).to_be_in_viewport()
+        expect(trial.locator(".pdesc")).to_contain_text("3 ngày")
+        expect(trial.locator(".price")).to_have_text("Miễn phí")
+        trial.locator("button").click()
+        expect(p.locator("#mod-dialog .md-target")).to_be_visible()
         p.locator("#mod-dialog .md-close").click()
+        p.locator("#mod-plans").evaluate("el => el.scrollLeft = el.scrollWidth")
     p.locator("#shop-toggle").click()
     p.locator("[data-account-label]").click()
     p.wait_for_url(account)

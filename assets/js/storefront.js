@@ -17,20 +17,23 @@ one('#lookup-response')?.addEventListener('click', event => {
     openModDialog('trial', lastLookupProfile.username, { profile: lastLookupProfile, upgrade: true })
   }
 })
-function showTrial() {
+function showTrialPricing() {
   document.documentElement.removeAttribute('data-home-intro')
   one('[aria-controls="mod-plans"]').click()
-  const trial = one('[data-plan="trial"]').closest('.plan')
-  trial.scrollIntoView({ block: 'center', inline: 'center' })
-  openModDialog('trial', lastLookupProfile?.username, { profile: lastLookupProfile })
+  one('#mod-plans').scrollTo({ left: 0, behavior: 'instant' })
+  one('#pricing').scrollIntoView({ block: 'start' })
 }
-if (one('#mod-plans') && new URLSearchParams(location.search).get('plan') === 'trial') showTrial()
+if (one('#mod-plans') && new URLSearchParams(location.search).get('plan') === 'trial') {
+  showTrialPricing()
+  // Keep standalone trial links working. The pricing shortcut only shows the card.
+  if (!location.hash) openModDialog('trial', '')
+}
 one('.shop-receive')?.addEventListener('click', event => {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   event.preventDefault()
   const url = event.currentTarget.href
   if (url !== location.href) history.pushState(history.state, '', url)
-  showTrial()
+  showTrialPricing()
 })
 one('[aria-label="Cuộn xuống"]')?.addEventListener('click', () => one('#pricing')?.scrollIntoView())
 const goldUpgrade = one('#gold-upgrade-dialog')
