@@ -4,6 +4,13 @@ import { lastLookupProfile } from './locket-lookup.js?v=upgrade1'
 
 const one = (selector) => document.querySelector(selector)
 const all = (selector) => [...document.querySelectorAll(selector)]
+const modBundle = one('#mod-bundle-template')
+if (modBundle) {
+  for (const features of all('#mod-plans .mod-features')) {
+    features.after(modBundle.content.cloneNode(true))
+  }
+}
+
 one('#lookup-response')?.addEventListener('click', event => {
   if (event.target.closest('.md-upgrade') && lastLookupProfile) {
     openModDialog('trial', lastLookupProfile.username, { profile: lastLookupProfile, upgrade: true })

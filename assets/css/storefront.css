@@ -470,6 +470,46 @@ footer .lk-wm {
 #mod-plans .plan ul {
   margin-top: 16px;
 }
+#mod-plans .mod-bundle-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 800;
+}
+#mod-plans .mod-bundle-title::before,
+#mod-plans .mod-bundle-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: currentColor;
+  opacity: .18;
+}
+#mod-plans .mod-bundle ul {
+  margin: 12px 0 22px;
+  border: 0;
+  padding: 0;
+  gap: 8px;
+}
+#mod-plans .mod-bundle li::before {
+  content: none;
+}
+#mod-plans .mod-bundle img {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px #3324001c;
+}
+#mod-plans .mod-bundle strong {
+  margin-left: auto;
+  color: #825710;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.shop-night #mod-plans .mod-bundle strong {
+  color: var(--night-gold);
+}
+
 
 .site-index footer .footer-brand {
   display: inline-flex;
