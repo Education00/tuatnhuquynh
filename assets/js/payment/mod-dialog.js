@@ -495,8 +495,8 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       steps.rel = 'noopener noreferrer'
       card.append(quick, steps)
     }
-    if (guide) {
-      const help = el('a', install ? 'md-guide' : 'md-action md-dark', install ? 'Xem hướng dẫn DNS của nhà cung cấp' : 'Xem hướng dẫn DNS')
+    if (!install && guide) {
+      const help = el('a', 'md-action md-dark', 'Xem hướng dẫn DNS')
       help.href = guide
       help.target = '_blank'
       help.rel = 'noopener noreferrer'

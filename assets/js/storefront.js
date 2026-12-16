@@ -1,5 +1,5 @@
 import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js'
-import { openModDialog } from './payment/mod-dialog.js?v=history1'
+import { openModDialog } from './payment/mod-dialog.js?v=history2'
 import { goldOrderApi } from './payment/gold-order-client.mjs'
 import { money as goldCurrency } from './format.js'
 import { lastLookupProfile } from './locket-lookup.js?v=upgrade1'

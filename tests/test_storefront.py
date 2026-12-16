@@ -498,7 +498,7 @@ with sync_playwright() as pw:
         print("Mod checkout OK")
         activation.update(activation="ready", links={"dns_install_url":install,"dns_guide_url": "https://manhlocket.click/kich-hoat?dns_token=fixture"})
         page.reload()
-        expect(page.get_by_text("Xem hướng dẫn DNS")).to_have_attribute("href", activation["links"]["dns_guide_url"])
+        expect(page.locator("#mod-dialog").get_by_text("Xem hướng dẫn DNS")).to_have_count(0)
         expect(page.locator(".payment-redirect-notice")).to_have_count(0)
         expect(page.get_by_text("Cài đặt hồ sơ DNS ngay")).to_have_attribute("href", install)
         steps = page.get_by_role("link", name="4 bước cài DNS trên iPhone")
