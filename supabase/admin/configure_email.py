@@ -41,8 +41,8 @@ def brand_updates(settings):
     return changes
 
 def update_header(settings):
-    old = "https://kvhqzctzfaukormgtbov.supabase.co/storage/v1/object/public/email-brand-assets/ha-account-noel-mail-header.png"
-    new = "https://www.huuanh.shop/assets/logos/ha-account-flower.png"
+    old = "https://www.huuanh.shop/assets/logos/ha-account-flower.png"
+    new = "https://www.huuanh.shop/assets/logos/ha-account-flower-clear.png"
     keys = [f"mailer_templates_{name}_content" for name in ("confirmation", "magic_link", "recovery")]
     changes = {}
     for key in keys:
