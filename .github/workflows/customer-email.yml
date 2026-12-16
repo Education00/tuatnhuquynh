@@ -1,5 +1,11 @@
 name: Configure customer email OTP
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      brand_only:
+        description: Only update the shop name in existing emails
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -13,4 +19,4 @@ jobs:
       - name: Apply and verify Supabase Auth settings
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: python3 supabase/admin/configure_email.py
+        run: python3 supabase/admin/configure_email.py ${{ inputs.brand_only && '--brand-only' || '' }}
