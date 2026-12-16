@@ -1,4 +1,4 @@
-# HuuAnh.shop
+# huuanh.shop
 
 Mã nguồn cửa hàng tại [www.huuanh.shop](https://www.huuanh.shop/). Vercel phục vụ giao diện tĩnh và API tra cứu. Supabase quản lý đăng nhập, đơn hàng, ví và xác nhận thanh toán qua payOS.
 

@@ -197,7 +197,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
   nav.setAttribute('aria-label', 'Điều hướng quản trị')
   const header = el('header', 'ha-admin-head')
   const brand = el('div', 'shop-mark')
-  brand.append(el('span', '', 'HA'), 'Hữu Anh')
+  brand.append(el('span', '', 'ha'), 'huuanh.shop')
   const heading = el('h1')
   heading.tabIndex = -1
   const owner = el('div', 'ha-admin-owner')

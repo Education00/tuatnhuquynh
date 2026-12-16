@@ -16,7 +16,7 @@ if (location.origin !== 'https://adminhuuanh.huuanh.shop') {
 
 async function start() {
   const { client, unwrap, adminStorageKey } = await import('./client.js')
-  const { openOwnerConsole } = await import('./owner-access.js?v=free100')
+  const { openOwnerConsole } = await import('./owner-access.js?v=ha-brand1')
   let busy = false
   let exiting = false
 
@@ -33,7 +33,7 @@ async function start() {
     state.stage = 'login'
     document.querySelector('.ha-admin')?.haAdminClose?.()
     document.querySelector('#ha-private-dialog')?.remove()
-    document.title = 'Đăng nhập quản trị · Hữu Anh'
+    document.title = 'Đăng nhập quản trị · huuanh.shop'
     form.reset()
     form.hidden = false
     setMethod(false)
@@ -105,7 +105,7 @@ async function start() {
     state.user = owner
     state.stage = 'profile'
     if (await openOwnerConsole(state, exit)) {
-      document.title = 'Quản trị · Hữu Anh'
+      document.title = 'Quản trị · huuanh.shop'
     } else if (!exiting && state.user) {
       offerRetry()
     }

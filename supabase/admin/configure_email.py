@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -25,13 +26,37 @@ def config(patch=None):
         detail = json.loads(error.read()).get("message", "")
         sys.exit(f"Supabase HTTP {error.code}: {str(detail).replace(token, '[redacted]')[:450]}")
 
+def brand_updates(settings):
+    # Preserve the existing markup, login links and Go template variables.
+    old_name = re.compile(r"\bhữu\s+anh\b", re.IGNORECASE)
+    changes = {}
+    for key, value in settings.items():
+        if not isinstance(value, str):
+            continue
+        if key != "smtp_sender_name" and not key.startswith(("mailer_templates_", "mailer_subjects_")):
+            continue
+        normalized = unicodedata.normalize("NFC", value)
+        if old_name.search(normalized):
+            changes[key] = old_name.sub("huuanh.shop", normalized)
+    return changes
+
 current = config()
-changes = {}
+changes = brand_updates(current)
+print("Email fields with the former name:", len(changes), flush=True)
+if "--brand-only" in sys.argv:
+    if changes:
+        config(changes)
+        verified = config()
+        if brand_updates(verified) or any(verified.get(k) != v for k, v in changes.items()):
+            sys.exit("Email branding could not be verified.")
+    print("Verified email branding without changing login settings.")
+    sys.exit(0)
+
 for template in ("confirmation", "magic_link", "recovery"):
     key = "mailer_templates_" + template + "_content"
-    body = current.get(key) or ""
+    body = changes.get(key, current.get(key)) or ""
     if not re.search(r"{{\s*\.Token\s*}}", body):
-        otp = "<p>Mã xác minh Hữu Anh của bạn là <strong>{{ .Token }}</strong>.</p>"
+        otp = "<p>Mã xác minh của bạn trên huuanh.shop là <strong>{{ .Token }}</strong>.</p>"
         changes[key] = re.sub(r"</body>", otp + "</body>", body, count=1, flags=re.I) if "</body>" in body.lower() else body + otp
 callbacks = ["https://www.huuanh.shop/tai-khoan/", "https://account.huuanh.shop/tai-khoan/"]
 allowed = [x.strip() for x in (current.get("uri_allow_list") or "").split(",") if x.strip()]
