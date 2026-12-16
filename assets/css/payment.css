@@ -298,6 +298,15 @@
 }
 
 @media (max-width: 700px) {
+  .payment-header strong {
+    font-size: clamp(19px, 5.7vw, 29px);
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .payment-header a {
+    font-size: clamp(13px, 3.8vw, 16px);
+    text-align: right;
+  }
   .payment-layout {
     grid-template-columns: 1fr;
     gap: 14px;

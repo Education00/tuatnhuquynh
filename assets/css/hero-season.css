@@ -199,23 +199,8 @@ header a:has(.wordmark-header) {
   }
 }
 
-.hero-brand,
-.hero-brand-image {
-  display: block;
-  aspect-ratio: 156 / 32;
-}
-.hero-brand-image {
-  height: 100%;
-  width: auto;
-}
-.shop-night .hero-brand::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  clip-path: inset(0 0 0 23%);
-  background: #fff4d5;
-  -webkit-mask: url('/assets/logos/uplocket.svg') center / contain no-repeat;
-  mask: url('/assets/logos/uplocket.svg') center / contain no-repeat;
+.shop-night .hero-brand-image {
+  color: #fff4d5;
 }
 .qr-card > img {
   border-radius: inherit;
