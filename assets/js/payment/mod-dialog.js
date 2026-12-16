@@ -1,3 +1,4 @@
+import { dnsLinks, ordersUrl } from './dns-links.js'
 import { loginForPurchase, requireBuyer } from '../account/purchase.js'
 import { money } from '../format.js'
 import { lookupLocketProfile } from '../locket-lookup.js?v=upgrade1'
@@ -453,9 +454,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
 
   function success(result, restored = false, session) {
     const { trial, name, duration } = planDetails()
-    const trusted = url => typeof url === 'string' && url.startsWith('https://manhlocket.click/') ? url : null
-    const install = trusted(result.links?.dns_install_url)
-    const guide = trusted(result.links?.dns_guide_url)
+    const { install, guide } = dnsLinks(result.links)
     if (!install && !guide) {
       screen('Chưa có liên kết DNS')
       card.append(el('p', 'md-hint', 'Vui lòng liên hệ hỗ trợ. Bạn không cần thanh toán lại.'))
@@ -464,7 +463,6 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     screen(restored ? 'Gói của bạn đang hoạt động' : trial ? 'Kích hoạt thành công!' : 'Thanh toán & kích hoạt thành công!', true)
     toast.textContent = 'Đã có liên kết DNS cho @' + handle
     timer = setTimeout(() => { toast.textContent = '' }, 3800)
-    card.append(el('p', 'md-hint', 'Liên kết DNS đã sẵn sàng. Hãy giữ riêng liên kết này.'))
     const receipt = el('div', 'md-box md-receipt')
     function row(label, value, cls) {
       const entry = el('div', 'md-line')
@@ -486,30 +484,6 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
         period.lastChild.textContent = day.format(end)
       }).catch(() => {})
     }
-    const label = el('label', 'md-dns-label', install ? 'Link cài đặt cấu hình DNS (Mở bằng Safari)' : 'Link hướng dẫn cài DNS')
-    const field = el('input', 'dns-url')
-    field.id = 'dns-url'
-    label.htmlFor = field.id
-    field.value = install || guide
-    field.readOnly = true
-    field.spellcheck = false
-    field.onclick = () => field.select()
-    const note = el('small', 'dns-status')
-    note.setAttribute('role', 'status')
-    const copy = button('Sao chép', async () => {
-      try {
-        await navigator.clipboard.writeText(field.value)
-        note.textContent = 'Đã sao chép liên kết DNS.'
-      } catch {
-        field.focus()
-        field.select()
-        field.setSelectionRange(0, field.value.length)
-        note.textContent = 'Nhấn giữ liên kết rồi chọn Sao chép.'
-      }
-    }, 'dns-copy')
-    const group = el('div', 'md-copy-row')
-    group.append(field, copy)
-    receipt.append(label, group, note)
     card.append(receipt)
     if (install) {
       const quick = el('a', 'md-action md-dark dns-install', 'Cài đặt hồ sơ DNS ngay')
@@ -528,7 +502,13 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       help.rel = 'noopener noreferrer'
       card.append(help)
     }
+    const orders = el('a', 'md-guide', 'Lịch sử đơn hàng')
+    orders.href = ordersUrl
+    orders.rel = 'noreferrer'
+    card.append(orders)
     if (trial && !result.accountReceipt) {
+      const note = el('small', 'dns-status')
+      note.setAttribute('role', 'status')
       const save = button('Sao chép biên nhận riêng', async () => {
         const url = session.receiptUrl()
         try {
@@ -538,7 +518,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
           window.prompt('Sao chép biên nhận riêng để mở trên thiết bị khác', url)
         }
       }, 'md-guide md-save')
-      card.append(save)
+      card.append(save, note)
     }
   }
 

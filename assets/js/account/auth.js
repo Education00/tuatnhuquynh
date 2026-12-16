@@ -1,6 +1,6 @@
 import { client, $, authUrl, publicKey, unwrap } from './client.js'
 import { purchasePlan } from './purchase.js'
-import { setupDashboard } from './dashboard.js'
+import { setupDashboard } from './dashboard.js?v=history1'
 import { openGoldWallet } from './wallet.js'
 
 const callbackUrl = new URL('/tai-khoan/', location.origin).href

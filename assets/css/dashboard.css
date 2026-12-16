@@ -1085,3 +1085,40 @@ body[data-account-stage='loading'] .ha-dashboard .logout-pill {
   color: #174e3c;
   text-decoration: underline;
 }
+
+.ha-dashboard #orders-history .wallet-entry:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.ha-dashboard .order-dns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.ha-dashboard .order-dns a,
+.ha-dashboard .order-dns small {
+  grid-column: 1 / -1;
+  font-size: 14px;
+}
+.ha-dashboard .order-dns input {
+  min-width: 0;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  font: 16px monospace;
+  text-overflow: ellipsis;
+}
+.ha-dashboard .order-dns button {
+  border: 0;
+  padding: 8px 12px;
+  background: var(--green);
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+}

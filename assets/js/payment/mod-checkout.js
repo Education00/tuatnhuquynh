@@ -1,4 +1,5 @@
-import { openModDialog } from './mod-dialog.js?v=purchase1'
+import { ordersUrl } from './dns-links.js'
+import { openModDialog } from './mod-dialog.js?v=history1'
 import { showReceiptActions } from './receipt.js'
 import { money } from '../format.js'
 import { checkoutSkeleton } from '../loading.js'
@@ -151,9 +152,9 @@ export function openCheckout({
     summary('@' + handle, 'Mã đơn ' + order.orderCode, price)
     if (order.activation === 'ready') {
       panel.append(node('p', 'Đã kích hoạt Locket Mod.'))
-      const view = () => openModDialog(plan, handle, { paid: order })
-      panel.append(button('Xem liên kết DNS', view))
-      view()
+      panel.append(button('Xem biên nhận', () => openModDialog(plan, handle, { paid: order })))
+      panel.append(Object.assign(node('a', 'Lịch sử đơn hàng'), { href: ordersUrl, rel: 'noreferrer' }))
+      openModDialog(plan, handle, { paid: order })
     } else if (['queued', 'sending'].includes(order.activation) && attempts < 10) {
       panel.append(node('p', 'Đang kích hoạt Locket Mod. Bạn có thể mở lại liên kết đơn hàng để xem kết quả.'))
       const current = epoch

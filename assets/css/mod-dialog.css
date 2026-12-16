@@ -108,15 +108,10 @@ html:has(#mod-dialog[open]) {overflow:hidden}
 #mod-dialog .md-line {display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:13px;color:var(--md-gray);margin-bottom:5px}
 #mod-dialog .md-line strong {overflow-wrap:anywhere;text-align:right;color:var(--md-ink);font-weight:700}
 #mod-dialog .md-line strong.md-green {color:#00765a;font-weight:800}
-#mod-dialog .md-dns-label {display:block;border-top:1px solid var(--md-cream);padding:8px 0 5px;font-size:13px;color:var(--md-gray)}
-#mod-dialog .md-copy-row {display:flex;gap:6px}
-#mod-dialog .dns-url {margin:0;flex:1;min-width:0;border-radius:9px;background:#f5f5f7;border:1px solid var(--md-border);padding:8px;font:12px/1.35 monospace;color:var(--md-ink)}
-#mod-dialog .dns-copy {padding:8px 10px;background:var(--md-ink);color:white;font-size:13px;font-weight:800;border-radius:10px;min-height:36px}
 #mod-dialog .dns-status:not(:empty) {display:block;margin-top:5px;font-size:12px;color:#006c50}
 #mod-dialog .md-dark {background:var(--md-ink);color:white}
 #mod-dialog .md-dark::before {width:20px;height:20px;background:white;mask-image:url('/assets/vendor/tabler/compass.svg');-webkit-mask-image:url('/assets/vendor/tabler/compass.svg')}
-#mod-dialog .md-guide {display:inline-block;font-size:14px;font-weight:700;text-decoration:underline;margin:12px 0 0}
-#mod-dialog .dns-install ~ a.md-guide {display:block}
+#mod-dialog .md-guide {display:block;margin-inline:auto;font-size:14px;font-weight:700;text-decoration:underline;margin-top:12px}
 #mod-dialog .md-toast:not(:empty) {
   background:#1d1d20;color:white;position:absolute;bottom:calc(100% + 12px);width:100%;padding:13px 22px;
   border-radius:15px;font-size:13px;text-align:left;font-weight:700;overflow-wrap:anywhere;

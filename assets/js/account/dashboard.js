@@ -1,6 +1,6 @@
 import { date } from '../format.js'
 import { $, client, unwrap } from './client.js'
-import { setupWallet, setupOrders } from './history.js'
+import { setupWallet, setupOrders } from './history.js?v=history1'
 
 export function setupDashboard(state, { signOut, explain, prepareAvatar, initialView, walletReturn }) {
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -84,6 +84,7 @@ export function setupDashboard(state, { signOut, explain, prepareAvatar, initial
     haHistory = []
     haText('[data-wallet-balance]', 'Đang tải…')
     $('#wallet-history').replaceChildren()
+    $('#orders-history').replaceChildren()
     $('#wallet-message').textContent = ''
     const entry = currentViewEntry()
     const start = entry?.view || initialView
@@ -342,6 +343,7 @@ export function setupDashboard(state, { signOut, explain, prepareAvatar, initial
     logout: () => openHaInfo('logout'),
     reset() {
       haEntrance?.cancel()
+      $('#orders-history').replaceChildren()
       renderHaView('home')
     }
   }

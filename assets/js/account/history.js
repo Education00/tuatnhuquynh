@@ -1,3 +1,4 @@
+import { dnsLinks } from '../payment/dns-links.js'
 import { paymentPlans } from '../payment/mod-plans.js'
 import { money, date } from '../format.js'
 import { validPaymentUrl } from '../payment/payment-links.js'
@@ -29,6 +30,39 @@ function activityEntry(row) {
   return entry
 }
 
+function appendDns(entry, row) {
+  const { install, guide } = dnsLinks(row)
+  if (!install && !guide) return
+  const url = install || guide
+  const label = install ? 'Link cài DNS' : 'Link hướng dẫn cài DNS'
+  const open = Object.assign(node('a', label + ' (mở bằng Safari)'), {
+    href: url, rel: 'noopener noreferrer', target: '_blank'
+  })
+  const field = Object.assign(document.createElement('input'), {
+    type: 'url', value: url, readOnly: true, spellcheck: false, autocomplete: 'off'
+  })
+  field.setAttribute('aria-label', label)
+  field.onclick = () => field.select()
+  const copy = node('button', 'Sao chép')
+  copy.type = 'button'
+  const notice = node('small', '')
+  notice.setAttribute('role', 'status')
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(url)
+      notice.textContent = 'Đã sao chép liên kết DNS.'
+    } catch {
+      field.focus()
+      field.select()
+      notice.textContent = 'Nhấn giữ liên kết rồi chọn Sao chép.'
+    }
+  }
+  const group = document.createElement('div')
+  group.className = 'order-dns'
+  group.append(open, field, copy, notice)
+  entry.append(group)
+}
+
 function orderEntry(row) {
   const entry = document.createElement('article')
   entry.className = 'wallet-entry'
@@ -36,6 +70,11 @@ function orderEntry(row) {
   const plan = gold
     ? 'Locket Gold · ' + row.plan.slice(5) + ' tháng'
     : paymentPlans.get(row.plan)?.[0] ?? 'Locket Mod'
+  if (row.plan === 'trial') {
+    entry.append(node('strong', plan), node('small', 'Miễn phí · Hết hạn ' + date(row.expires_at)))
+    if (!expired(row)) appendDns(entry, row)
+    return entry
+  }
   const status = row.paid_at ? 'Đã thanh toán' : expired(row) ? 'Đã hết hạn' : 'Chờ thanh toán'
   const link = node(
     'a',
@@ -43,11 +82,12 @@ function orderEntry(row) {
   )
   link.href = 'https://payment.huuanh.shop/' + (gold ? 'gold-payment.html#' : 'o/') + row.checkout_token
   entry.append(
-    node('strong', plan),
+    node('strong', row.locket_handle ? plan + ' · @' + row.locket_handle : plan),
     node('small', '#' + row.order_code + ' · ' + date(row.created_at)),
     node('span', money(row.amount) + ' · ' + status),
     link
   )
+  if (!gold && row.paid_at) appendDns(entry, row)
   return entry
 }
 
@@ -72,13 +112,14 @@ function pagedHistory(state, kind, request, render, empty) {
     more.disabled = refresh.disabled = true
     notice.textContent = 'Đang tải…'
     try {
-      const result = await request(last)
+      const { items, pinned = [] } = await request(last)
       if (!current()) return
-      const rows = result.slice(0, 20)
-      list.append(...rows.map(render))
+      // Active trials have no order number and must not shift the paid-order cursor.
+      const rows = items.slice(0, 20)
+      list.append(...pinned.map(render), ...rows.map(render))
       last = rows.at(-1)
-      notice.textContent = !append && !rows.length ? empty : ''
-      more.hidden = result.length <= 20
+      notice.textContent = !append && !rows.length && !pinned.length ? empty : ''
+      more.hidden = items.length <= 20
     } catch {
       if (current()) notice.textContent = 'Chưa tải được lịch sử. Vui lòng thử lại.'
     } finally {
@@ -94,12 +135,12 @@ export function setupOrders(state) {
   return pagedHistory(
     state,
     'orders',
-    async (last) =>
-      unwrap(
-        await client.rpc('my_orders', {
-          before_code: last?.order_code ?? null
-        })
-      ),
+    async (last) => {
+      const { orders, trials } = unwrap(await client.rpc('my_order_history', {
+        before_code: last?.order_code ?? null
+      }))
+      return { items: orders, pinned: trials }
+    },
     orderEntry,
     'Bạn chưa có đơn hàng nào trong tài khoản này.'
   )
@@ -134,7 +175,7 @@ export function setupWallet(state, walletReturn) {
             before_id: last?.id ?? null
           })
         )
-      if (last) return read()
+      if (last) return { items: await read() }
       let rows = await read()
       const pending = rows.filter(
         (row) => row.kind === 'topup' && !row.paid_at && row.checkout_url && !expired(row)
@@ -152,7 +193,7 @@ export function setupWallet(state, walletReturn) {
           : ''
         rows = await read()
       }
-      return rows
+      return { items: rows }
     },
     activityEntry,
     'Bạn chưa có giao dịch nào.'

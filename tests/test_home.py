@@ -45,7 +45,7 @@ def route(r):
         oauth.append("exchange")
     data = {"settings":{"external":{"google":approved}}, "token":{"access_token":"mock", "refresh_token":"mock",
             "user":user, "expires_in":3600, "token_type":"bearer"}, "user":user,
-            "customer_accounts":{"display_name":"Test", "username":"test"}, "my_orders":[],
+            "customer_accounts":{"display_name":"Test", "username":"test"}, "my_order_history":{"orders":[],"trials":[]},
             "my_wallet_balance":0, "my_wallet_activity":[], "shop_ratings":{"count":0}}
     return r.fulfill(json=data.get(u.path.split("/")[-1], {}), headers={"Access-Control-Allow-Origin":"*"})
 
