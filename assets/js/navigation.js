@@ -32,9 +32,6 @@ function ordinaryLink(event, link) {
     event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !link.target
   )
 }
-one('.shop-receive')?.addEventListener('click', event => {
-  if (ordinaryLink(event, event.currentTarget) && visitWithinHome(event.currentTarget.href)) event.preventDefault()
-})
 one('.shop-brand')?.addEventListener('click', (event) => {
   const link = event.currentTarget
   if (ordinaryLink(event, link) && visitWithinHome(link.href)) event.preventDefault()

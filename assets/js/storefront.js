@@ -17,12 +17,21 @@ one('#lookup-response')?.addEventListener('click', event => {
     openModDialog('trial', lastLookupProfile.username, { profile: lastLookupProfile, upgrade: true })
   }
 })
-if (one('#mod-plans') && new URLSearchParams(location.search).get('plan') === 'trial') {
+function showTrial() {
+  document.documentElement.removeAttribute('data-home-intro')
   one('[aria-controls="mod-plans"]').click()
   const trial = one('[data-plan="trial"]').closest('.plan')
   trial.scrollIntoView({ block: 'center', inline: 'center' })
-  openModDialog('trial', '')
+  openModDialog('trial', lastLookupProfile?.username, { profile: lastLookupProfile })
 }
+if (one('#mod-plans') && new URLSearchParams(location.search).get('plan') === 'trial') showTrial()
+one('.shop-receive')?.addEventListener('click', event => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  const url = event.currentTarget.href
+  if (url !== location.href) history.pushState(history.state, '', url)
+  showTrial()
+})
 one('[aria-label="Cuộn xuống"]')?.addEventListener('click', () => one('#pricing')?.scrollIntoView())
 const goldUpgrade = one('#gold-upgrade-dialog')
 const goldPending = new Map()
