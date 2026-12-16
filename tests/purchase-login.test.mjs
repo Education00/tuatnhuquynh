@@ -27,3 +27,35 @@ for (const name of ['create-locket-order', 'create-locket-gold-order']) {
     }
   })
 }
+
+test('Gold overlaps control and buyer reads but gates reservation on both', async () => {
+  const source = readFileSync('supabase/functions/create-locket-gold-order/index.ts', 'utf8').replace(/^import .*$/gm, '')
+  const auth = Promise.withResolvers()
+  const control = Promise.withResolvers()
+  const calls = []
+  let serve
+  const db = {
+    from: () => db, select: () => db, eq: () => db,
+    single() { calls.push('control'); return control.promise }
+  }
+  vm.runInNewContext(stripTypeScriptTypes(source), {
+    Deno: { serve: fn => { serve = fn } }, Response,
+    clients: () => ({ db }),
+    buyerId() { calls.push('auth'); return auth.promise },
+    checkout: () => () => { calls.push('checkout'); return { status: 200, data: {} } }
+  })
+  const headers = { Origin: 'https://www.huuanh.shop', 'X-Account-Token': 'fixture' }
+  const url = 'https://edge.invalid'
+  const preflight = await serve(new Request(url, { method: 'OPTIONS', headers }))
+  assert.equal(preflight.headers.get('Access-Control-Max-Age'), '600')
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), headers.Origin)
+  const response = serve(new Request(url, { method: 'POST', headers, body: '{"action":"begin"}' }))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(calls, ['auth', 'control'])
+  control.resolve({ data: { enabled: true } })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(calls.includes('checkout'), false)
+  auth.resolve(null)
+  assert.equal((await response).status, 401)
+  assert.equal(calls.includes('checkout'), false)
+})

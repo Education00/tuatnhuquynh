@@ -1,5 +1,6 @@
 import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js'
 import { openModDialog } from './payment/mod-dialog.js?v=purchase1'
+import { goldOrderApi } from './payment/gold-order-client.mjs'
 import { money as goldCurrency } from './format.js'
 import { lastLookupProfile } from './locket-lookup.js?v=upgrade1'
 
@@ -51,25 +52,38 @@ const quoteValid = (q) =>
   q.discountAmount >= 0 &&
   q.amount === q.baseAmount - q.discountAmount &&
   (q.amount === 0 || q.amount >= 2000)
-const getGoldApi = () => import('./payment/gold-order-client.mjs').then((m) => m.goldOrderApi)
+// Only reuse public, coupon-free prices. Reservation checks expectedAmount atomically.
+const publicQuotes = new Map()
+function rememberPrice(q) {
+  if (!quoteValid(q) || q.promo != null) return
+  publicQuotes.set(q.plan, { quote: q, at: performance.now() })
+  const card = one('[data-gold-plan="' + q.plan + '"]')?.closest('.plan')
+  if (!card) return
+  const price = card.querySelector('.price')
+  price.textContent = goldCurrency(q.amount)
+  price.setAttribute('aria-label', q.amount + ' đồng')
+  card.querySelector('.official-tier-price-note').textContent = q.discountAmount
+    ? 'Giá gốc ' + goldCurrency(q.baseAmount) + ' · Giảm ' + goldCurrency(q.discountAmount)
+    : 'Thanh toán một lần'
+}
+
+let loadingCatalog
 if (one('#original-plan')) {
-  // A failed catalog lookup leaves list prices alone; the modal always loads a fresh quote.
-  getGoldApi()
-    .then((api) => api({ action: 'catalog' }))
+  loadingCatalog = goldOrderApi({ action: 'catalog' })
     .then(({ plans }) => {
-      if (!Array.isArray(plans)) return
-      for (const q of plans) {
-        if (!quoteValid(q) || q.discountAmount === 0) continue
-        const card = one('[data-gold-plan="' + q.plan + '"]')?.closest('.plan')
-        if (!card) continue
-        const price = card.querySelector('.price')
-        price.textContent = goldCurrency(q.amount)
-        price.setAttribute('aria-label', q.amount + ' đồng')
-        card.querySelector('.official-tier-price-note').textContent =
-          'Giá gốc ' + goldCurrency(q.baseAmount) + ' · Giảm ' + goldCurrency(q.discountAmount)
-      }
+      if (Array.isArray(plans)) plans.forEach(rememberPrice)
     })
-    .catch(() => {})
+    .catch(() => {}) // A missing price falls back to an individual quote.
+    .finally(() => { loadingCatalog = null })
+}
+
+async function goldQuote(plan, promo, refresh) {
+  if (!promo && !refresh) {
+    if (loadingCatalog) await loadingCatalog
+    const saved = publicQuotes.get(plan)
+    if (saved && performance.now() - saved.at < 60000) return saved.quote
+  }
+  return goldOrderApi({ action: 'quote', plan, promo: promo || null })
 }
 
 function openGoldUpgrade(term, plan, price) {
@@ -102,10 +116,10 @@ function openGoldUpgrade(term, plan, price) {
     error.textContent = ''
     status.textContent = 'Đang kiểm tra giá…'
     try {
-      const api = await getGoldApi()
-      const q = await api({ action: 'quote', plan, promo: promo || null })
+      const q = await goldQuote(plan, promo, Boolean(notice))
       if (!current() || version !== count || code() !== promo) return
       if (!quoteValid(q) || q.plan !== plan || (q.promo ?? '') !== promo) throw Error('quote')
+      if (!promo && publicQuotes.get(plan)?.quote !== q) rememberPrice(q)
       quote = q
       confirm.textContent = q.amount === 0 ? 'Xác nhận đơn 0đ' : 'Xác nhận thanh toán'
       priceNode.textContent = goldCurrency(q.amount)
@@ -150,14 +164,12 @@ function openGoldUpgrade(term, plan, price) {
     const chosen = quote
     const quoteKey = plan + '|' + (chosen.promo ?? '') + '|' + chosen.amount
     try {
-      const api = await getGoldApi()
-      if (!current()) return
       let pending = goldPending.get(quoteKey)
       if (!pending || Date.now() - pending.at > 14 * 60 * 1000) {
         pending = { id: crypto.randomUUID(), at: Date.now() }
         goldPending.set(quoteKey, pending)
       }
-      const order = await api({
+      const order = await goldOrderApi({
         action: 'begin',
         plan,
         promo: chosen.promo,
@@ -192,6 +204,7 @@ function openGoldUpgrade(term, plan, price) {
             : 'Gói này đang tạm ngừng nhận đơn.'
       } else if (e.code === 'price_changed' || e.code === 'invalid_promo') {
         goldPending.delete(quoteKey)
+        publicQuotes.delete(plan)
         reload('Giá đã cập nhật. Kiểm tra lại rồi bấm xác nhận.')
       } else {
         confirm.disabled = false

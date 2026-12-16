@@ -29,6 +29,7 @@ Deno.serve(async (req) => {
     Vary: 'Origin',
     'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-account-token',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Max-Age': '600',
     'Cache-Control': 'no-store'
   }
   const reply = (data: unknown, status = 200) => Response.json(data, { status, headers })
@@ -39,13 +40,17 @@ Deno.serve(async (req) => {
     const c = clients()
     if (!c) return reply({ error: 'unconfigured' }, 503)
     const { db, payos } = c
-    const owner = args?.action === 'begin' ? await buyerId(req, db) : null
-    if (args?.action === 'begin' && !owner) return reply({ error: 'session_expired' }, 401)
-    const { data: control, error: configError } = await db
-      .from('gold_qr_checkout_control')
-      .select('enabled,wallet_enabled,discounts_enabled')
-      .eq('singleton', true)
-      .single()
+    const starting = args?.action === 'begin'
+    if (starting && !req.headers.get('X-Account-Token')) return reply({ error: 'session_expired' }, 401)
+    // These reads are independent. Never reserve until both have succeeded.
+    const [owner, { data: control, error: configError }] = await Promise.all([
+      starting ? buyerId(req, db) : null,
+      db.from('gold_qr_checkout_control')
+        .select('enabled,wallet_enabled,discounts_enabled')
+        .eq('singleton', true)
+        .single()
+    ])
+    if (starting && !owner) return reply({ error: 'session_expired' }, 401)
     if (configError || !control) throw new Error('control')
     if (args?.action === 'availability')
       return reply({

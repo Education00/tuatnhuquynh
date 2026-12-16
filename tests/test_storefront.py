@@ -324,9 +324,45 @@ with sync_playwright() as pw:
         assert not page.evaluate("localStorage.getItem('huuanh-account-session')")
         page.locator("#shop-toggle").click()
         page.keyboard.press("Escape")
+        gold_api = "create-locket-gold-order"
+        count_quotes = lambda: requests.count((gold_api, "quote"))
+        before = count_quotes()
         page.locator('[data-gold-plan="gold-1"]').click()
-        expect(page.locator("#gold-upgrade-price")).to_contain_text("9.000")
-        page.locator("#gold-checkout-start").click()
+        price = page.locator("#gold-upgrade-price")
+        confirm = page.locator("#gold-checkout-start")
+        expect(price).to_contain_text("9.000")
+        expect(confirm).to_be_enabled()
+        assert count_quotes() == before
+
+        # A private coupon must not replace the public price, even when free.
+        def free_quote(route):
+            assert route.request.post_data_json["promo"] == "FREE"
+            route.fulfill(json={**gold, "promo": "FREE", "amount": 0, "discountAmount": 10000},
+                          headers={"Access-Control-Allow-Origin": "*"})
+        page.route("**/" + gold_api, free_quote, times=1)
+        page.fill("#gold-promo-code", "free")
+        expect(confirm).to_be_disabled()
+        page.locator("#gold-promo-check").click()
+        expect(confirm).to_have_text("Xác nhận đơn 0đ")
+        page.fill("#gold-promo-code", "")
+        expect(price).to_contain_text("9.000")
+        expect(confirm).to_be_enabled()
+        assert count_quotes() == before
+
+        # The server's price wins. Require a second click before any reservation.
+        def changed(route):
+            body = route.request.post_data_json
+            assert body["action"] == "begin" and body["expectedAmount"] == 9000
+            gold.update(amount=10000, discountAmount=0)
+            route.fulfill(status=409, json={"error": "price_changed"},
+                          headers={"Access-Control-Allow-Origin": "*"})
+        page.route("**/" + gold_api, changed, times=1)
+        confirm.click()
+        expect(page.locator("#gold-promo-status")).to_contain_text("Giá đã cập nhật")
+        expect(price).to_contain_text("10.000")
+        assert count_quotes() == before + 1
+        assert (gold_api, "begin") not in requests
+        confirm.click()
         page.wait_for_url("**/gold-payment.html#*")
         page.locator("[value=qr]").check()
         page.locator("button.gold-primary").click()
