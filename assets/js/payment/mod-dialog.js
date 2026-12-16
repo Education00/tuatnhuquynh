@@ -505,7 +505,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     receipt.append(label, group, note)
     card.append(receipt)
     if (install) {
-      const quick = el('a', 'md-action md-dark dns-install', 'Cài DNS nhanh')
+      const quick = el('a', 'md-action md-dark dns-install', 'Cài đặt hồ sơ DNS ngay')
       quick.href = install
       quick.rel = 'noopener noreferrer'
       const steps = el('a', 'md-guide', '4 bước cài DNS trên iPhone')

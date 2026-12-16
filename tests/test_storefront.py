@@ -243,7 +243,7 @@ with sync_playwright() as pw:
     assert 'receipt=' not in authorized.url
     authorized.close()
     expect(guest.locator('#dns-url')).to_have_value(install)
-    expect(guest.get_by_text('Cài DNS nhanh')).to_have_attribute('href', install)
+    expect(guest.get_by_text('Cài đặt hồ sơ DNS ngay')).to_have_attribute('href', install)
     guest.evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async s=>window.copied=s}})")
     guest.get_by_text('Sao chép', exact=True).click()
     expect(guest.locator('.dns-status')).to_contain_text("Đã sao chép")
@@ -432,7 +432,7 @@ with sync_playwright() as pw:
         page.reload()
         expect(page.get_by_text("Xem hướng dẫn DNS")).to_have_attribute("href", activation["links"]["dns_guide_url"])
         expect(page.locator(".payment-redirect-notice")).to_have_count(0)
-        expect(page.get_by_text("Cài DNS nhanh")).to_have_attribute("href", install)
+        expect(page.get_by_text("Cài đặt hồ sơ DNS ngay")).to_have_attribute("href", install)
         steps = page.get_by_role("link", name="4 bước cài DNS trên iPhone")
         expect(steps).to_have_attribute("href", "https://www.huuanh.shop/install-guide/#dns-steps")
         expect(steps).to_have_attribute("target", "_blank")

@@ -1,4 +1,4 @@
-import { openModDialog } from './payment/mod-dialog.js?v=dnssteps1'
+import { openModDialog } from './payment/mod-dialog.js?v=dnssteps2'
 import { money as goldCurrency } from './format.js'
 import { lastLookupProfile } from './locket-lookup.js?v=upgrade1'
 
