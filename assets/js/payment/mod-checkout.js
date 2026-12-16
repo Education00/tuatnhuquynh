@@ -1,4 +1,4 @@
-import { openModDialog } from './mod-dialog.js?v=free100'
+import { openModDialog } from './mod-dialog.js?v=dnssteps1'
 import { showReceiptActions } from './receipt.js'
 import { money } from '../format.js'
 import { checkoutSkeleton } from '../loading.js'

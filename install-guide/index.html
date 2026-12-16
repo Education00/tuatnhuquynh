@@ -17,6 +17,7 @@
     <script type="module" src="/assets/js/navigation.js"></script>
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
     <link rel="stylesheet" href="/assets/css/shop-nav.css" />
+    <link rel="stylesheet" href="/assets/css/install-guide.css" />
   </head>
   <body class="min-h-svh antialiased holiday-secondary">
     <div class="landing-scope">
@@ -146,7 +147,7 @@
               <p class="kicker">Locket Mod</p>
               <h1>Cài DNS trên iPhone</h1>
               <p class="lead">
-                Hướng dẫn dành cho khách đã nhận liên kết cài đặt Locket Mod. Gói Gold gốc không cần cài DNS.
+                Chuẩn bị liên kết DNS trên biên nhận Locket Mod. Gói Gold gốc không cần cài DNS.
               </p>
               <ul aria-label="Tóm tắt" class="lk-facts">
                 <li>4 bước</li>
@@ -155,57 +156,91 @@
               </ul>
               <a class="btn btn-cream" href="#dns-steps">Xem các bước ↓</a>
             </header>
-            <aside class="lk-callout">
-              <b>Trước khi bắt đầu</b>
-              <p>Chuẩn bị mã đơn và liên kết cấu hình do bộ phận hỗ trợ gửi cho bạn.</p>
-            </aside>
-            <ol class="lk-steps" id="dns-steps">
+            <ol class="lk-steps" id="dns-steps" role="list">
               <li class="lk-step">
-                <b class="n">1</b>
-                <div>
-                  <h2>Mở liên kết bằng Safari</h2>
-                  <p>Mở liên kết cài đặt trên iPhone và chọn Cho phép để tải hồ sơ cấu hình.</p>
-                </div>
+                <h2><span class="n" aria-hidden="true">1</span>Mở liên kết bằng Safari</h2>
+                <p>
+                  Trên iPhone, mở biên nhận Locket Mod trong Safari. Nhấn <strong>Cài DNS nhanh</strong>.
+                  Khi iPhone hỏi có muốn tải hồ sơ cấu hình về không, chọn <strong>Cho phép</strong> nếu bạn đã xác minh nguồn tải.
+                </p>
+                <p class="dns-tip">
+                  <strong>Đang dùng TikTok hoặc Messenger?</strong> Nhấn <strong>Sao chép</strong> bên cạnh liên kết DNS
+                  trên biên nhận, rồi dán vào thanh địa chỉ Safari.
+                </p>
               </li>
               <li class="lk-step">
-                <b class="n">2</b>
-                <div>
-                  <h2>Mở hồ sơ đã tải về</h2>
-                  <p>
-                    Mở Cài đặt và chọn Đã tải về hồ sơ. Bạn cũng có thể vào Cài đặt chung → VPN &amp; Quản lý
-                    thiết bị.
-                  </p>
-                </div>
+                <h2><span class="n" aria-hidden="true">2</span>Cài hồ sơ DNS</h2>
+                <p class="dns-path">Cài đặt › Hồ sơ đã tải về › Cài đặt</p>
+                <p>
+                  Mở <strong>Cài đặt</strong>, chọn <strong>Hồ sơ đã tải về</strong> dưới tên tài khoản.
+                  Kiểm tra nhà phát hành và các quyền trong hồ sơ. Nếu bạn thấy chứng chỉ gốc hoặc quyền lạ,
+                  hãy đọc bước 3 trước khi tiếp tục.
+                </p>
+                <p>
+                  Khi đã xác minh hồ sơ, nhấn <strong>Cài đặt</strong> ở góc trên bên phải.
+                  Nhập mật mã iPhone nếu máy yêu cầu, rồi nhấn <strong>Cài đặt</strong> để xác nhận.
+                </p>
+                <p class="dns-tip">Hồ sơ chưa cài sẽ tự mất sau <strong>8 phút</strong>. Nếu quá thời gian, hãy tải lại từ biên nhận.</p>
               </li>
               <li class="lk-step">
-                <b class="n">3</b>
-                <div>
-                  <h2>Kiểm tra cấu hình DNS</h2>
-                  <p>
-                    Kiểm tra nhà phát hành và nội dung cấu hình. Nếu hồ sơ khớp với thông tin đã nhận, chọn
-                    Cài đặt và làm theo hướng dẫn trên iPhone.
-                  </p>
-                </div>
+                <h2><span class="n" aria-hidden="true">3</span>Kiểm tra chứng chỉ</h2>
+                <p class="dns-path">Cài đặt › Cài đặt chung › Giới thiệu › Cài đặt tin cậy chứng nhận</p>
+                <p>
+                  Cuộn xuống cuối trang <strong>Giới thiệu</strong> để kiểm tra chứng chỉ đã cài.
+                  Nếu chỉ cài DNS, bạn có thể bỏ qua bước này.
+                </p>
+                <p class="dns-tip dns-caution">
+                  <strong>Chưa rõ nguồn chứng chỉ? Hãy để công tắc tắt.</strong>
+                  Tin cậy một chứng chỉ gốc có thể ảnh hưởng đến kết nối bảo mật của các ứng dụng khác.
+                  Tên “Locket Gold” không đủ để xác minh nguồn cấp.
+                </p>
               </li>
               <li class="lk-step">
-                <b class="n">4</b>
-                <div>
-                  <h2>Hoàn thành</h2>
-                  <p>Mở lại Locket để kiểm tra. Nếu chưa dùng được, gửi mã đơn qua Zalo để được hỗ trợ.</p>
-                </div>
+                <h2><span class="n" aria-hidden="true">4</span>Kiểm tra Locket và cài lại nếu cần</h2>
+                <p>
+                  Mở Locket và kiểm tra đúng tài khoản đã kích hoạt. Nếu ứng dụng vẫn chưa nhận gói,
+                  hãy lưu dữ liệu cần giữ và đảm bảo bạn có thể đăng nhập lại tài khoản cũ.
+                </p>
+                <p>
+                  Để cài lại, nhấn giữ biểu tượng Locket, chọn <strong>Xóa ứng dụng</strong> và xác nhận.
+                  Tải lại Locket từ <strong>App Store</strong>, rồi đăng nhập bằng tài khoản cũ.
+                </p>
               </li>
             </ol>
             <section aria-labelledby="lk-faq-title" class="lk-faq">
-              <h2 id="lk-faq-title">Câu hỏi thường gặp</h2>
+              <h2 id="lk-faq-title">Gặp lỗi khi cài?</h2>
+              <details>
+                <summary>Không thấy “Hồ sơ đã tải về” trong Cài đặt?</summary>
+                <p>
+                  Mở <strong>Cài đặt › Cài đặt chung › VPN &amp; Quản lý thiết bị</strong> để kiểm tra.
+                  Nếu chưa có hồ sơ, hãy tải lại bằng Safari và mở Cài đặt ngay. iPhone chỉ giữ hồ sơ
+                  tải xuống gần nhất để chờ cài.
+                  <a href="https://support.apple.com/vi-vn/102400">Xem hướng dẫn của Apple</a>.
+                </p>
+              </details>
+              <details>
+                <summary>Không thấy chứng chỉ trong mục tin cậy?</summary>
+                <p>
+                  Nếu iPhone chưa cài thêm chứng chỉ gốc, mục bật tin cậy hoàn toàn sẽ không hiện.
+                  Không cần tải thêm chứng chỉ để làm hiện công tắc.
+                </p>
+              </details>
+              <details>
+                <summary>Đã cài nhưng Locket chưa nhận gói?</summary>
+                <p>
+                  Kiểm tra tên tài khoản và hạn dùng trên biên nhận. Nếu thông tin đã đúng,
+                  <a href="https://zalo.me/0369587039" target="_blank" rel="noopener noreferrer">gửi mã đơn qua Zalo</a>
+                  để được hỗ trợ. Hãy giữ riêng mật mã máy, mã OTP và liên kết DNS.
+                </p>
+              </details>
               <details>
                 <summary>Làm thế nào để gỡ cấu hình DNS?</summary>
                 <p>
-                  Vào Cài đặt → Cài đặt chung → VPN &amp; Quản lý thiết bị. Chọn đúng hồ sơ đã cài, sau đó
-                  chọn Xóa hồ sơ.
+                  Mở <strong>Cài đặt › Cài đặt chung › VPN &amp; Quản lý thiết bị</strong>.
+                  Chọn đúng hồ sơ muốn gỡ, nhấn <strong>Xóa hồ sơ</strong> và xác nhận trên iPhone.
                 </p>
               </details>
             </section>
-
           </article>
         </main>
         <footer class="relative mt-10">

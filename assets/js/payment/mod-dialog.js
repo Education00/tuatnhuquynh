@@ -508,10 +508,14 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       const quick = el('a', 'md-action md-dark dns-install', 'Cài DNS nhanh')
       quick.href = install
       quick.rel = 'noopener noreferrer'
-      card.append(quick)
+      const steps = el('a', 'md-guide', '4 bước cài DNS trên iPhone')
+      steps.href = 'https://www.huuanh.shop/install-guide/#dns-steps'
+      steps.target = '_blank'
+      steps.rel = 'noopener noreferrer'
+      card.append(quick, steps)
     }
     if (guide) {
-      const help = el('a', install ? 'md-guide' : 'md-action md-dark', 'Xem hướng dẫn DNS')
+      const help = el('a', install ? 'md-guide' : 'md-action md-dark', install ? 'Xem hướng dẫn DNS của nhà cung cấp' : 'Xem hướng dẫn DNS')
       help.href = guide
       help.target = '_blank'
       help.rel = 'noopener noreferrer'

@@ -116,6 +116,7 @@ html:has(#mod-dialog[open]) {overflow:hidden}
 #mod-dialog .md-dark {background:var(--md-ink);color:white}
 #mod-dialog .md-dark::before {width:20px;height:20px;background:white;mask-image:url('/assets/vendor/tabler/compass.svg');-webkit-mask-image:url('/assets/vendor/tabler/compass.svg')}
 #mod-dialog .md-guide {display:inline-block;font-size:14px;font-weight:700;text-decoration:underline;margin:12px 0 0}
+#mod-dialog .dns-install ~ a.md-guide {display:block}
 #mod-dialog .md-toast:not(:empty) {
   background:#1d1d20;color:white;position:absolute;bottom:calc(100% + 12px);width:100%;padding:13px 22px;
   border-radius:15px;font-size:13px;text-align:left;font-weight:700;overflow-wrap:anywhere;

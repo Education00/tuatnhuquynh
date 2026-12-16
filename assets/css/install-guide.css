@@ -1,0 +1,72 @@
+.site-index .lk-guide .lk-steps {
+  scroll-margin-top: 104px;
+  gap: 20px;
+  margin-top: 24px;
+}
+.site-index .lk-guide .lk-step {
+  display: block;
+  padding: clamp(20px, 5vw, 32px);
+  box-shadow: 0 12px 26px -20px #52351044;
+}
+.lk-guide .lk-step h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--pine);
+  letter-spacing: -.025em;
+  line-height: 1.25;
+  margin-bottom: 16px;
+}
+.lk-guide .lk-step .n {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 16px;
+}
+.site-index .lk-guide .lk-step p {
+  margin-top: 12px;
+  font-weight: 500;
+  line-height: 1.55;
+}
+.lk-guide .lk-step strong,
+.lk-guide .lk-faq strong {
+  font-weight: 800;
+  color: var(--ink);
+}
+.site-index .lk-guide .lk-step .dns-path {
+  width: fit-content;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: var(--pine-wash);
+  color: var(--pine);
+  font-size: 14px;
+  font-weight: 750;
+}
+.site-index .lk-guide .lk-step .dns-tip {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--holiday-edge);
+  background: #fcf4de;
+  color: #624c23;
+  border-radius: 16px;
+  font-size: 14px;
+}
+.site-index .lk-guide .lk-step .dns-caution {
+  background: #fff1ef;
+  border-color: #efd2cb;
+  color: #743c39;
+}
+.lk-guide .dns-caution strong {
+  display: block;
+  color: #882c35;
+  margin-bottom: 4px;
+}
+.lk-guide .lk-faq a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--pine);
+  font-weight: 800;
+}
