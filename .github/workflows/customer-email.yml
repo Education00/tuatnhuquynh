@@ -2,8 +2,8 @@ name: Configure customer email OTP
 on:
   workflow_dispatch:
     inputs:
-      inspect_images:
-        description: Check email artwork references without changing settings
+      header_only:
+        description: Replace only the shared verification email banner
         type: boolean
         default: false
       brand_only:
@@ -23,4 +23,4 @@ jobs:
       - name: Apply and verify Supabase Auth settings
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: python3 supabase/admin/configure_email.py ${{ inputs.inspect_images && '--inspect-images' || inputs.brand_only && '--brand-only' || '' }}
+        run: python3 supabase/admin/configure_email.py ${{ inputs.header_only && '--header-only' || inputs.brand_only && '--brand-only' || '' }}
