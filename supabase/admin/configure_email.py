@@ -40,7 +40,25 @@ def brand_updates(settings):
             changes[key] = old_name.sub("huuanh.shop", normalized)
     return changes
 
+def inspect_images(settings):
+    """Report static image references without logging templates or signed URL parameters."""
+    from urllib.parse import urlsplit
+    for key, value in settings.items():
+        if not key.startswith("mailer_templates_") or not value:
+            continue
+        print(key, "tree glyph:", "🎄" in value, "svg:", "<svg" in value, "canvas:", "data:image" in value)
+        for link in re.findall(r"""(?:src\s*=\s*|background\s*=\s*|url\(\s*)['"]?([^'"\s)>]+)""", value, re.I):
+            url = urlsplit(link)
+            if url.scheme != "https" or not url.hostname:
+                print("Embedded or relative image")
+                continue
+            path = url.path if not url.query and re.fullmatch(r"/[\w./%-]{1,160}\.(?:jpg|jpeg|webp|svg|png|gif)", url.path, re.I) else "(path hidden)"
+            print(url.hostname, path)
+
 current = config()
+if "--inspect-images" in sys.argv:
+    inspect_images(current)
+    sys.exit(0)
 changes = brand_updates(current)
 print("Email fields with the former name:", len(changes), flush=True)
 if "--brand-only" in sys.argv:
