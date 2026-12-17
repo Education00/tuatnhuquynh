@@ -4,4 +4,4 @@ export function dnsLinks(links) {
   return { install: trusted(links?.dns_install_url), guide: trusted(links?.dns_guide_url) }
 }
 
-export const ordersUrl = 'https://account.huuanh.shop/tai-khoan/?view=orders'
+export const ordersUrl = 'https://www.huuanh.shop/tai-khoan/?view=orders'

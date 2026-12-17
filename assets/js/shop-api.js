@@ -5,42 +5,15 @@ const key =
 
 const apiRoot = 'https://kvhqzctzfaukormgtbov.supabase.co'
 
-// The vendored UMD build attaches its client to the classic script global.
-let sdkReady
-function loadSupabase() {
-  if (window.supabase) return Promise.resolve()
-  if (!sdkReady) {
-    sdkReady = new Promise((resolve, reject) => {
-      const script = document.createElement('script')
-      script.src = '/assets/vendor/supabase-js-2.120.0.js'
-      script.onload = resolve
-      script.onerror = () => {
-        sdkReady = undefined
-        script.remove()
-        reject(new Error('sdk_unavailable'))
-      }
-      document.head.append(script)
-    })
-  }
-  return sdkReady
-}
-
-async function accountAccess(optional) {
-  const login = await storeSession(true, optional ? 1800 : undefined)
-  if (!login.legacy || !login.signedIn) return login.access
-  await loadSupabase()
-  const { client, unwrap } = await import('./account/client.js')
-  const { session } = unwrap(await client.auth.getSession())
-  if (!session?.access_token) throw Object.assign(new Error('session_expired'), { code: 'session_expired' })
-  return session.access_token
-}
-
 export async function shopRequest(path, body) {
   const headers = { Authorization: 'Bearer ' + key, apikey: key, 'Content-Type': 'application/json' }
   const trial = body.action === 'trial' || body.action === 'trial_receipt'
   if (body.action === 'begin' || trial || (path === '/functions/v1/create-locket-order' && ['quote', 'wallet'].includes(body.action))) {
-    // A blocked account iframe or expired login must not stop free guest checkout.
-    const access = trial ? await accountAccess(true).catch(() => null) : await accountAccess(false)
+    // An unavailable or expired login must not stop free guest checkout.
+    const { access } = await storeSession(true).catch(error => {
+      if (trial) return {}
+      throw error
+    })
     if (access) headers['X-Account-Token'] = access
   }
   return fetch(apiRoot + path, {

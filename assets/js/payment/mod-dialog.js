@@ -338,7 +338,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     qr.checked = true
     const funds = el('small')
     const account = el('a', 'md-account-link')
-    account.href = 'https://account.huuanh.shop/tai-khoan/#wallet'
+    account.href = 'https://www.huuanh.shop/tai-khoan/#wallet'
     account.target = '_blank'
     account.rel = 'noopener'
     const reload = button('Cập nhật số dư', () => coupon.refresh(true), 'md-refresh')

@@ -2,6 +2,10 @@ name: Configure customer email OTP
 on:
   workflow_dispatch:
     inputs:
+      callback_only:
+        description: Only move customer Auth redirects to the storefront
+        type: boolean
+        default: false
       header_only:
         description: Replace only the shared verification email banner
         type: boolean
@@ -23,4 +27,4 @@ jobs:
       - name: Apply and verify Supabase Auth settings
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: python3 supabase/admin/configure_email.py ${{ inputs.header_only && '--header-only' || inputs.brand_only && '--brand-only' || '' }}
+        run: python3 supabase/admin/configure_email.py ${{ inputs.callback_only && '--callback-only' || inputs.header_only && '--header-only' || inputs.brand_only && '--brand-only' || '' }}

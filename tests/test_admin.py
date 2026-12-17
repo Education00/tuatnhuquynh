@@ -127,7 +127,7 @@ with sync_playwright() as pw:
     signin()
     expect(page.locator('.ha-admin-notice')).to_contain_text('Có quyền cập nhật')
     assert actions == ['admin_snapshot']
-    assert page.evaluate("!!localStorage.getItem('huuanh-admin') && !localStorage.getItem('huuanh-account-session')")
+    assert page.evaluate("!!localStorage.getItem('huuanh-admin') && !localStorage.getItem('huuanh-shop-session')")
     assert not page.locator('body').get_by_text('Xác minh 2 bước').count()
     expect(page.locator('.ha-mod-test')).to_be_visible()
     card = page.locator('.ha-mod-connection')

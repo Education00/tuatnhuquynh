@@ -553,7 +553,6 @@ $('#retry').onclick = () => action(init)
 
 // Enable only after verifying the Google Cloud OAuth client and callback end to end.
 async function offerGoogle() {
-  if (location.origin !== 'https://account.huuanh.shop') return
   try {
     const response = await fetch(authUrl + '/auth/v1/settings', {
       headers: { apikey: publicKey },
@@ -597,7 +596,7 @@ for (const link of document.querySelectorAll('a[href="/"]'))
     const previous = nav.entries().find((entry) => entry.index === index - 1)
     if (!previous?.url) return
     const url = new URL(previous.url)
-    if (url.origin !== location.origin || url.pathname !== '/') return
+    if (url.origin !== location.origin || url.pathname !== '/' || url.search) return
     event.preventDefault()
     nav.back().finished.catch(() => {
       location.assign(link.href)
@@ -605,11 +604,9 @@ for (const link of document.querySelectorAll('a[href="/"]'))
   })
 
 client.auth.onAuthStateChange((event, session) => {
-  if (location.hostname === 'account.huuanh.shop' && (session || event === 'SIGNED_OUT')) {
-    try { localStorage.setItem('ha-account-used', '1') } catch {}
-  }
   if (event === 'PASSWORD_RECOVERY' && session) sessionStorage.setItem(resetKey, session.user.id)
   if (event === 'SIGNED_OUT') {
+    sessionStorage.removeItem(resetKey)
     user = null
     document.querySelector('#ha-private-dialog')?.remove()
     document.querySelector('.ha-admin')?.haAdminClose?.()
@@ -626,6 +623,7 @@ async function init() {
     const callbackError = ['error', 'error_description', 'access_token', 'refresh_token', 'token_hash']
       .some(key => params.has(key) || fragment.has(key))
     const { session } = unwrap(await client.auth.getSession())
+    if (!session) sessionStorage.removeItem(resetKey)
     if (params.has('code') || fragment.has('code') || callbackError) history.replaceState(null, '', location.pathname)
     if (session) {
       // A recovery challenge may be in progress while the old session is still active.

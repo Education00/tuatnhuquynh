@@ -1,4 +1,4 @@
-import { storeSession, watchAccount } from './account/store-session.js'
+import { storeSession, customerStorageKey } from './account/store-session.js'
 
 const one = (selector) => document.querySelector(selector)
 const all = (selector) => [...document.querySelectorAll(selector)]
@@ -284,11 +284,12 @@ async function updateAccountLink() {
   const menuLabel = one('[data-account-label] span')
   if (menuLabel) menuLabel.textContent = label
 }
-watchAccount(updateAccountLink)
 updateAccountLink()
 window.addEventListener('pageshow', (event) => {
   if (!event.persisted) return
   document.documentElement.removeAttribute('data-home-intro')
   updateAccountLink()
 })
-window.addEventListener('storage', updateAccountLink)
+window.addEventListener('storage', ({ key }) => {
+  if (!key || key === customerStorageKey) updateAccountLink()
+})

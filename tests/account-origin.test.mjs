@@ -4,7 +4,7 @@ import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
 import vm from 'node:vm'
 
-test('wallet allows only customer origins, never accepts an unverified user', async () => {
+test('wallet allows only the storefront, never accepts an unverified user', async () => {
   let handle
   const source = readFileSync('supabase/functions/customer-wallet/index.ts', 'utf8').replace(/^import .*$/gm, '')
   vm.runInNewContext(stripTypeScriptTypes(source), {
@@ -13,7 +13,7 @@ test('wallet allows only customer origins, never accepts an unverified user', as
   })
   for (const host of ['www', 'account', 'adminhuuanh', 'payment', 'unknown']) {
     const origin = 'https://' + host + '.huuanh.shop'
-    const allowed = ['www', 'account'].includes(host)
+    const allowed = host === 'www'
     for (const method of ['OPTIONS', 'POST']) {
       const result = await handle(new Request('https://edge.invalid', {
         method, headers: { Origin: origin, Authorization: 'Bearer fixture' }
@@ -25,24 +25,44 @@ test('wallet allows only customer origins, never accepts an unverified user', as
   }
 })
 
-test('session frame ignores unknown parents, sibling frames and non-store origins', async () => {
-  let handler
-  const parent = {}
-  vm.runInNewContext(readFileSync('assets/js/account/session-frame.js', 'utf8'), {
-    parent, window: { addEventListener: (event, fn) => { if (event === 'message') handler = fn } },
-    location: { origin: 'https://account.huuanh.shop' },
-    localStorage: { getItem: () => null }
-  })
-  const replies = []
-  const ports = [{ postMessage: data => replies.push(data), close() {} }]
-  const origin = 'https://www.huuanh.shop'
-  for (const candidate of ['null', 'http://www.huuanh.shop', origin + '.test', 'https://adminhuuanh.huuanh.shop',
-    'https://payment.huuanh.shop']) {
-    await handler({ origin: candidate, source: parent, ports, data: 'checkout' })
+test('customer sessions stay on the storefront without a cross-origin frame', async () => {
+  const { storeSession, customerStorageKey } = await import('../assets/js/account/store-session.js')
+  const original = { location: globalThis.location, localStorage: globalThis.localStorage }
+  try {
+    globalThis.localStorage = { getItem: key => key === customerStorageKey ? 'session' : null }
+    for (const origin of ['https://payment.huuanh.shop', 'https://account.huuanh.shop', 'https://adminhuuanh.huuanh.shop']) {
+      globalThis.location = { origin }
+      assert.deepEqual(await storeSession(true), { signedIn: false })
+    }
+    globalThis.location = { origin: 'https://www.huuanh.shop' }
+    assert.deepEqual(await storeSession(), { signedIn: true })
+  } finally {
+    Object.assign(globalThis, original)
   }
-  await handler({ origin, source: {}, ports, data: 'checkout' })
-  assert.equal(replies.length, 0)
-  await handler({ origin, source: parent, ports, data: 'status' })
-  assert.equal(replies[0].signedIn, false)
-  assert.equal(replies[0].access, undefined)
+})
+
+test('both payOS top-up outcomes return to the main wallet page', async () => {
+  let handle, payment
+  const source = readFileSync('supabase/functions/customer-wallet/index.ts', 'utf8').replace(/^import .*$/gm, '')
+  const row = { order_code: 12345, amount: 10000, expires_at: '2030-01-01T00:00:00Z' }
+  const query = {
+    select() { return this }, update() { return this }, eq() { return this },
+    maybeSingle: async () => ({ data: null }), single: async () => ({ data: row })
+  }
+  const db = { auth: { getUser: async () => ({ data: { user: { id: 'user' } } }) },
+    from: () => query, rpc: () => query }
+  const payos = { paymentRequests: { create: async data => {
+    payment = data
+    return { ...data, paymentLinkId: 'fixture', checkoutUrl: 'https://example.invalid/' }
+  } } }
+  vm.runInNewContext(stripTypeScriptTypes(source), {
+    Response, Deno: { serve: fn => { handle = fn } }, clients: () => ({ db, payos })
+  })
+  const response = await handle(new Request('https://edge.invalid', {
+    method: 'POST', headers: { Origin: 'https://www.huuanh.shop', Authorization: 'Bearer fixture' },
+    body: JSON.stringify({ action: 'create', amount: row.amount })
+  }))
+  assert.equal(response.status, 200)
+  assert.equal(payment.returnUrl, 'https://www.huuanh.shop/tai-khoan/?walletOrder=12345')
+  assert.equal(payment.cancelUrl, payment.returnUrl)
 })

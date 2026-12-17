@@ -7,10 +7,11 @@ from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import sync_playwright, expect
 
 shop = "https://www.huuanh.shop"
-account = "https://account.huuanh.shop/tai-khoan/"
+account = shop + "/tai-khoan/"
+retired = "https://account.huuanh.shop/tai-khoan/"
 config = json.loads(Path("vercel.json").read_text())
 assert any(r["has"] == [{"type":"host","value":"account.huuanh.shop"}] and
-           r["source"] == "/" and r["destination"] == "/tai-khoan/" and not r["permanent"]
+           r["source"] == "/" and r["destination"] == account and not r["permanent"]
            for r in config["redirects"])
 errors = []
 oauth = []
@@ -52,7 +53,8 @@ def route(r):
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
-    p = browser.new_page(viewport={"width":390, "height":844})
+    context = browser.new_context(viewport={"width":390, "height":844})
+    p = context.new_page()
     p.route("**/*", route)
     p.set_default_timeout(5000)
     p.on("pageerror", lambda error: errors.append(str(error)))
@@ -123,23 +125,24 @@ with sync_playwright() as pw:
     expect(p.locator("#google")).to_be_hidden()
     p.locator("#account-home").click()
     p.wait_for_url(shop + "/")
-    for path in ("?mode=signup#orders", "?view=wallet", "#wallet", "#orders", "#goldWallet=00000000-0000-4000-8000-000000000001"):
-        p.goto(shop + "/tai-khoan/" + path)
+    for path in ("?mode=signup#orders", "?purchase=quarter", "?view=wallet", "#wallet", "#orders", "#goldWallet=00000000-0000-4000-8000-000000000001"):
+        p.goto(retired + path)
         p.wait_for_url(account + path)
-    p.goto(shop + "/tai-khoan/?walletOrder=4567")
+    p.goto(retired + "?walletOrder=4567")
     p.wait_for_url(account + "#wallet")
-    p.goto(shop + "/tai-khoan/?next=https://example.invalid&view=orders#untrusted")
+    p.goto(retired + "?next=https://example.invalid&view=orders&code=discard#untrusted")
     p.wait_for_url(account + "?view=orders")
     p.goto(shop + "/tai-khoan/#error=cancelled")
     expect(p.locator("#status")).to_contain_text("hủy")
     assert p.url == shop + "/tai-khoan/"
     # Existing PKCE links must redeem on www, with no cross-origin code forwarding.
-    p.evaluate("localStorage.setItem('huuanh-account-session-code-verifier', JSON.stringify('fixture/recovery'))")
+    p.evaluate("localStorage.setItem('huuanh-shop-session-code-verifier', JSON.stringify('fixture/recovery'))")
     p.goto(shop + "/tai-khoan/?code=fixture")
     expect(p.locator('[data-pane=reset]')).to_be_visible()
     assert p.url == shop + "/tai-khoan/" and oauth == ["exchange"]
     oauth.clear()
-    p.evaluate("localStorage.removeItem('huuanh-account-session')")
+    p.evaluate("localStorage.removeItem('huuanh-shop-session')")
+    p.goto(shop + "/")  # Leave the recovery document before opening a fragment on the same host.
     approved = True
     p.goto(account + "#orders")
     p.locator("#google").click()
@@ -149,13 +152,15 @@ with sync_playwright() as pw:
     p.locator("#account-home").click()
     expect(p.locator(".shop-receive")).to_have_text("Nhận Gold")
     expect(p.locator("[data-account-label] span")).to_have_text("Tài khoản của tôi")
-    assert not p.evaluate("localStorage.getItem('huuanh-account-session')")
-    # A signed-out account must not revive an older storefront session.
-    p.evaluate("""localStorage.setItem('huuanh-account-session', JSON.stringify({user:{id:'old'}}))""")
-    frame = p.frame(url="https://account.huuanh.shop/session.html")
-    frame.evaluate("localStorage.removeItem('huuanh-account-session')")
-    p.reload()
-    p.wait_for_function("document.querySelector('iframe[hidden]') !== null")
+    assert p.evaluate("!!localStorage.getItem('huuanh-shop-session')")
+    assert not p.locator("iframe").count()
+    # A sign-out in another tab updates the store and cannot revive an older storefront login.
+    other = p.context.new_page()
+    other.route("**/*",route)
+    other.goto(shop + "/")
+    other.evaluate("localStorage.setItem('huuanh-account-session', JSON.stringify({user:{id:'old'}}))")
+    other.evaluate("localStorage.removeItem('huuanh-shop-session')")
+    other.close()
     assert not p.evaluate("async()=> (await (await import('/assets/js/account/store-session.js')).storeSession()).signedIn")
     expect(p.locator("[data-account-label] span")).to_have_text("Đăng nhập")
     p.locator('[data-gold-plan="gold-3"]').click()

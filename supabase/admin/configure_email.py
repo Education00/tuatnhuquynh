@@ -59,7 +59,30 @@ def update_header(settings):
             sys.exit(f"Could not verify {key}.")
     print(f"Updated {len(changes)} headers. Verified confirmation, magic link and recovery email HTML.")
 
+def account_callback(settings):
+    callback = "https://www.huuanh.shop/tai-khoan/"
+    retired = "https://account.huuanh.shop"
+    allowed = [x.strip() for x in (settings.get("uri_allow_list") or "").split(",") if x.strip()]
+    keep = [x for x in allowed if x != retired and not x.startswith(retired + "/")]
+    desired = list(dict.fromkeys([*keep, callback]))
+    changes = {}
+    if desired != allowed:
+        changes["uri_allow_list"] = ",".join(desired)
+    site = settings.get("site_url") or ""
+    if site == retired or site.startswith(retired + "/"):
+        changes["site_url"] = callback
+    if changes:
+        config(changes)
+    verified = config()
+    actual = {x.strip() for x in (verified.get("uri_allow_list") or "").split(",") if x.strip()}
+    if actual != set(desired) or ("site_url" in changes and verified.get("site_url") != callback):
+        sys.exit("Callback verification failed.")
+    print("Verified storefront callback and removal of the retired account domain.")
+
 current = config()
+if "--callback-only" in sys.argv:
+    account_callback(current)
+    sys.exit(0)
 if "--header-only" in sys.argv:
     update_header(current)
     sys.exit(0)
@@ -80,17 +103,12 @@ for template in ("confirmation", "magic_link", "recovery"):
     if not re.search(r"{{\s*\.Token\s*}}", body):
         otp = "<p>Mã xác minh của bạn trên huuanh.shop là <strong>{{ .Token }}</strong>.</p>"
         changes[key] = re.sub(r"</body>", otp + "</body>", body, count=1, flags=re.I) if "</body>" in body.lower() else body + otp
-callbacks = ["https://www.huuanh.shop/tai-khoan/", "https://account.huuanh.shop/tai-khoan/"]
-allowed = [x.strip() for x in (current.get("uri_allow_list") or "").split(",") if x.strip()]
-if not set(callbacks).issubset(allowed):
-    config({"uri_allow_list": ",".join(dict.fromkeys([*allowed, *callbacks]))})
-if not set(callbacks).issubset((config().get("uri_allow_list") or "").split(",")):
-    sys.exit("Callback verification failed.")
+account_callback(current)
 print("Callback verified. Custom SMTP configured:", bool(current.get("smtp_host")))
 if changes:
     config(changes)
 verified = config()
 if any(verified.get(k) != v for k, v in changes.items()):
     sys.exit("Auth settings could not be verified.")
-print("Verified all three OTP templates and both account callback URLs.")
+print("Verified all three OTP templates and the storefront callback URL.")
 print("Custom SMTP configured:", bool(verified.get("smtp_host")))

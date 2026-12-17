@@ -103,7 +103,7 @@ function renderGoldPayment() {
       try {
         if (amount === 0) return read(token)
         if (useWallet) {
-          location.assign('https://account.huuanh.shop/tai-khoan/#goldWallet=' + token)
+          location.assign('https://www.huuanh.shop/tai-khoan/#goldWallet=' + token)
           return
         }
         const o = await api({ action: 'confirm_qr', token })

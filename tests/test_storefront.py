@@ -57,7 +57,7 @@ def fulfill(r):
         return r.fulfill(
             json={"username": "tester", "displayName": "Test", "uid": "testuid", "membership": "Free"}
         )
-    if u.netloc in ["www.huuanh.shop", "payment.huuanh.shop", "account.huuanh.shop"]:
+    if u.netloc in ["www.huuanh.shop", "payment.huuanh.shop"]:
         path = Path(unquote(u.path).lstrip("/"))
         if u.path.startswith("/o/"):
             path = Path("payment.html")
@@ -230,7 +230,6 @@ with sync_playwright() as pw:
     guest = guest_context.new_page()
     guest.set_default_timeout(5000)
     guest.route("**/*", fulfill)
-    guest.route("**/session.html", lambda r: r.abort())
     guest.goto("https://www.huuanh.shop/payment.html?plan=trial#handle=tester")
     guest.get_by_text("Xác nhận dùng thử 0đ").click()
     expect(guest.get_by_text("Xem hướng dẫn DNS")).to_be_visible()
@@ -277,10 +276,9 @@ with sync_playwright() as pw:
     guest.get_by_text("Nâng cấp gói trả phí").click()
     expect(guest.locator(".md-option")).to_have_count(5)
     guest.locator(".md-option").first.click()
-    guest.wait_for_url("https://account.huuanh.shop/tai-khoan/?purchase=month",timeout=10000)
+    guest.wait_for_url("https://www.huuanh.shop/tai-khoan/?purchase=month",timeout=10000)
     assert ("create-locket-order", "begin") not in requests
-    guest.unroute("**/session.html")
-    guest.evaluate("s=>localStorage.setItem('huuanh-account-session', JSON.stringify(s))", session)
+    guest.evaluate("s=>localStorage.setItem('huuanh-shop-session', JSON.stringify(s))", session)
     guest.reload()
     guest.wait_for_url("https://www.huuanh.shop/#pricing")
     expect(guest.locator(".md-person span")).to_have_text("@expired")
@@ -290,14 +288,13 @@ with sync_playwright() as pw:
     requests.clear()
     page = open_page()
     page.add_init_script(
-        "if (location.hostname === 'account.huuanh.shop') localStorage.setItem('huuanh-account-session',"
+        "if (location.hostname === 'www.huuanh.shop') localStorage.setItem('huuanh-shop-session',"
         + json.dumps(json.dumps(session))
         + ");sessionStorage.setItem('ha-home-visited-v1','1')"
     )
 
     def go(p):
-        host = "account" if p.startswith("tai-khoan/") else "www"
-        page.goto(f"https://{host}.huuanh.shop/" + p, wait_until="load")
+        page.goto("https://www.huuanh.shop/" + p, wait_until="load")
 
     try:
         go("tai-khoan/")
@@ -349,7 +346,7 @@ with sync_playwright() as pw:
         go("")
         expect(page.locator('.shop-receive')).to_have_text('Nhận Gold')
         expect(page.locator('[data-account-label] span')).to_have_text('Tài khoản của tôi')
-        assert not page.evaluate("localStorage.getItem('huuanh-account-session')")
+        assert page.evaluate("!!localStorage.getItem('huuanh-shop-session')")
         page.locator("#shop-toggle").click()
         page.keyboard.press("Escape")
         gold_api = "create-locket-gold-order"
@@ -504,7 +501,7 @@ with sync_playwright() as pw:
         steps = page.get_by_role("link", name="4 bước cài DNS trên iPhone")
         expect(steps).to_have_attribute("href", "https://www.huuanh.shop/install-guide/#dns-steps")
         expect(steps).to_have_attribute("target", "_blank")
-        expect(page.locator('#mod-dialog').get_by_text('Lịch sử đơn hàng')).to_have_attribute('href','https://account.huuanh.shop/tai-khoan/?view=orders')
+        expect(page.locator('#mod-dialog').get_by_text('Lịch sử đơn hàng')).to_have_attribute('href','https://www.huuanh.shop/tai-khoan/?view=orders')
         expect(page.locator("#dns-url, .dns-copy")).to_have_count(0)
         go("")
         page.locator('[aria-controls="mod-plans"]').click()

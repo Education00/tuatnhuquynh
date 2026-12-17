@@ -1,6 +1,6 @@
 import { storeSession } from './store-session.js'
 
-// Only a plan ID crosses the account boundary, never a target username or return URL.
+// Only put the plan ID in the login URL. Keep the handle in the current tab.
 export function purchasePlan(value) {
   return /^(gold-(1|3|6|12)|month|quarter|halfYear|year|lifetime)$/.test(value) ? value : null
 }
@@ -11,7 +11,7 @@ export function loginForPurchase(plan, handle) {
     sessionStorage.removeItem(pendingKey)
     if (handle) sessionStorage.setItem(pendingKey, JSON.stringify({ plan, handle, at: Date.now() }))
   } catch {}
-  return 'https://account.huuanh.shop/tai-khoan/?purchase=' + encodeURIComponent(plan)
+  return 'https://www.huuanh.shop/tai-khoan/?purchase=' + encodeURIComponent(plan)
 }
 
 export function takePurchaseTarget(plan) {
@@ -32,7 +32,7 @@ export async function requireBuyer(plan, handle = '', returning = false) {
     const session = await storeSession(true)
     if (session.signedIn) return true
   } catch {
-    // A blocked session frame must not cause a redirect loop.
+    // An expired session must not cause a redirect loop.
   } finally {
     checking = false
   }

@@ -7,7 +7,7 @@ Mã nguồn cửa hàng tại [www.huuanh.shop](https://www.huuanh.shop/). Verce
 | Đường dẫn | Chức năng |
 | --- | --- |
 | `index.html` | Trang chủ, bảng giá, tra cứu tài khoản và xác nhận giá Gold |
-| `tai-khoan/index.html` | Ha Account · Đăng nhập, hồ sơ, ví và đơn hàng trên account.huuanh.shop |
+| `tai-khoan/index.html` | Ha Account · Đăng nhập, hồ sơ, ví và đơn hàng tại www.huuanh.shop/tai-khoan/ |
 | `gioi-thieu/`, `install-guide/`, `tuy-chinh/` | Giới thiệu, hướng dẫn cài DNS và thư viện khung |
 | `payment.html`, `gold-payment.html` | Thanh toán Mod và Gold |
 | `assets/css/`, `assets/js/` | Kiểu hiển thị và mã trình duyệt dùng chung |
@@ -43,15 +43,14 @@ Kiểm thử trình duyệt dùng bản SDK cục bộ và mô phỏng toàn b�
 1. Kiểm tra dự án đã liên kết bằng `supabase migration list`. Đối chiếu lịch sử trước khi chạy `supabase db push`. Với cơ sở dữ liệu mới, kiểm tra các cờ `enabled`, `wallet_enabled` và `discounts_enabled` trong `gold_qr_checkout_control` trước khi nhận đơn.
 2. Cấu hình các bí mật `PAYOS_CLIENT_ID`, `PAYOS_API_KEY` và `PAYOS_CHECKSUM_KEY` trong Supabase. Triển khai các hàm bằng `supabase functions deploy`. Các hàm có `verify_jwt = false` trong `supabase/config.toml` tự xác thực theo chức năng bằng phiên người dùng, chữ ký payOS hoặc khóa lịch chạy.
 3. Đặt webhook payOS về `/functions/v1/payos-webhook` của dự án. Hàm cũ `register-payos-webhook` đã ngừng hoạt động và trả HTTP 410. Kiểm tra URL trong `supabase/admin/schedule-reconciliation.sql` và chạy tệp này một lần bằng quyền quản trị sau khi triển khai `reconcile-payments`. Lịch kiểm tra mỗi 5 phút và dùng khóa trong Vault.
-4. Cho phép Auth trả về đúng `https://account.huuanh.shop/tai-khoan/`. Giữ `https://www.huuanh.shop/tai-khoan/` để nhận các liên kết đã phát hành. Có thể cấu hình mẫu email OTP bằng workflow `customer-email.yml` với bí mật GitHub Actions `SUPABASE_ACCESS_TOKEN`. Kiểm tra SMTP và giới hạn gửi trước khi mở đăng ký công khai. Đăng nhập Google cần OAuth Client ID, Client Secret và URL callback của Supabase trong Google Cloud. Đăng ký đúng `https://kvhqzctzfaukormgtbov.supabase.co/auth/v1/callback` trên Google Cloud. Chỉ chuyển `googleVerified` trong `assets/js/account/auth.js` sang true sau khi kiểm tra thành công luồng OAuth thực. Nút còn phụ thuộc vào trạng thái Google từ Supabase Auth.
+4. Cho phép Auth trả về `https://www.huuanh.shop/tai-khoan/`. Trong workflow `customer-email.yml`, chọn `callback_only` để chuyển đường dẫn đăng nhập mà vẫn giữ mẫu email OTP, SMTP và các miền khác. Workflow dùng bí mật GitHub Actions `SUPABASE_ACCESS_TOKEN`. Đăng nhập Google cần OAuth Client ID, Client Secret và URL callback `https://kvhqzctzfaukormgtbov.supabase.co/auth/v1/callback` trên Google Cloud. Nút đăng nhập chỉ hiện khi Supabase báo Google đang bật.
 5. Vercel dùng cùng dự án cho tên miền chính và `payment.huuanh.shop`. Đối chiếu địa chỉ dịch vụ trong mã trình duyệt, danh sách miền được phép trong Edge Functions và các URL trả về nếu chuyển dự án. Giữ khóa quản trị và khóa payOS ở máy chủ.
 
 ## Phiên Ha Account
 
-- Vercel chuyển tạm thời đường dẫn gốc của `account.huuanh.shop` đến `/tai-khoan/`. Trang cũ ở www hoàn tất các thử thách OTP và callback PKCE tại nơi giữ verifier. Các lượt mở mới chỉ mang theo lựa chọn đăng ký, ví, đơn hàng và tham chiếu thanh toán hợp lệ.
-- Cửa hàng hỏi `account.huuanh.shop/session.html` về trạng thái đăng nhập qua MessageChannel. Khi kiểm tra số dư, áp mã hoặc bắt đầu đơn, cửa hàng mới nhận access token trong bộ nhớ để gửi tới Edge Function xác minh. Refresh token ở lại miền tài khoản. Nếu không xác định được phiên, giao diện yêu cầu thử lại để tránh tạo nhầm đơn khách.
-- Phiên cũ tại cửa hàng vẫn có thể gắn đơn trước khi dùng phiên mới. Có thể cần đăng nhập lại lần đầu trên miền mới. Sau khi dùng Ha Account, đăng xuất sẽ không tự khôi phục phiên cũ. Quản trị viên đăng nhập riêng tại `adminhuuanh.huuanh.shop`.
-- Triển khai `customer-wallet` trước giao diện để cả www và account đều được chấp nhận trong giai đoạn chuyển.
+- Tài khoản, đăng nhập Google, ví và lịch sử đơn dùng chung `https://www.huuanh.shop/tai-khoan/`. Địa chỉ cũ chuyển về trang chính. Liên kết cũ đến trang tài khoản chỉ giữ lựa chọn đăng ký, gói mua, ví, đơn hàng và tham chiếu thanh toán hợp lệ.
+- Trang bán hàng và tài khoản dùng chung phiên Supabase trên www. Trình duyệt lưu phiên khách vào `huuanh-shop-session` để tránh khôi phục nhầm tài khoản từ trước khi tách miền. Khách cần đăng nhập lại một lần sau khi chuyển. Quản trị viên vẫn đăng nhập riêng tại `adminhuuanh.huuanh.shop`.
+- Hàm `customer-wallet` chỉ chấp nhận yêu cầu từ www và đưa khách về trang ví sau khi nạp tiền hoặc hủy thanh toán.
 
 ## Đơn hàng và ví
 
