@@ -318,22 +318,38 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
   }
   const paid = (o) => Boolean(o.wallet_paid_at || o.paid_at)
   const sum = (rows) => rows.reduce((total, o) => total + Number(o.amount), 0)
+  function recentOrders() {
+    return [...snapshot.orders, ...array(snapshot.modOrders), ...array(snapshot.trials)]
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+  }
+  function orderState(o) {
+    if (o.plan === 'trial') {
+      if (!o.issued) return pill('Chưa xác nhận', 'wait')
+      return Date.parse(o.expires_at) > Date.now() ? pill('Còn hạn', 'ok') : pill('Đã hết hạn')
+    }
+    if (o.wallet_paid_at) return pill('Bằng ví', 'ok')
+    return o.paid_at ? pill('Đã trả', 'ok') : pill('Chưa ghi nhận', 'wait')
+  }
   function orderTable(rows) {
-    return table(
-      ['Mã đơn', 'Gói', 'Tổng tiền', 'Thanh toán', 'Tạo lúc'],
-      rows.map((o) => [
-        o.order_code,
-        PLAN_NAMES.get(o.plan) || o.plan,
-        money(o.amount),
-        o.wallet_paid_at
-          ? pill('Bằng ví', 'ok')
-          : o.paid_at
-            ? pill('Đã trả', 'ok')
-            : pill('Chưa ghi nhận', 'wait'),
-        date(o.created_at)
-      ]),
-      'Chưa có đơn Gold phù hợp'
+    const labels = ['Mã đơn', 'Gói', 'Trạng thái', 'Tổng tiền', 'Tạo lúc']
+    const result = table(
+      labels,
+      rows.map((o) => {
+        const trial = o.plan === 'trial'
+        const plan = el('div', '', trial ? 'Mod dùng thử 3 ngày' : PLAN_NAMES.get(o.plan) || o.plan)
+        if (trial) {
+          plan.append(el('div', 'ha-admin-muted', o.ha_account ? 'Ha Account · ' + o.ha_account : 'Chưa liên kết tài khoản'))
+          if (o.issued) plan.append(el('div', 'ha-admin-muted', 'Hết hạn ' + date(o.expires_at)))
+        } else if (o.locket_handle) {
+          plan.append(el('div', 'ha-admin-muted', 'Locket · @' + o.locket_handle))
+        }
+        return [o.order_code, plan, orderState(o), money(o.amount), date(o.created_at)]
+      }),
+      'Chưa có đơn hàng phù hợp'
     )
+    result.classList.add('ha-order-table')
+    for (const cell of result.querySelectorAll('td')) cell.dataset.label = labels[cell.cellIndex]
+    return result
   }
   function showOverview() {
     const { orders, topups } = snapshot
@@ -388,10 +404,10 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
         block.append(el('p', 'ha-admin-empty', 'Chưa có đơn Gold để thống kê'))
     }
     charts.append(plans, breakdown)
-    const latest = section('Đơn Gold mới nhất')
+    const latest = section('Đơn hàng mới nhất')
     const all = button('Xem đơn hàng →')
     all.onclick = () => route('orders')
-    latest.append(orderTable(orders.slice(0, 5)), all)
+    latest.append(orderTable(recentOrders().slice(0, 5)), all)
     pane.append(charts, latest)
   }
   function showWallet() {
@@ -1107,7 +1123,8 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
   const orderViews = [
     ['orders', 'Tất cả'],
     ['paid', 'Đã trả'],
-    ['unpaid', 'Chưa ghi nhận']
+    ['unpaid', 'Chưa ghi nhận'],
+    ['trials', 'Dùng thử']
   ]
   const promoViews = [
     ['discounts', 'Giảm theo gói'],
@@ -1137,16 +1154,29 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     if (dest === 'security') return showSecurity()
     if (dest === 'wallet') return showWallet()
     if (parent === 'orders') {
-      const orders = section('Đơn Gold', 'Lọc trong 30 đơn gần nhất')
-      const query = input('search', { placeholder: 'Nhập mã đơn' })
+      const rows = recentOrders().filter((o) => {
+        if (dest === 'orders') return true
+        if (dest === 'trials') return o.plan === 'trial'
+        return o.plan !== 'trial' && paid(o) === (dest === 'paid')
+      })
+      const orders = section(
+        dest === 'trials' ? 'Dùng thử 3 ngày' : 'Danh sách đơn hàng',
+        dest === 'trials' ? 'Tối đa 30 đơn dùng thử gần nhất' : 'Tối đa 30 đơn gần nhất mỗi loại · Gold, Mod trả phí và dùng thử'
+      )
+      const query = input('search', { placeholder: 'Mã đơn hoặc tài khoản' })
       const list = el('div', 'ha-order-list')
-      const rows = snapshot.orders.filter((o) => dest === 'orders' || paid(o) === (dest === 'paid'))
-      query.oninput = () =>
-        list.replaceChildren(
-          orderTable(rows.filter((o) => String(o.order_code).includes(query.value.trim())))
+      const count = status()
+      query.oninput = () => {
+        const q = query.value.trim().toLowerCase()
+        const matches = rows.filter((o) =>
+          [o.order_code, o.ha_account, o.locket_handle && '@' + o.locket_handle]
+            .some((v) => asText(v).toLowerCase().includes(q))
         )
+        count.textContent = matches.length + ' đơn'
+        list.replaceChildren(orderTable(matches))
+      }
       query.oninput()
-      orders.append(field('Tìm theo mã', query), list)
+      orders.append(field('Tìm đơn hàng', query), count, list)
       pane.append(orders)
       return
     }
@@ -1176,7 +1206,8 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     b.onclick = () => route(tab)
   }
   const initial = standalone && new URLSearchParams(location.search).get('view')
-  await route(initial === 'mod-test' ? 'security' : initial === 'users' ? 'users' : 'overview')
+  const direct = initial === 'users' || orderViews.some(([id]) => id === initial)
+  await route(initial === 'mod-test' ? 'security' : direct ? initial : 'overview')
   heading.focus({ preventScroll: true })
   return { close: () => close(false) }
 }

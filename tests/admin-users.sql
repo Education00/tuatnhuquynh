@@ -21,6 +21,19 @@ begin
  assert not has_function_privilege('anon','public.owner_admin_op(uuid,text,jsonb,uuid)','execute');
  assert public.owner_admin_op(actor,'admin_users','{}',gen_random_uuid())->>'error'='forbidden';
  assert public.owner_admin_op(actor,'admin_snapshot','{}',sid)->>'userCount'='21';
+ insert into public.mod_trials(uid,trial_token,receipt_account_id,created_at,links,expires_at)
+ values ('secret-uid',gen_random_uuid(),member,now(),'{"dns_install_url":"secret-link"}',now()+interval '1 hour'),
+ ('expired',gen_random_uuid(),null,now()-interval '5 days','{}',null),
+ ('unconfirmed',gen_random_uuid(),null,now()-interval '6 days',null,null);
+ assert public.owner_admin_op(actor,'admin_snapshot','{}',gen_random_uuid())->>'error'='forbidden';
+ page:=public.owner_admin_op(actor,'admin_snapshot','{}',sid);
+ assert jsonb_array_length(page->'trials')=3 and page->'orders'='[]'::jsonb;
+ assert page#>>'{trials,0,ha_account}'='@test_user' and page#>>'{trials,0,order_code}' like 'TR-%';
+ assert page#>>'{trials,0,amount}'='0' and page#>>'{trials,0,issued}'='true';
+ assert (page#>>'{trials,0,expires_at}')::timestamptz=now()+interval '1 hour';
+ assert (page#>>'{trials,1,expires_at}')::timestamptz=now()-interval '2 days';
+ assert page#>>'{trials,2,issued}'='false';
+ assert page::text not like '%secret-%' and page::text not like '%trial_token%';
  page:=public.owner_admin_op(actor,'admin_users','{}',sid);
  assert page->>'total'='21' and jsonb_array_length(page->'users')=20;
  assert page#>>'{users,0,username}'='test_user' and page#>>'{users,0,email_confirmed}'='false';

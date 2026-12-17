@@ -911,3 +911,44 @@
     justify-content: space-between;
   }
 }
+
+.ha-admin .ha-order-table .ha-admin-muted {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+@media (max-width: 700px) {
+  .ha-admin .ha-order-table table,
+  .ha-admin .ha-order-table tbody,
+  .ha-admin .ha-order-table tr {
+    display: block;
+  }
+  .ha-admin .ha-order-table thead {
+    position: absolute;
+    clip-path: inset(100%);
+    width: 1px;
+    overflow: hidden;
+  }
+  .ha-admin .ha-order-table tr {
+    padding: 8px 0;
+  }
+  .ha-admin .ha-order-table tr + tr {
+    border-top: 1px solid var(--ha-a-bound);
+  }
+  .ha-admin .ha-order-table td {
+    display: grid;
+    grid-template-columns: 75px minmax(0, 1fr);
+    justify-items: end;
+    gap: 6px;
+    padding: 4px 10px;
+    white-space: normal;
+    text-align: right;
+    border: none;
+    overflow-wrap: anywhere;
+  }
+  .ha-admin .ha-order-table td::before {
+    content: attr(data-label);
+    justify-self: start;
+    font-weight: 600;
+  }
+}

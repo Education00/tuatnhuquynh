@@ -22,6 +22,13 @@ user = {'email': 'owner@example.invalid', 'email_confirmed_at': now, 'id':'fixtu
 orders = [{'plan':'gold-'+str(x), 'amount':x*10000, 'order_code':12345+i,
            'created_at':now, 'paid_at':now if i%3 else None}
           for i,x in enumerate([3,1,1,6,12,1,3,1,1,6,1])]
+trials = [{'order_code':'TR-123ABC', 'plan':'trial', 'amount':0, 'created_at':'2026-12-13T05:45:00Z',
+           'issued':True, 'expires_at':'2099-12-16T05:45:00Z', 'ha_account':'@tester'},
+          {'order_code':'TR-XYZ', 'plan':'trial', 'amount':0, 'created_at':now,
+           'issued':True, 'expires_at':'2001-12-13T05:45:00Z'},
+          {'order_code':'TR-000', 'plan':'trial', 'amount':0, 'created_at':now, 'issued':False}]
+mod_orders = [{'plan':'month','amount':10000,'order_code':801,'locket_handle':'locket_test',
+               'created_at':now,'wallet_paid_at':now}]
 actions, errors = [], []
 write = True
 empty = False
@@ -81,7 +88,8 @@ def fixture(route):
             matches = [u for u in directory if body['query'] in ('', '@'+u['username'])]
             start = body['page'] * 20
             return route.fulfill(json={'total': len(matches), 'users':matches[start:start+20]}, headers=headers)
-        data = {'admin_snapshot':{'userCount':21,'orders':[] if empty else orders,'topups':[], 'audit':[],
+        data = {'admin_snapshot':{'userCount':21,'orders':[] if empty else orders,
+                                  'trials':[] if empty else trials,'modOrders':[] if empty else mod_orders,'topups':[], 'audit':[],
                                   'capabilities':{'write':write}},
                 'admin_pricing':{'coupons':[], 'rules':[], 'enabled':False}}[action]
     else:
@@ -175,12 +183,33 @@ with sync_playwright() as pw:
     page.reload()
     expect(page.locator('.ha-admin-notice')).to_contain_text('Chỉ xem')
     fits()
-    for w in [390,320]:
+    click('Tổng quan')
+    expect(page.locator('.ha-admin-metric').nth(1)).to_contain_text('7')
+    expect(page.locator('.ha-order-table tbody tr').first).to_contain_text('TR-123ABC')
+    for w in [1360,390,320]:
         page.set_viewport_size({'width':w,'height':844})
         fits()
         click('Đơn hàng')
+        expect(page.locator('tbody tr')).to_have_count(15)
+        expect(page.locator('tbody tr').first).to_contain_text('Mod dùng thử 3 ngày')
+        fits()
+        click('Dùng thử')
+        expect(page.locator('tbody tr')).to_have_count(3)
+        expect(page.locator('tbody tr').first).to_contain_text('Còn hạn')
+        expect(page.locator('tbody tr').first).to_contain_text('0 ₫')
+        expect(page.locator('tbody tr').nth(1)).to_contain_text('Đã hết hạn')
+        expect(page.locator('tbody tr').last).to_contain_text('Chưa xác nhận')
+        page.fill('[type=search]', 'tr-123')
+        expect(page.locator('tbody tr')).to_have_count(1)
+        page.fill('[type=search]', 'TeSTer')
+        expect(page.locator('tbody tr')).to_have_count(1)
+        expect(page.locator('tbody tr')).to_contain_text('TR-123ABC')
+        fits()
+        click('Chưa ghi nhận')
+        expect(page.locator('tbody tr')).to_have_count(4)
         click('Đã trả')
-        expect(page.locator('tbody tr')).to_have_count(7)
+        expect(page.locator('tbody tr')).to_have_count(8)
+        expect(page.locator('tbody')).to_contain_text('Mod 1 tháng')
         page.fill('[type=search]','99999')
         expect(page.locator('.ha-admin-empty')).to_be_visible()
         fits()
