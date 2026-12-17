@@ -100,6 +100,36 @@ with sync_playwright() as pw:
     oauth.clear()
     p.evaluate("localStorage.removeItem('huuanh-shop-session')")
     approved = False
+    # All storefront routes must expose the same compact menu, including on short screens.
+    p.set_viewport_size({"width":320, "height":520})
+    p.emulate_media(reduced_motion="reduce")
+    menu = p.locator("#shop-menu")
+    links = None
+    for path in ("/", "/install-guide/", "/gioi-thieu/", "/tuy-chinh/"):
+        p.goto(shop + path)
+        for dark in (False, True):
+            if dark:
+                p.locator("[data-theme-switch]").click()
+            p.locator("#shop-toggle").click()
+            expect(menu).to_be_visible()
+            expect(menu.locator(".menu-head, .menu-foot")).to_have_count(0)
+            expect(menu.locator("nav a[aria-current]")).to_have_attribute("href", path)
+            expect(menu).to_have_css("color", "rgb(246, 246, 244)" if dark else "rgb(23, 23, 21)")
+            expect(p.locator(".zalo-fab")).to_be_hidden()
+            rows = menu.locator("nav a").evaluate_all("rows => rows.map(a => [a.getAttribute('href'), a.innerText])")
+            if links is None:
+                links = rows
+            assert rows == links, path
+            assert menu.evaluate("""el => el.scrollWidth <= el.clientWidth &&
+                el.getBoundingClientRect().bottom <= innerHeight && el.getBoundingClientRect().left > 0""")
+            menu.locator("nav a").last.scroll_into_view_if_needed()
+            expect(menu.locator("nav a").last).to_be_in_viewport()
+            p.locator("#shop-toggle").click()
+            expect(menu).to_be_hidden()
+        p.locator("[data-theme-switch]").click()
+    print("PASS compact navigation on all storefront pages in light and dark mode")
+    p.set_viewport_size({"width":390, "height":844})
+    p.emulate_media(reduced_motion="no-preference")
     p.goto(shop)
     p.locator("#shop-toggle").click()
     delays = p.locator("#shop-menu nav a").evaluate_all("""rows => rows.map(row =>

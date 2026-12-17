@@ -92,23 +92,6 @@
   background: #241d15;
   color: #ffbd33;
 }
-#shop-toggle i {
-  width: 17px;
-  height: 13px;
-  display: block;
-  border-block: 2px solid #fff5dc;
-  position: relative;
-}
-#shop-toggle i::after {
-  content: '';
-  height: 2px;
-  background: #fff5dc;
-  position: absolute;
-  inset: 4px 0 auto;
-}
-html:has(#shop-menu:not(.claude-popover)[open]) {
-  overflow: hidden;
-}
 .shop-night .site-index {
   --bg: 35 30 22;
   --fg: 245 233 208;
@@ -281,328 +264,100 @@ html:has(#shop-menu:not(.claude-popover)[open]) {
   }
 }
 
+/* All storefront pages use the same compact navigation. */
 #shop-menu {
-  --menu-paper: #fffcf5;
-  --menu-ink: #28231b;
-  --menu-muted: #54655a;
-  --menu-line: #dce2d7;
-  --menu-tile: #edf1e8;
-  --menu-accent: #245c48;
-  --menu-selected: #e0eddd;
-  --menu-berry: #963348;
-  --menu-berry-tint: #f9e7e7;
-  --menu-inset: 8px;
+  --menu-muted: #5e5e5a;
+  --menu-highlight: rgb(120 120 128 / .14);
   box-sizing: border-box;
   position: fixed;
-  inset: max(var(--menu-inset), env(safe-area-inset-top)) max(var(--menu-inset), env(safe-area-inset-right))
-    max(var(--menu-inset), env(safe-area-inset-bottom)) auto;
-  width: min(352px, calc(100% - 28px - env(safe-area-inset-left) - env(safe-area-inset-right)));
-  height: auto;
-  max-width: none;
-  max-height: none;
+  z-index: 65;
+  inset: calc(72px + env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right), (100% - 1260px) / 2) auto auto;
   margin: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--menu-line);
-  border-radius: 22px;
-  background: var(--menu-paper);
-  color: var(--menu-ink);
-  box-shadow: 0 12px 56px #1b170d40;
+  width: min(280px, calc(100% - 28px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-width: none;
+  max-height: calc(100vh - 86px);
+  max-height: calc(100dvh - 86px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 10px;
+  border: 1px solid rgb(0 0 0 / .08);
+  border-radius: 24px;
+  color: #171715;
+  background: rgb(255 255 255 / .94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 10px 30px rgb(0 0 0 / .14);
+  transform-origin: top right;
   text-align: start;
 }
-#shop-menu[open] {
-  display: flex;
-  flex-direction: column;
-}
-#shop-menu::backdrop {
-  background: #19160d57;
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
+/* The menu already includes a support link. Keep its last row unobstructed. */
+body:has(#shop-menu[open]) .zalo-fab { display: none; }
+.shop-floating + #shop-menu {
+  right: max(14px, env(safe-area-inset-right), (100% - 1140px) / 2);
 }
 .shop-night #shop-menu {
   color-scheme: dark;
-  --menu-paper: #172922;
-  --menu-ink: #fff6e5;
-  --menu-muted: #becebd;
-  --menu-line: #384d41;
-  --menu-tile: #253c30;
-  --menu-accent: #b4d9b8;
-  --menu-selected: #304d3d;
-  --menu-berry: #ffd0ca;
-  --menu-berry-tint: #56383a;
+  --menu-muted: #b8b8b2;
+  --menu-highlight: rgb(255 255 255 / .11);
+  color: #f6f6f4;
+  background: rgb(30 30 30 / .96);
+  border-color: rgb(255 255 255 / .14);
+  box-shadow: 0 10px 30px rgb(0 0 0 / .36);
 }
-.menu-head,
-.menu-foot {
-  flex: none;
-}
-.menu-head {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 25px 16px 12px;
-  border-bottom: 1px solid #c9ad6b;
-  color: #fff7e2;
-  background:
-    radial-gradient(circle at 21% 22%, #fff4 1px, transparent 2px) 0 0 / 87px 51px,
-    radial-gradient(circle at 80% 72%, #fff7 1px, transparent 1.8px) 0 0 / 53px 43px,
-    radial-gradient(ellipse at 76% 0, #436950, transparent 63%),
-    linear-gradient(120deg, #123c35, #163e34 64%, #0c2b27);
-}
-.menu-head::before,
-.menu-head::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-}
-.menu-head::before {
-  inset: -9px 0 auto;
-  height: 33px;
-  background: url('/assets/seasonal/noel/lights.svg') center top / 194px auto repeat-x;
-}
-.menu-head::after {
-  top: 50%;
-  right: 69px;
-  width: clamp(52px, 24vw, 106px);
-  height: 30px;
-  transform: translateY(-26%) rotate(-6deg);
-  background: url('/assets/seasonal/noel/sleigh.webp') center / 185% auto no-repeat;
-  filter: brightness(0) invert(87%) sepia(37%) saturate(566%);
-  opacity: 0.9;
-}
-.menu-head img {
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-}
-#shop-menu-title {
-  margin-inline-end: auto;
-  font-size: 21px;
-  line-height: 1.2;
-  letter-spacing: -0.025em;
-}
-#shop-menu button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  border: 0;
-  color: var(--menu-ink);
-}
-#shop-menu .menu-head button {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  color: #fff9e6;
-  background: #ffffff19;
-}
-#shop-menu .menu-head button:focus-visible {
-  outline-color: #ffdf88;
-}
-.menu-head button .nav-icon {
-  width: 20px;
-  height: 20px;
-}
-#shop-menu nav {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  padding: 4px 12px 14px;
-}
+#shop-menu nav:focus { outline: none; }
 #shop-menu nav h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 17px 8px 5px;
-  color: var(--menu-muted);
-  font:
-    700 0.72rem/1.45 system-ui,
-    sans-serif;
-  letter-spacing: 0.06em;
+  margin: 14px 10px 4px;
+  font: 700 .75rem/1.4 system-ui, sans-serif;
   text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--menu-muted);
 }
-#shop-menu nav h2::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--menu-line);
-}
+#shop-menu nav h2:first-child { margin-top: 6px; }
 #shop-menu nav a {
   box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 11px;
   min-height: 44px;
-  padding: 5px 9px;
-  border-radius: 12px;
-  color: var(--menu-ink);
-  font-size: 0.96rem;
+  padding: 7px 10px;
+  border-radius: 14px;
+  font-size: .94rem;
   line-height: 1.35;
-  font-weight: 600;
+  font-weight: 550;
   text-decoration: none;
   overflow-wrap: anywhere;
+  color: inherit;
 }
 #shop-menu nav a .nav-icon {
-  box-sizing: content-box;
-  width: 17px;
-  height: 17px;
-  padding: 7px;
-  border-radius: 10px;
-  background: var(--menu-tile);
-  color: var(--menu-accent);
+  width: 19px;
+  height: 19px;
+  border-radius: 0;
+  overflow: visible;
+  color: var(--menu-muted);
   stroke-width: 1.85;
 }
 #shop-menu nav a[aria-current] {
-  background: var(--menu-selected);
-  font-weight: 750;
+  background: var(--menu-highlight);
+  font-weight: 700;
 }
-#shop-menu nav a[aria-current] .nav-icon {
-  background: #ffcb50;
-  color: #473010;
+#shop-menu nav a[aria-current] .nav-icon { color: inherit; }
+@media (hover: hover) and (pointer: fine) {
+  #shop-menu nav a:hover { background: var(--menu-highlight); }
 }
-@media (hover: hover) {
-  #shop-menu nav a:hover,
-  #shop-menu button:hover {
-    background: var(--menu-selected);
-  }
-}
-#shop-menu :is(a, button):focus-visible {
-  outline: 2px solid var(--menu-accent);
+#shop-menu nav a:focus-visible {
+  outline: 2px solid currentColor;
   outline-offset: -2px;
 }
-#shop-menu nav small {
-  margin-inline-start: auto;
-  padding: 3px 8px;
-  border-radius: 20px;
-  background: var(--menu-berry-tint);
-  color: var(--menu-berry);
-  font-size: 0.7rem;
+#dns-steps { scroll-margin-top: 84px; }
+#shop-toggle { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#shop-toggle:active .shop-menu-glyph { scale: .94; }
+#shop-toggle:focus { outline: none; }
+#shop-toggle:focus-visible .shop-menu-glyph {
+  outline: 2px dashed currentColor;
+  outline-offset: 4px;
+  border-radius: 2px;
 }
-.menu-foot {
-  padding: 10px 16px 14px;
-  border-top: 1px solid var(--menu-line);
-}
-.menu-appearance {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 10px;
-  color: var(--menu-muted);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-.menu-modes {
-  display: inline-flex;
-  padding: 2px;
-  border-radius: 24px;
-  background: var(--menu-tile);
-}
-.menu-modes button {
-  gap: 5px;
-  min-height: 40px;
-  padding: 0 10px;
-  background: transparent;
-  border-radius: 22px;
-  font: inherit;
-}
-.menu-modes .nav-icon {
-  width: 15px;
-  height: 15px;
-}
-#shop-menu .menu-modes button[aria-pressed='true'] {
-  color: var(--menu-ink);
-  background: var(--menu-paper);
-  box-shadow: 0 1px 4px #17110926;
-}
-.menu-foot .shop-buy {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 46px;
-  padding: 6px 12px;
-  box-sizing: border-box;
-  border-radius: 14px;
-  font-size: 0.96rem;
-  text-decoration: none;
-}
-#dns-steps {
-  scroll-margin-top: 84px;
-}
-@media (min-width: 720px) {
-  #shop-menu {
-    --menu-inset: 14px;
-  }
-}
-@media (max-height: 520px) {
-  .menu-head {
-    padding-block: 13px 4px;
-  }
-  .menu-foot {
-    padding-block: 6px;
-  }
-  .menu-appearance {
-    margin-bottom: 4px;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  #shop-menu[open] {
-    transform: translateX(calc(100% + var(--menu-inset) + env(safe-area-inset-right)));
-    opacity: 0;
-    transition:
-      transform 190ms cubic-bezier(0.4, 0, 0.8, 0.5),
-      opacity 190ms ease;
-  }
-  #shop-menu[open].is-visible {
-    opacity: 1;
-    transform: translateX(0);
-    transition:
-      transform 380ms cubic-bezier(0.16, 1, 0.3, 1),
-      opacity 160ms ease-out;
-  }
-  #shop-menu::backdrop {
-    opacity: 0;
-    transition: opacity 185ms ease-out;
-  }
-  #shop-menu.is-visible::backdrop {
-    opacity: 1;
-  }
-  #shop-menu[open] nav a {
-    animation: menu-link-reveal 240ms cubic-bezier(0.2, 0.85, 0.25, 1) var(--reveal-delay, 45ms) backwards;
-  }
-  .menu-head::after {
-    animation: menu-sleigh-arrive 660ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-  }
-  @keyframes menu-link-reveal {
-    from {
-      opacity: 0.12;
-      transform: translateX(10px);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
-  @keyframes menu-sleigh-arrive {
-    from {
-      opacity: 0;
-      transform: translate(-20px, 0) rotate(-2deg);
-    }
-    to {
-      opacity: 0.9;
-      transform: translateY(-26%) rotate(-6deg);
-    }
-  }
-}
-
-/* Storefront menu motion: no offscreen drawer travel; animate opacity and transforms only. */
 .shop-menu-glyph {
   display: block;
   position: relative;
@@ -626,17 +381,14 @@ html:has(#shop-menu:not(.claude-popover)[open]) {
 .shop-menu-glyph span:nth-child(3) {
   transform: translateY(5px);
 }
-#shop-toggle[aria-expanded='true'] .shop-menu-glyph span:nth-child(1),
-#shop-menu.shop-menu-motion.is-visible [data-dismiss] .shop-menu-glyph span:nth-child(1) {
+#shop-toggle[aria-expanded='true'] .shop-menu-glyph span:nth-child(1) {
   transform: rotate(45deg);
 }
-#shop-toggle[aria-expanded='true'] .shop-menu-glyph span:nth-child(2),
-#shop-menu.shop-menu-motion.is-visible [data-dismiss] .shop-menu-glyph span:nth-child(2) {
+#shop-toggle[aria-expanded='true'] .shop-menu-glyph span:nth-child(2) {
   transform: scaleX(0);
   opacity: 0;
 }
-#shop-toggle[aria-expanded='true'] .shop-menu-glyph span:nth-child(3),
-#shop-menu.shop-menu-motion.is-visible [data-dismiss] .shop-menu-glyph span:nth-child(3) {
+#shop-toggle[aria-expanded='true'] .shop-menu-glyph span:nth-child(3) {
   transform: rotate(-45deg);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -644,42 +396,6 @@ html:has(#shop-menu:not(.claude-popover)[open]) {
     transition:
       transform 300ms cubic-bezier(0.2, 0.75, 0.25, 1),
       opacity 200ms ease;
-  }
-  #shop-menu.shop-menu-motion[open] {
-    opacity: 0;
-    transform: none;
-    transition: opacity 210ms ease-out;
-  }
-  #shop-menu.shop-menu-motion[open].is-visible {
-    opacity: 1;
-    transform: none;
-    transition: opacity 500ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  #shop-menu.shop-menu-motion::backdrop {
-    transition: opacity 240ms ease-out;
-  }
-  #shop-menu.shop-menu-motion.is-visible::backdrop {
-    transition-duration: 440ms;
-    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  #shop-menu.shop-menu-motion[open] nav a {
-    animation: none;
-    opacity: 0;
-    transform: translateY(14px);
-    transition:
-      transform 210ms ease-out,
-      opacity 160ms ease-out;
-  }
-  #shop-menu.shop-menu-motion[open].is-visible nav a {
-    opacity: 1;
-    transform: translateY(0);
-    transition:
-      transform 500ms cubic-bezier(0.16, 1, 0.3, 1),
-      opacity 380ms ease-out;
-    transition-delay: var(--reveal-delay, 85ms);
-  }
-  #shop-menu.shop-menu-motion .menu-head::after {
-    animation: none;
   }
 }
 
@@ -755,69 +471,25 @@ html:has(#shop-menu:not(.claude-popover)[open]) {
   outline-offset: 3px;
 }
 
-/* The original Claude menu is a compact glass popover, not a full-height sheet. */
-#shop-menu.claude-popover {
-  z-index: 65;
-  inset: calc(66px + env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right)) auto auto;
-  width: min(280px, calc(100% - 28px));
-  height: auto;
-  max-height: calc(100dvh - 80px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 10px;
-  border: 1px solid rgb(255 255 255 / .75);
-  border-radius: 24px;
-  color: #26221d;
-  background: rgb(255 255 255 / .74);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-  box-shadow: 0 10px 30px rgb(38 34 29 / .16), inset 0 1px 0 rgb(255 255 255 / .95);
-  transform-origin: top right;
-}
-.shop-night #shop-menu.claude-popover {
-  color: #f7f4ed;
-  background: rgb(44 44 44 / .82);
-  border-color: rgb(255 255 255 / .16);
-  box-shadow: 0 10px 30px rgb(0 0 0 / .42), inset 0 1px 0 rgb(255 255 255 / .16);
-}
-#shop-menu.claude-popover nav { flex: none; padding: 0; overflow: visible; }
-/* The autofocus container is not an actionable item; links keep their keyboard rings. */
-#shop-menu.claude-popover nav[tabindex="-1"]:focus { outline: none; }
-#shop-menu.claude-popover nav h2 { margin: 10px 10px 3px; font-size: .78rem; letter-spacing: .04em; }
-#shop-menu.claude-popover nav h2::after { display: none; }
-#shop-menu.claude-popover nav a {
-  min-height: 38px;
-  padding: 7px 10px;
-  gap: 9px;
-  border-radius: 14px;
-  font-size: .94rem;
-  font-weight: 550;
-  background: transparent;
-  color: inherit;
-}
-#shop-menu.claude-popover nav a .nav-icon {
-  width: 19px; height: 19px; padding: 0; background: transparent; color: inherit; opacity: .7;
-}
-/* The icon tile radius crops diagonal details on the bare 19px SVG. */
-#shop-menu.claude-popover nav a .nav-icon { border-radius: 0; overflow: visible; }
-#shop-menu.claude-popover nav a[aria-current] { background: rgb(120 120 128 / .16); }
-@media (hover: hover) and (pointer: fine) {
-  #shop-menu.claude-popover nav a:hover { background: rgb(120 120 128 / .16); }
-}
-@media (max-width: 639px) {
-  #shop-menu.claude-popover { top: calc(58px + env(safe-area-inset-top, 0px)); }
-}
-/* Animation runs on opacity and transform only; no layout measurement. */
-#shop-menu.shop-menu-motion.claude-popover[open] {
-  transform: none;
-  opacity: 1;
-  transition: none;
-}
-#shop-menu.shop-menu-motion.claude-popover[open] nav a {
+/* Freeze colour transitions inside both snapshots. */
+html.theme-changing .landing-scope * { transition-duration: 0s !important; }
+html.theme-changing::view-transition-old(root),
+html.theme-changing::view-transition-new(root) {
   animation: none;
-  opacity: 1;
-  transform: none;
-  transition: none;
+  mix-blend-mode: normal;
 }
-#shop-toggle { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-#shop-toggle:active .shop-menu-glyph { scale: .94; }
+html.theme-changing::view-transition-old(root) { z-index: 1; }
+html.theme-changing::view-transition-new(root) {
+  z-index: 2;
+  animation: theme-sweep 440ms cubic-bezier(.32, .05, .22, 1) both;
+}
+@keyframes theme-sweep {
+  from { clip-path: circle(0 at var(--theme-origin)); }
+  to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
+}
+.theme-wash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2147483647;
+}

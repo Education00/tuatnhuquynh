@@ -137,76 +137,10 @@ function installCompactShopMenu() {
   })
 }
 
-function installLegacyShopMenu() {
-  menu.querySelectorAll('nav a').forEach((link, index) => {
-    link.style.setProperty('--reveal-delay', 85 + Math.min(index, 7) * 28 + 'ms')
-  })
-  toggle.onclick = () => {
-    if (menu.open) return
-    const section = location.pathname + location.hash
-    for (const link of menu.querySelectorAll('nav a')) {
-      if (link.getAttribute('href') === section) {
-        link.setAttribute('aria-current', location.hash ? 'location' : 'page')
-      } else {
-        link.removeAttribute('aria-current')
-      }
-    }
-    menu.showModal()
-    // Commit the closed appearance before starting the entrance transition.
-    menu.getBoundingClientRect()
-    menu.classList.add('is-visible')
-    toggle.setAttribute('aria-expanded', 'true')
-    toggle.setAttribute('aria-label', 'Đóng menu')
-  }
-
-  async function closeShopMenu(destination) {
-    if (!menu.open || !menu.classList.contains('is-visible')) return
-    menu.classList.remove('is-visible')
-    const fade = menu.getAnimations().find((animation) => animation.transitionProperty === 'opacity')
-    if (fade) await fade.finished.catch(() => {})
-    menu.close()
-    if (destination && !visitWithinHome(destination)) location.assign(destination)
-  }
-  menu.onclose = () => {
-    toggle.setAttribute('aria-expanded', String(menu.open))
-    toggle.setAttribute('aria-label', menu.open ? 'Đóng menu' : 'Mở menu')
-  }
-  menu.addEventListener('cancel', (event) => {
-    event.preventDefault()
-    closeShopMenu()
-  })
-  menu.addEventListener('click', (event) => {
-    const link = event.target.closest('a')
-    if (link) {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target) return
-      if (link.origin !== location.origin) {
-        closeShopMenu()
-        return
-      }
-      event.preventDefault()
-      closeShopMenu(link.href)
-    } else if (event.target.closest('[data-dismiss]')) {
-      closeShopMenu()
-    } else if (event.target === menu) {
-      const rect = menu.getBoundingClientRect()
-      if (
-        event.clientX < rect.left ||
-        event.clientX >= rect.right ||
-        event.clientY < rect.top ||
-        event.clientY >= rect.bottom
-      )
-        closeShopMenu()
-    }
-  })
-}
-
-if (menu.classList.contains('claude-popover')) installCompactShopMenu()
-else installLegacyShopMenu()
+installCompactShopMenu()
 
 function setShopTheme(dark) {
   document.documentElement.classList.toggle('shop-night', dark)
-  for (const control of all('[data-mode]'))
-    control.setAttribute('aria-pressed', String((control.dataset.mode === 'dark') === dark))
   for (const control of all('[data-theme-switch]')) {
     control.querySelector('use').setAttribute('href', '/assets/menu-icons.svg#' + (dark ? 'sun' : 'moon'))
     control.setAttribute('aria-label', dark ? 'Bật giao diện sáng' : 'Bật giao diện tối')
@@ -227,7 +161,7 @@ function revealTheme(control, dark) {
       localStorage.setItem('shop-theme', dark ? 'dark' : 'light')
     } catch {}
   }
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !menu.classList.contains('claude-popover')) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     change()
     return
   }
@@ -265,13 +199,9 @@ function revealTheme(control, dark) {
     layer.animate([{ opacity: 1 }, { opacity: 0 }], 105).finished.then(finish, finish)
   })
 }
-for (const control of all('[data-theme-switch],[data-mode]'))
+for (const control of all('[data-theme-switch]'))
   control.onclick = () => {
-    const dark = control.dataset.mode
-      ? control.dataset.mode === 'dark'
-      : !document.documentElement.classList.contains('shop-night')
-    if (!changingTheme && dark !== document.documentElement.classList.contains('shop-night'))
-      revealTheme(control, dark)
+    if (!changingTheme) revealTheme(control, !document.documentElement.classList.contains('shop-night'))
   }
 let labelRequest = 0
 async function updateAccountLink() {

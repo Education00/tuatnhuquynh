@@ -50,24 +50,15 @@
     <link rel="preconnect" href="https://payment.huuanh.shop" />
     <link href="/assets/css/storefront.css?v=modapps1" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/css/checkout.css?v=ha-2" />
-    <script type="module" src="/assets/js/navigation.js?v=mainaccount1"></script>
+    <script type="module" src="/assets/js/navigation.js?v=menu2"></script>
     <script type="module" src="/assets/js/storefront.js?v=mainaccount1"></script>
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
     <link rel="stylesheet" href="/assets/css/hero-season.css?v=brand1" />
     <script defer src="/assets/js/hero-season.js"></script>
     <link rel="stylesheet" href="/assets/css/home-holiday.css" />
-    <link rel="stylesheet" href="/assets/css/shop-nav.css?v=receive1" />
-    <link rel="stylesheet" href="/assets/css/home-night.css?v=ha-2" />
+    <link rel="stylesheet" href="/assets/css/shop-nav.css?v=menu2" />
+    <link rel="stylesheet" href="/assets/css/home-night.css?v=menu2" />
     <link rel="stylesheet" href="/assets/css/mod-dialog.css?v=history1" />
-    <style>
-      /* Prevent the storefront's global amber focus outline on this one control. */
-      #shop-toggle:focus { outline: none; }
-      #shop-toggle:focus-visible .shop-menu-glyph {
-        outline: 2px dashed currentColor;
-        outline-offset: 4px;
-        border-radius: 2px;
-      }
-    </style>
   </head>
   <body class="min-h-svh antialiased">
     <div aria-hidden="true" id="opening-screen">
@@ -109,7 +100,7 @@
             </button>
           </nav>
         </header>
-        <dialog id="shop-menu" class="shop-menu-motion claude-popover" aria-label="Menu">
+        <dialog id="shop-menu" aria-label="Menu">
           <nav aria-label="Danh mục" tabindex="-1" autofocus>
             <h2>Dịch vụ Locket</h2>
             <a href="/"
@@ -146,7 +137,7 @@
               ><svg aria-hidden="true" class="nav-icon"><use href="/assets/menu-icons.svg#at-sign"></use></svg
               >Tra cứu tài khoản</a
             ><a href="/tuy-chinh/"
-              ><svg aria-hidden="true" class="nav-icon nav-icon-unclipped">
+              ><svg aria-hidden="true" class="nav-icon">
                 <use href="/assets/menu-icons.svg#sparkles"></use></svg
               >Thư viện khung viền</a
             >

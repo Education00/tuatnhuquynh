@@ -13,9 +13,9 @@
     <link rel="canonical" href="https://www.huuanh.shop/gioi-thieu/" />
     <link href="/assets/css/storefront.css" rel="stylesheet" />
     <link href="/assets/css/secondary-holiday.css" rel="stylesheet" />
-    <script type="module" src="/assets/js/navigation.js?v=mainaccount1"></script>
+    <script type="module" src="/assets/js/navigation.js?v=menu2"></script>
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
-    <link rel="stylesheet" href="/assets/css/shop-nav.css?v=receive1" />
+    <link rel="stylesheet" href="/assets/css/shop-nav.css?v=menu2" />
   </head>
   <body class="min-h-svh antialiased holiday-secondary">
     <div class="landing-scope">
@@ -28,7 +28,6 @@
             <div class="shop-desktop-links">
               <a class="shop-wide" href="/install-guide/">Hướng dẫn</a
               ><a class="shop-wide" href="/#pricing">Bảng giá</a
-              ><a class="shop-wide" href="/#reviews">Đánh giá</a
               ><a class="shop-wide" href="/tuy-chinh/">Khung viền</a>
             </div>
             <a class="shop-buy shop-receive" href="/?plan=trial#pricing">Nhận Gold</a>
@@ -42,20 +41,12 @@
               aria-controls="shop-menu"
               aria-label="Mở menu"
             >
-              <svg aria-hidden="true" class="nav-icon"><use href="/assets/menu-icons.svg#menu"></use></svg>
+              <span class="shop-menu-glyph" aria-hidden="true"><span></span><span></span><span></span></span>
             </button>
           </nav>
         </header>
-        <dialog id="shop-menu" aria-labelledby="shop-menu-title">
-          <div class="menu-head">
-            <img src="/assets/logos/flat-yellow.webp" width="36" height="36" alt="" /><strong
-              id="shop-menu-title"
-              >Menu</strong
-            ><button type="button" data-dismiss aria-label="Đóng menu" autofocus>
-              <svg aria-hidden="true" class="nav-icon"><use href="/assets/menu-icons.svg#x"></use></svg>
-            </button>
-          </div>
-          <nav aria-label="Danh mục">
+        <dialog id="shop-menu" aria-label="Menu">
+          <nav aria-label="Danh mục" tabindex="-1" autofocus>
             <h2>Dịch vụ Locket</h2>
             <a href="/"
               ><svg aria-hidden="true" class="nav-icon"><use href="/assets/menu-icons.svg#house"></use></svg
@@ -100,34 +91,12 @@
               ><svg aria-hidden="true" class="nav-icon">
                 <use href="/assets/menu-icons.svg#circle-question-mark"></use></svg
               >Giới thiệu</a
-            ><a href="/#reviews"
-              ><svg aria-hidden="true" class="nav-icon">
-                <use href="/assets/menu-icons.svg#message-square-quote"></use></svg
-              >Đánh giá</a
             ><a href="https://zalo.me/0369587039"
               ><svg aria-hidden="true" class="nav-icon">
                 <use href="/assets/menu-icons.svg#shield-check"></use></svg
               >Hỗ trợ qua Zalo</a
             >
           </nav>
-          <div class="menu-foot">
-            <div class="menu-appearance">
-              <span>Giao diện</span>
-              <div class="menu-modes" role="group" aria-label="Giao diện">
-                <button type="button" data-mode="light" aria-label="Giao diện sáng">
-                  <svg aria-hidden="true" class="nav-icon"><use href="/assets/menu-icons.svg#sun"></use></svg
-                  >Sáng</button
-                ><button type="button" data-mode="dark" aria-label="Giao diện tối">
-                  <svg aria-hidden="true" class="nav-icon"><use href="/assets/menu-icons.svg#moon"></use></svg
-                  >Tối
-                </button>
-              </div>
-            </div>
-            <a class="shop-buy" href="/#pricing"
-              >Chọn gói Locket<svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M4 12h15m-6-6 6 6-6 6" /></svg
-            ></a>
-          </div>
         </dialog>
         <main>
           <div class="lk-sub">
