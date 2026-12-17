@@ -16,12 +16,17 @@ assert any(r["has"] == [{"type":"host","value":"account.huuanh.shop"}] and
 errors = []
 oauth = []
 approved = False
+redirect_www = False
 user = {"id": "fixture", "email": "fixture@example.invalid", "app_metadata": {"provider": "google"}}
 
 
 def route(r):
     u = urlsplit(r.request.url)
-    if u.hostname in ("www.huuanh.shop", "account.huuanh.shop"):
+    if u.hostname == "www.huuanh.shop" and redirect_www:
+        # Keep the follow-up request intercepted too (HTTP redirects bypass Playwright routes).
+        destination = r.request.url.replace(shop, 'https://huuanh.shop')
+        return r.fulfill(content_type='text/html', body='<script>location.replace(' + json.dumps(destination) + ')</script>')
+    if u.hostname in ("www.huuanh.shop", "account.huuanh.shop", "huuanh.shop"):
         f = Path(u.path.lstrip("/"))
         if f.is_dir():
             f /= "index.html"
@@ -196,6 +201,15 @@ with sync_playwright() as pw:
     p.wait_for_url(shop + "/#pricing")
     expect(p.locator("#gold-upgrade-dialog")).to_be_visible()
     expect(p.locator(".shop-receive")).to_have_text("Nhận Gold")
+    # Production redirects www to the apex. Only www is allowlisted by Supabase.
+    redirect_www = True
+    p.goto(account + '?view=orders')
+    expect(p.locator('[name=email]')).to_be_visible()
+    assert p.url == 'https://huuanh.shop/tai-khoan/?view=orders'
+    p.locator('#google').click()
+    expect(p.locator('[data-view=orders]')).to_be_visible()
+    assert p.url == 'https://huuanh.shop/tai-khoan/'
+    assert oauth[-2:] == ["redirect", "exchange"]
     assert not errors, errors
     print("PASS new/old entry, deep links, error, gated Google PKCE, profile and storefront session")
     browser.close()

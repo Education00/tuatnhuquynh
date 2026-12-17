@@ -1,4 +1,4 @@
-import { customerStorageKey } from './store-session.js'
+import { customerStorageKey, isStorefront } from './store-session.js'
 
 export const authUrl = 'https://kvhqzctzfaukormgtbov.supabase.co'
 export const publicKey = 'sb_publishable_3vAcVmxLsy0T3rFACzDzUg_zqy71KVe'
@@ -16,7 +16,7 @@ export const client = window.supabase.createClient(authUrl, publicKey, {
       : {
           flowType: 'pkce',
           storageKey: customerStorageKey,
-          detectSessionInUrl: location.origin === 'https://www.huuanh.shop' && location.pathname.startsWith('/tai-khoan/')
+          detectSessionInUrl: isStorefront() && location.pathname.startsWith('/tai-khoan/')
         }
 })
 

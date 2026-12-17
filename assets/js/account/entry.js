@@ -1,6 +1,7 @@
 import { purchasePlan } from './purchase.js'
+import { isStorefront } from './store-session.js'
 
-// Only the canonical storefront handles authentication. Old bookmarks may
+// Both storefront hosts serve accounts. Old bookmarks may
 // carry an order or a view, never forward auth codes or arbitrary redirects.
 const account = 'https://www.huuanh.shop'
 const params = new URLSearchParams(location.search)
@@ -17,8 +18,8 @@ function destination() {
   return url
 }
 
-if (location.origin === account) {
-  import('./auth.js?v=authwait1')
+if (isStorefront()) {
+  import('./auth.js?v=authwait2')
 } else {
   location.replace(destination())
 }

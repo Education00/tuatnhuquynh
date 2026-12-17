@@ -3,7 +3,8 @@ import { purchasePlan } from './purchase.js'
 import { setupDashboard } from './dashboard.js?v=history1'
 import { openGoldWallet } from './wallet.js'
 
-const callbackUrl = new URL('/tai-khoan/', location.origin).href
+// Supabase allows this exact URL. The host redirect preserves the PKCE code on the active storefront.
+const callbackUrl = 'https://www.huuanh.shop/tai-khoan/'
 let signupMode = new URLSearchParams(location.search).get('mode') === 'signup'
 const pendingKey = 'huuanh-account-challenge'
 const resetKey = 'huuanh-account-reset'
@@ -284,7 +285,7 @@ async function loadProfile(message = '', afterSignup = false) {
       return
     }
     if (purchase) {
-      location.replace('https://www.huuanh.shop/?resume=' + encodeURIComponent(purchase) + '#pricing')
+      location.replace('/?resume=' + encodeURIComponent(purchase) + '#pricing')
       return
     }
     dashboard.display(profile)

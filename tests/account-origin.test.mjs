@@ -11,9 +11,9 @@ test('wallet allows only the storefront, never accepts an unverified user', asyn
     Response, Deno: { serve: fn => { handle = fn } },
     clients: () => ({ db: { auth: { getUser: async () => ({ data: { user: null } }) } } })
   })
-  for (const host of ['www', 'account', 'adminhuuanh', 'payment', 'unknown']) {
-    const origin = 'https://' + host + '.huuanh.shop'
-    const allowed = host === 'www'
+  for (const host of ['', 'www', 'account', 'adminhuuanh', 'payment', 'unknown']) {
+    const origin = host ? 'https://' + host + '.huuanh.shop' : 'https://huuanh.shop'
+    const allowed = !host || host === 'www'
     for (const method of ['OPTIONS', 'POST']) {
       const result = await handle(new Request('https://edge.invalid', {
         method, headers: { Origin: origin, Authorization: 'Bearer fixture' }
@@ -34,8 +34,10 @@ test('customer sessions stay on the storefront without a cross-origin frame', as
       globalThis.location = { origin }
       assert.deepEqual(await storeSession(true), { signedIn: false })
     }
-    globalThis.location = { origin: 'https://www.huuanh.shop' }
-    assert.deepEqual(await storeSession(), { signedIn: true })
+    for (const origin of ['https://www.huuanh.shop', 'https://huuanh.shop']) {
+      globalThis.location = { origin }
+      assert.deepEqual(await storeSession(), { signedIn: true })
+    }
   } finally {
     Object.assign(globalThis, original)
   }

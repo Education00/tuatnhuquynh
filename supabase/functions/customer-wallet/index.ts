@@ -1,18 +1,18 @@
 import { reconcile } from '../_shared/reconcile.ts'
 import { clients } from '../_shared/clients.ts'
 
-const store = 'https://www.huuanh.shop'
+const stores = new Set(['https://www.huuanh.shop', 'https://huuanh.shop'])
 const baseHeaders = {
   Vary: 'Origin',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Cache-Control': 'no-store'
 }
-const destination = store + '/tai-khoan/?walletOrder='
 
 Deno.serve(async (req) => {
   const origin = req.headers.get('Origin')
-  if (origin !== store) return new Response(null, { status: 403, headers: baseHeaders })
+  if (!origin || !stores.has(origin)) return new Response(null, { status: 403, headers: baseHeaders })
+  const destination = origin + '/tai-khoan/?walletOrder='
   const headers = { ...baseHeaders, 'Access-Control-Allow-Origin': origin }
   const reply = (body: unknown, status = 200) => Response.json(body, { headers, status })
   if (req.method === 'OPTIONS') return new Response(null, { headers })

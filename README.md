@@ -49,8 +49,8 @@ Kiểm thử trình duyệt dùng bản SDK cục bộ và mô phỏng toàn b�
 ## Phiên Ha Account
 
 - Tài khoản, đăng nhập Google, ví và lịch sử đơn dùng chung `https://www.huuanh.shop/tai-khoan/`. Địa chỉ cũ chuyển về trang chính. Liên kết cũ đến trang tài khoản chỉ giữ lựa chọn đăng ký, gói mua, ví, đơn hàng và tham chiếu thanh toán hợp lệ.
-- Trang bán hàng và tài khoản dùng chung phiên Supabase trên www. Trình duyệt lưu phiên khách vào `huuanh-shop-session` để tránh khôi phục nhầm tài khoản từ trước khi tách miền. Khách cần đăng nhập lại một lần sau khi chuyển. Quản trị viên vẫn đăng nhập riêng tại `adminhuuanh.huuanh.shop`.
-- Hàm `customer-wallet` chỉ chấp nhận yêu cầu từ www và đưa khách về trang ví sau khi nạp tiền hoặc hủy thanh toán.
+- Trang bán hàng và tài khoản dùng chung phiên Supabase trên miền đang phục vụ cửa hàng. Địa chỉ www được Supabase cho phép và chuyển hướng sang huuanh.shop kèm mã PKCE. Trình duyệt lưu phiên khách vào `huuanh-shop-session` để tránh khôi phục nhầm tài khoản từ trước khi tách miền. Khách cần đăng nhập lại một lần sau khi chuyển. Quản trị viên vẫn đăng nhập riêng tại `adminhuuanh.huuanh.shop`.
+- Hàm `customer-wallet` chỉ chấp nhận yêu cầu từ huuanh.shop và www.huuanh.shop, đưa khách về trang ví sau khi nạp tiền hoặc hủy thanh toán.
 
 ## Đơn hàng và ví
 
