@@ -1,11 +1,21 @@
 import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js'
-import { openModDialog } from './payment/mod-dialog.js?v=history2'
+import { openModDialog, modCatalog } from './payment/mod-dialog.js?v=modrules1'
 import { goldOrderApi } from './payment/gold-order-client.mjs'
 import { money as goldCurrency } from './format.js'
 import { lastLookupProfile } from './locket-lookup.js?v=upgrade1'
 
 const one = (selector) => document.querySelector(selector)
 const all = (selector) => [...document.querySelectorAll(selector)]
+one('[aria-controls="mod-plans"]')?.addEventListener('click', async () => {
+  const prices = await modCatalog()
+  for (const name of all('#mod-plans [data-plan]')) {
+    const amount = prices.get(name.dataset.plan)
+    if (amount == null) continue
+    const price = name.closest('.plan').querySelector('.price')
+    price.textContent = goldCurrency(amount)
+    price.setAttribute('aria-label', amount + ' đồng')
+  }
+})
 const modBundle = one('#mod-bundle-template')
 if (modBundle) {
   for (const features of all('#mod-plans .mod-features')) {

@@ -78,12 +78,36 @@ export async function accountMod(key, send = fetch) {
   }
 }
 
-export async function historyMod(key, limit = 50, send = fetch) {
+async function historyRows(key, limit, send) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw Error('invalid_limit')
   const data = await request('history?limit=' + limit, key, null, send)
   const rows = data.history ?? data.items ?? data.orders ?? data
   if (!Array.isArray(rows)) throw Error('invalid_history')
-  return rows.slice(0, limit).map(row => ({
+  return rows.slice(0, limit)
+}
+
+// Match older trials to the same display reference as owner_admin_op. Never
+// send raw provider IDs, DNS links or any other receipt data to the browser.
+export async function trialHandles(key, trials, send = fetch) {
+  const missing = new Set(trials.filter(t => !t.locket_handle).map(t => t.order_code))
+  if (!missing.size) return {}
+  const handles = new Map()
+  for (const row of await historyRows(key, 200, send)) {
+    if (!(row.is_trial === true || (row.is_trial == null && integer(row.cost_vnd) === 0)) ||
+        typeof row.uid !== 'string' || !/^[a-z0-9_-]{1,128}$/i.test(row.uid) ||
+        typeof row.username !== 'string' || !/^@?[a-z0-9_.-]{1,64}$/i.test(row.username)) continue
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(row.uid))
+    const ref = 'TR-' + Array.from(new Uint8Array(hash, 0, 6), b => b.toString(16).padStart(2, '0')).join('').toUpperCase()
+    if (!missing.has(ref)) continue
+    const handle = row.username.replace(/^@/, '')
+    if (!handles.has(ref)) handles.set(ref, handle)
+    else if (handles.get(ref) !== handle) handles.set(ref, null)
+  }
+  return Object.fromEntries([...handles].filter(([, handle]) => handle))
+}
+
+export async function historyMod(key, limit = 50, send = fetch) {
+  return (await historyRows(key, limit, send)).map(row => ({
     username: typeof row.username === 'string' && /^@?[a-z0-9_.-]{1,64}$/i.test(row.username) ? row.username : null,
     plan: typeof row.package_name === 'string' ? row.package_name.slice(0, 100) : null,
     cost: integer(row.cost_vnd), status: typeof row.status === 'string' ? row.status.slice(0, 40) : null,

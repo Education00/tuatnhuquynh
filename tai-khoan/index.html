@@ -9,11 +9,11 @@
     <link rel="icon" type="image/webp" href="/assets/logos/flat-yellow.webp" />
     <link rel="stylesheet" href="/assets/css/account.css?v=authflow1" />
     <link rel="stylesheet" href="/assets/css/dashboard.css?v=authwait1" />
-    <link rel="modulepreload" href="/assets/js/account/auth.js?v=signin1" />
+    <link rel="modulepreload" href="/assets/js/account/auth.js?v=recovery2" />
     <script defer src="/assets/vendor/supabase-js-2.120.0.js"></script>
-    <script type="module" src="/assets/js/account/entry.js?v=signin1"></script>
+    <script type="module" src="/assets/js/account/entry.js?v=recovery2"></script>
     <link rel="stylesheet" href="/assets/css/owner-admin.css" />
-    <link rel="stylesheet" href="/assets/css/account-entry.css?v=authflow1" />
+    <link rel="stylesheet" href="/assets/css/account-entry.css?v=recovery2" />
   </head>
   <body data-account-stage="loading" data-dashboard-view="home">
     <header>
@@ -293,6 +293,12 @@
               autocomplete="new-password"
               required
           /></label>
+          <label id="reset-mfa" hidden>
+            Mã từ ứng dụng xác thực
+            <input name="totp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
+              placeholder="6 chữ số" autocomplete="one-time-code" required disabled />
+            <small>Nhập mã hiện tại trong ứng dụng xác thực đã liên kết với tài khoản.</small>
+          </label>
           <button class="primary">Lưu mật khẩu mới</button>
         </form>
         <section data-pane="signup-success" hidden>

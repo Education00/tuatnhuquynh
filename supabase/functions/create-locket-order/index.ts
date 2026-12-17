@@ -25,6 +25,19 @@ Deno.serve(async (req) => {
   const byToken = action === 'read' || action === 'resolve'
   const trial = action === 'trial' || action === 'trial_receipt'
   const wallet = action === 'wallet'
+  if (action === 'catalog') {
+    const db = shopDatabase()
+    try {
+      const plans = await Promise.all([...modPlans.keys()].map(async plan => {
+        const { data, error } = await db.rpc('mod_price_quote', { p_plan: plan, p_coupon: null, p_owner: null })
+        if (error || !data || data.error) throw Error('price_unavailable')
+        return { plan, amount: data.amount, discountAmount: data.discountAmount }
+      }))
+      return reply({ plans })
+    } catch {
+      return reply({ error: 'price_unavailable' }, 503)
+    }
+  }
   const quote = action === 'quote'
   const creating = wallet || action === 'begin' || action === 'create'
   const promo = typeof body?.promo === 'string' ? body.promo.trim().toUpperCase() || null : null
@@ -68,7 +81,7 @@ Deno.serve(async (req) => {
     const owner = creating ? await buyerId(req, c.db) : null
     if (creating && (!owner || (wallet && owner !== body.expectedOwner))) return reply({ error: 'session_expired' }, 401)
     const table = c.db.from('locket_orders')
-    if (creating && (!Number.isSafeInteger(body.expectedAmount) || (body.expectedAmount < 2000 && (body.expectedAmount !== 0 || action !== 'begin' || !promo)) ||
+    if (creating && (!Number.isSafeInteger(body.expectedAmount) || (body.expectedAmount < 2000 && (body.expectedAmount !== 0 || action !== 'begin')) ||
         body.expectedAmount > modPlans.get(body.plan)!.price))
       return reply({ error: 'price_changed' }, 409)
     const find = () =>
@@ -93,8 +106,8 @@ Deno.serve(async (req) => {
     if (!byToken && (o.plan !== body.plan || o.locket_handle !== body.handle))
       return reply({ error: 'order_conflict' }, 409)
     if (creating && (o.user_id !== owner || Boolean(o.wallet_paid_at) !== wallet ||
-        (o.coupon_code ?? null) !== promo || (o.mod_state && o.amount !== body.expectedAmount))) return reply({ error: 'order_conflict' }, 409)
-    if (o.amount === 0 && (!o.paid_at || !o.coupon_code || o.wallet_paid_at || o.payment_link_id))
+        (o.promo_requested ?? o.coupon_code ?? null) !== promo || (o.mod_state && o.amount !== body.expectedAmount))) return reply({ error: 'order_conflict' }, 409)
+    if (o.amount === 0 && (!o.paid_at || (!o.coupon_code && o.plan_discount_percent !== 100) || o.wallet_paid_at || o.payment_link_id))
       return reply({ error: 'order_conflict' }, 409)
     if (wallet || action === 'begin') return reply({ orderCode: o.order_code, checkoutPath: '/o/' + o.checkout_token })
     const summary = { orderCode: o.order_code, amount: o.amount, plan: o.plan, handle: o.locket_handle,

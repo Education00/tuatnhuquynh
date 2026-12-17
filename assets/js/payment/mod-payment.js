@@ -2,7 +2,7 @@ import { requireBuyer } from '../account/purchase.js'
 import { money } from '../format.js'
 import { checkoutSkeleton } from '../loading.js'
 import { orderApi, checkoutTokenPattern, paymentOrigin } from './mod-client.js?v=modwallet1'
-import { openCheckout } from './mod-checkout.js?v=history2'
+import { openCheckout } from './mod-checkout.js?v=modrules1'
 import { paymentPlans } from './mod-plans.js'
 
 const chosenPlan = new URLSearchParams(location.search).get('plan')

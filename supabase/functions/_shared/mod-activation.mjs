@@ -19,7 +19,12 @@ export async function activateMod(order, key, send = fetch) {
     throw Error('invalid_order')
   const plan = modPlans.get(order.plan)
   const discount = order.discount_amount ?? 0
-  if (!plan || !Number.isSafeInteger(discount) || discount < 0 || Boolean(order.coupon_code) !== (discount > 0) ||
+  const rate = order.plan_discount_percent
+  if (rate != null && (!plan || order.coupon_code || !Number.isInteger(rate) || rate < 1 || rate > 100 ||
+      discount !== (rate === 100 ? plan.price : Math.min(plan.price - 2000, Math.floor(plan.price * rate / 100)))))
+    throw Error('invalid_plan')
+  if (!plan || !Number.isSafeInteger(discount) || discount < 0 ||
+      Boolean(order.coupon_code || rate) !== (discount > 0) ||
       (order.amount !== 0 && order.amount < 2000) || order.amount !== plan.price - discount) throw Error('invalid_plan')
   const profile = await lookupMod(order.locket_handle, key, send)
   if (profile.uid !== order.mod_uid) throw Error('target_changed')
@@ -33,7 +38,7 @@ export async function fulfillMod(db, code, key = modKey(), send = fetch) {
   const orders = () => db.from('locket_orders')
   const claim = await orders().update({ mod_state: 'sending', mod_started_at: new Date().toISOString() })
     .eq('order_code', code).eq('mod_state', 'queued').not('paid_at', 'is', null)
-    .select('plan,locket_handle,paid_at,mod_uid,amount,discount_amount,coupon_code,order_code').maybeSingle()
+    .select('plan,locket_handle,paid_at,mod_uid,amount,discount_amount,coupon_code,plan_discount_percent,order_code').maybeSingle()
   if (claim.error) throw claim.error
   if (!claim.data) return
   let links = null
@@ -76,7 +81,7 @@ export async function trialMod(db, trialToken, handle, key, send = fetch, readOn
     if (!links) {
       if (!active || Date.parse(profile.expiresAt) > end + 60000) return denied
       links = await recoverMod(profile, key, send, end + 60000)
-      const saved = await trials().update({ links, expires_at: profile.expiresAt })
+      const saved = await trials().update({ links, expires_at: profile.expiresAt, locket_handle: profile.username })
         .eq('uid', profile.uid).is('links', null)
       if (saved.error) throw saved.error
     }
@@ -94,7 +99,7 @@ export async function trialMod(db, trialToken, handle, key, send = fetch, readOn
   }
   if (readOnly) return existing()
   const save = async links => {
-    const saved = await trials().update({ links }).eq('uid', profile.uid).eq('trial_token', trialToken)
+    const saved = await trials().update({ links, locket_handle: profile.username }).eq('uid', profile.uid).eq('trial_token', trialToken)
     if (saved.error) throw saved.error
   }
   if (active && profile.trialEligible === false) {
@@ -121,7 +126,7 @@ export async function trialMod(db, trialToken, handle, key, send = fetch, readOn
     return { links, expiresAt: profile.expiresAt, source, issue }
   }
   if (active || profile.trialEligible !== true) return existing()
-  const claim = await trials().insert({ uid: profile.uid, trial_token: trialToken, receipt_account_id: accountId })
+  const claim = await trials().insert({ uid: profile.uid, locket_handle: profile.username, trial_token: trialToken, receipt_account_id: accountId })
   if (claim.error?.code === '23505') return existing()
   if (claim.error) throw claim.error
   const links = await issueMod(profile, 'trial', key, send, 'Thu 3 ngay')

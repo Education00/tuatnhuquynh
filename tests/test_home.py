@@ -210,7 +210,35 @@ with sync_playwright() as pw:
     p.evaluate("localStorage.setItem('huuanh-shop-session-code-verifier', JSON.stringify('fixture/recovery'))")
     p.goto(shop + "/tai-khoan/?code=fixture")
     expect(p.locator('[data-pane=reset]')).to_be_visible()
-    assert p.url == shop + "/tai-khoan/" and oauth == ["exchange"]
+    assert p.url.startswith(account + "#reset=") and oauth == ["exchange"]
+    reset_url = p.url
+    copy = context.new_page()
+    copy.route("**/*", route)
+    copy.goto(reset_url)
+    expect(copy.locator('[data-pane=email]')).to_be_visible()
+    expect(copy.locator('[data-pane=reset]')).to_be_hidden()
+    copy.close()
+    p.reload()
+    expect(p.locator('[data-pane=reset]')).to_be_visible()
+    p.evaluate("location.hash = 'reset=tampered'")
+    p.reload()
+    expect(p.locator('[data-pane=email]')).to_be_visible()
+    expect(p.locator('[data-pane=reset]')).to_be_hidden()
+    assert p.url == account
+    p.evaluate("localStorage.setItem('huuanh-shop-session-code-verifier', JSON.stringify('fixture/recovery'))")
+    p.goto(account + "?code=fixture")
+    expect(p.locator('[data-pane=reset]')).to_be_visible()
+    assert p.url != reset_url
+    p.evaluate("""() => {
+        const key = 'huuanh-account-reset'
+        const state = JSON.parse(sessionStorage.getItem(key))
+        state.expires = Date.now() - 1
+        sessionStorage.setItem(key, JSON.stringify(state))
+    }""")
+    p.reload()
+    expect(p.locator('#status')).to_contain_text('hết hạn')
+    expect(p.locator('[data-pane=reset]')).to_be_hidden()
+    assert p.url == account
     oauth.clear()
     p.evaluate("localStorage.removeItem('huuanh-shop-session')")
     p.goto(shop + "/")  # Leave the recovery document before opening a fragment on the same host.

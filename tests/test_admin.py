@@ -23,7 +23,7 @@ orders = [{'plan':'gold-'+str(x), 'amount':x*10000, 'order_code':12345+i,
            'created_at':now, 'paid_at':now if i%3 else None}
           for i,x in enumerate([3,1,1,6,12,1,3,1,1,6,1])]
 trials = [{'order_code':'TR-123ABC', 'plan':'trial', 'amount':0, 'created_at':'2026-12-13T05:45:00Z',
-           'issued':True, 'expires_at':'2099-12-16T05:45:00Z', 'ha_account':'@tester'},
+           'issued':True, 'expires_at':'2099-12-16T05:45:00Z', 'ha_account':'@tester','locket_handle':'trial_real'},
           {'order_code':'TR-XYZ', 'plan':'trial', 'amount':0, 'created_at':now,
            'issued':True, 'expires_at':'2001-12-13T05:45:00Z'},
           {'order_code':'TR-000', 'plan':'trial', 'amount':0, 'created_at':now, 'issued':False}]
@@ -67,6 +67,8 @@ def fixture(route):
         if body['action'] == 'admin_mod_account':
             return route.fulfill(json={'balance':0, 'automatic':True},headers=headers)
         assert body['action'] == 'admin_mod_history'
+        if body.get('trialHandles'):
+            return route.fulfill(json={'handles':{'TR-XYZ':'legacy_handle'}},headers=headers)
         return route.fulfill(json={'rows':[{'username':'@sample','cost':0}]},headers=headers)
     if key == 'owner-admin':
         assert set(req.headers) & {'x-supabase-api-version'} == set()
@@ -80,6 +82,9 @@ def fixture(route):
         if action == 'admin_mod_connection':
             assert write and body == {'action': action}
             return route.fulfill(json={'connection':connection, 'private':'DO_NOT_RENDER'}, headers=headers)
+        if action == 'admin_set_discount':
+            assert write and body == {'action':action,'plan':'year','percent':20,'enabled':True}
+            return route.fulfill(json=body, headers=headers)
         assert action in ('admin_snapshot','admin_users','admin_pricing'), action
         if action == 'admin_users':
             directory = [{'email':f'member{i}@example.invalid', 'username':f'member{i}',
@@ -199,6 +204,9 @@ with sync_playwright() as pw:
         expect(page.locator('tbody tr').first).to_contain_text('0 ₫')
         expect(page.locator('tbody tr').nth(1)).to_contain_text('Đã hết hạn')
         expect(page.locator('tbody tr').last).to_contain_text('Chưa xác nhận')
+        page.fill('[type=search]', '@trial_REAL')
+        expect(page.locator('tbody tr')).to_have_count(1)
+        expect(page.locator('td[data-label="Username Locket"]')).to_have_text('@trial_real')
         page.fill('[type=search]', 'tr-123')
         expect(page.locator('tbody tr')).to_have_count(1)
         page.fill('[type=search]', 'TeSTer')
@@ -210,6 +218,8 @@ with sync_playwright() as pw:
         click('Đã trả')
         expect(page.locator('tbody tr')).to_have_count(8)
         expect(page.locator('tbody')).to_contain_text('Mod 1 tháng')
+        page.fill('[type=search]','@locket_test')
+        expect(page.locator('td[data-label="Username Locket"]')).to_have_text('@locket_test')
         page.fill('[type=search]','99999')
         expect(page.locator('.ha-admin-empty')).to_be_visible()
         fits()
@@ -237,7 +247,8 @@ with sync_playwright() as pw:
         expect(page.get_by_text('Kiểm tra và xác nhận')).to_be_disabled()
         fits()
         click('Ưu đãi')
-        expect(page.get_by_text('Lưu giảm giá').first).to_be_disabled()
+        expect(page.locator('.ha-admin-rule')).to_have_count(9)
+        expect(page.get_by_text('Lưu giảm giá').last).to_be_disabled()
         click('Mã ưu đãi')
         expect(page.get_by_text('Tạo mã',exact=True)).to_be_disabled()
         expect(page.locator('.ha-admin-coupon-form option[value="mod"]')).to_have_text('Tất cả gói Mod trả phí')
@@ -250,6 +261,8 @@ with sync_playwright() as pw:
     write = True
     click('Làm mới')
     expect(page.locator('.ha-admin-notice')).to_contain_text('Có quyền cập nhật')
+    click('Đơn hàng')
+    expect(page.locator('.ha-order-table')).to_contain_text('@legacy_handle')
     click('Ưu đãi')
     discount = page.locator('.ha-admin-rule input[type=number]').first
     discount.fill('100')
@@ -258,6 +271,12 @@ with sync_playwright() as pw:
     page.get_by_text('Lưu giảm giá').first.click()
     expect(page.get_by_text('miễn phí cho mọi khách',exact=False)).to_be_visible()
     click('Hủy')
+    rule = page.locator('.ha-admin-rule').filter(has_text='Mod 1 năm')
+    rule.locator('input[type=number]').fill('20')
+    rule.locator('input[type=checkbox]').check()
+    rule.locator('button').click()
+    page.locator('dialog').get_by_role('button',name='Lưu giảm giá').click()
+    expect(rule).to_contain_text('Đã lưu bản nháp')
     click('Mã ưu đãi')
     pct = page.locator('.ha-admin-coupon-form input[type=number]').first
     pct.fill('101')

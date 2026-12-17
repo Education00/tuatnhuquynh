@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
 import { ownerAllowed, verifiedSessionId } from '../owner-admin/gates.mjs'
-import { accountMod, historyMod, lookupMod, modKey, providerKey } from '../_shared/manhlocket.mjs'
+import { accountMod, historyMod, trialHandles, lookupMod, modKey, providerKey } from '../_shared/manhlocket.mjs'
 
 const admin = 'https://adminhuuanh.huuanh.shop'
 const origins = new Set([admin, 'https://www.huuanh.shop', 'https://huuanh.shop'])
@@ -46,6 +46,7 @@ Deno.serve(async req => {
     if (gate.error || gate.data?.error || gate.data?.capabilities?.write !== true) return reply({}, 403)
     if (!key) return reply({ issue: 'missing' })
     if (body.action === 'admin_mod_account') return reply({ ...await accountMod(key), automatic: Boolean(modKey()) })
+    if (body.trialHandles === true) return reply({ handles: await trialHandles(key, gate.data.trials ?? []) })
     return reply({ rows: await historyMod(key, body.limit) })
   } catch {
     return reply({ error: 'provider_unavailable' }, 503)

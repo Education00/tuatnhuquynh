@@ -14,7 +14,7 @@ begin
  values(actor,'owner@example.invalid',now(),'{"role":"admin","owner_console":true}');
  insert into auth.sessions(id,user_id) values(sid,actor);
  insert into auth.users(id,email,created_at) select gen_random_uuid(),i||'@example.invalid',now()-i*interval '1 hour' from generate_series(1,20) i;
- insert into auth.users(id,email,created_at) values(member,'tester@example.invalid',now());
+ insert into auth.users(id,email,created_at) values(member,'tester@example.invalid',now()+interval '1 second');
  insert into public.customer_accounts(user_id,display_name,username) values(member,'Test Member','test_user');
  update auth.users set deleted_at=now() where email='2@example.invalid';
  assert not has_function_privilege('authenticated','public.owner_admin_op(uuid,text,jsonb,uuid)','execute');
@@ -25,9 +25,13 @@ begin
  values ('secret-uid',gen_random_uuid(),member,now(),'{"dns_install_url":"secret-link"}',now()+interval '1 hour'),
  ('expired',gen_random_uuid(),null,now()-interval '5 days','{}',null),
  ('unconfirmed',gen_random_uuid(),null,now()-interval '6 days',null,null);
+ update public.mod_trials set locket_handle='real_locket' where uid='secret-uid';
+ assert public.owner_admin_op(actor,'admin_set_discount','{"plan":"month","percent":25,"enabled":true}',sid)->>'percent'='25';
+ assert public.owner_admin_op(actor,'admin_set_discount','{"plan":"trial","percent":30,"enabled":true}',sid)->>'error'='invalid_rule';
  assert public.owner_admin_op(actor,'admin_snapshot','{}',gen_random_uuid())->>'error'='forbidden';
  page:=public.owner_admin_op(actor,'admin_snapshot','{}',sid);
  assert jsonb_array_length(page->'trials')=3 and page->'orders'='[]'::jsonb;
+ assert page#>>'{trials,0,locket_handle}'='real_locket';
  assert page#>>'{trials,0,ha_account}'='@test_user' and page#>>'{trials,0,order_code}' like 'TR-%';
  assert page#>>'{trials,0,amount}'='0' and page#>>'{trials,0,issued}'='true';
  assert (page#>>'{trials,0,expires_at}')::timestamptz=now()+interval '1 hour';

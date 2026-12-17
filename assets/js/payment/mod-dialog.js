@@ -5,6 +5,25 @@ import { lookupLocketProfile } from '../locket-lookup.js?v=upgrade1'
 import { paymentPlans } from './mod-plans.js'
 import { orderApi, trialSession, checkoutTokenPattern, paymentOrigin } from './mod-client.js?v=modwallet1'
 
+// Share only anonymous list prices. The checkout always requests its own quote.
+let catalog
+export function modCatalog() {
+  if (!catalog || performance.now() - catalog.at > 60000) {
+    const prices = orderApi({ action: 'catalog' }).then(({ plans }) => {
+      const amounts = new Map()
+      for (const { plan, amount, discountAmount } of plans) {
+        const base = paymentPlans.get(plan)?.[1]
+        if (base && Number.isSafeInteger(amount) && (amount === 0 || amount >= 2000) &&
+            Number.isSafeInteger(discountAmount) && discountAmount >= 0 && amount + discountAmount === base)
+          amounts.set(plan, amount)
+      }
+      return amounts
+    }).catch(() => new Map())
+    catalog = { at: performance.now(), prices }
+  }
+  return catalog.prices
+}
+
 const day = new Intl.DateTimeFormat('vi-VN', {timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric'})
 function el(tag, cls, text) {
   const item = document.createElement(tag)
@@ -87,7 +106,9 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
         plan = id
         confirmProfile(profile)
       }, 'md-option')
-      option.append(el('span', '', label), el('strong', '', money(price)))
+      const total = el('strong', '', money(price))
+      option.append(el('span', '', label), total)
+      modCatalog().then(prices => { if (prices.has(id)) total.textContent = money(prices.get(id)) })
       list.append(option)
     }
     card.append(list, button('Đổi tài khoản', () => {
@@ -127,12 +148,18 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     function render() {
       const active = pricing?.promo && value() === pricing.promo
       apply.textContent = active ? 'Gỡ mã' : 'Áp dụng'
-      note.textContent = active ? 'Đã giảm ' + money(pricing.discountAmount) + ' · Còn ' + money(pricing.amount) : ''
-      label.textContent = active ? 'Mã ' + pricing.promo + ' · Giảm ' + money(pricing.discountAmount) : '+ Bạn có mã giảm giá?'
+      const automatic = pricing?.applied === 'plan'
+      note.textContent = automatic && active ? 'Ưu đãi theo gói có lợi hơn hoặc bằng mã này. Mã chưa bị trừ lượt.' :
+        active ? 'Đã giảm ' + money(pricing.discountAmount) + ' · Còn ' + money(pricing.amount) : ''
+      label.textContent = automatic ? 'Giảm theo gói ' + money(pricing.discountAmount) + ' · Mã ưu đãi' :
+        active ? 'Mã ' + pricing.promo + ' · Giảm ' + money(pricing.discountAmount) : '+ Bạn có mã giảm giá?'
     }
     function edited() {
       status.textContent = ''
-      if (pricing?.promo) pricing = { ...pricing, promo: null, amount, discountAmount: 0 }
+      if (pricing?.promo) {
+        const saved = pricing.planDiscountAmount ?? 0
+        pricing = { ...pricing, promo: null, amount: amount - saved, discountAmount: saved, applied: saved ? 'plan' : 'none' }
+      }
       render()
       changed()
     }
@@ -153,7 +180,11 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
         const q = await orderApi({ action: 'quote', plan, promo })
         if (!field.isConnected) return
         if (!Number.isSafeInteger(q.amount) || (q.amount !== 0 && q.amount < 2000) || q.amount + q.discountAmount !== amount ||
-            q.promo !== promo || Boolean(promo) !== (q.discountAmount > 0)) throw Error()
+            q.promo !== promo || !Number.isSafeInteger(q.discountAmount) || q.discountAmount < 0 ||
+            !Number.isSafeInteger(q.planDiscountAmount ?? 0) || (q.planDiscountAmount ?? 0) < 0 ||
+            (q.planDiscountAmount ?? 0) > q.discountAmount ||
+            (q.applied === 'plan' ? q.planDiscountAmount !== q.discountAmount || !q.discountAmount :
+              Boolean(promo) !== (q.discountAmount > 0))) throw Error()
         pricing = q
         code.value = promo || ''
         render()
@@ -209,6 +240,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     if (coupon) form.append(coupon.field)
     form.append(status, check)
     card.append(el('p', 'md-hint', 'Mở app Locket > Trang cá nhân > Chia sẻ liên kết rồi dán vào đây.'), form)
+    if (coupon && !pricing) void coupon.refresh(true)
     form.onsubmit = async event => {
       event.preventDefault()
       if (check.disabled) return

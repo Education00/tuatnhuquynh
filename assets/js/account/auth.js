@@ -180,6 +180,10 @@ function explain(error) {
     email_not_confirmed: 'Bạn cần xác minh email bằng OTP.',
     email_address_not_authorized: 'Dịch vụ gửi email chưa cho phép gửi đến địa chỉ này.',
     provider_disabled: 'Đăng nhập Google chưa được bật.',
+    insufficient_aal: 'Cần xác minh hai bước. Hãy tải lại trang và nhập mã từ ứng dụng xác thực.',
+    mfa_verification_failed: 'Mã xác thực chưa đúng. Hãy nhập mã mới nhất trong ứng dụng xác thực.',
+    mfa_challenge_expired: 'Mã đã hết hạn. Hãy nhập mã mới nhất trong ứng dụng xác thực.',
+    session_expired: 'Phiên đăng nhập đã hết hạn. Vui lòng xác minh lại bằng email.',
     reauthentication_needed: 'Phiên xác minh đã cũ. Hãy đăng nhập lại bằng OTP.'
   }
   if (error.code === '23505') return 'Tên người dùng đã được sử dụng. Vui lòng chọn tên khác.'
@@ -258,12 +262,58 @@ async function sendCode(kind, signup = false) {
   sessionStorage.setItem(pendingKey, JSON.stringify(challenge))
   show('otp', 'Đã gửi yêu cầu xác minh. Hãy kiểm tra hộp thư và thư rác.')
 }
+// A fragment identifies this tab's recovery flow. It never grants access.
+// Supabase verifies the session, MFA level and password change on the server.
+const resetForm = $('[data-pane="reset"]')
+let recoverySession
+let resetTimer
+function clearReset() {
+  clearTimeout(resetTimer)
+  recoverySession = null
+  sessionStorage.removeItem(resetKey)
+  resetForm.reset()
+  if (location.hash.startsWith('#reset=')) history.replaceState(null, '', location.pathname)
+}
+async function sessionFingerprint(session) {
+  const bytes = new TextEncoder().encode(session.access_token)
+  return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))))
+}
+async function openRecovery(session) {
+  const id = crypto.randomUUID()
+  const fingerprint = await sessionFingerprint(session)
+  const expires = Date.now() + 10 * 60000
+  sessionStorage.setItem(resetKey, JSON.stringify({ id, fingerprint, expires }))
+  history.replaceState(null, '', location.pathname + '#reset=' + id)
+}
+async function validRecovery() {
+  let flow
+  try { flow = JSON.parse(sessionStorage.getItem(resetKey)) } catch { return false }
+  if (!flow?.id || location.hash !== '#reset=' + flow.id || !(flow.expires > Date.now())) return false
+  const { session } = unwrap(await client.auth.getSession())
+  if (!session || session.user.id !== user?.id || flow.fingerprint !== await sessionFingerprint(session)) return false
+  clearTimeout(resetTimer)
+  resetTimer = setTimeout(() => { if (stage === 'reset' && !busy) expireReset() }, flow.expires - Date.now())
+  return true
+}
+function expireReset() {
+  clearReset()
+  show('email', 'Yêu cầu đặt lại mật khẩu đã hết hạn hoặc không hợp lệ. Hãy yêu cầu mã mới.')
+}
+function totpFactor() {
+  return user?.factors?.find(f => f.status === 'verified' && f.factor_type === 'totp')
+}
 async function loadProfile(message = '', afterSignup = false) {
   show('loading')
   try {
     user = unwrap(await client.auth.getUser()).user
     email = user.email
-    if (sessionStorage.getItem(resetKey) === user.id) {
+    if (recoverySession?.user.id === user.id) {
+      await openRecovery(recoverySession)
+      recoverySession = null
+    }
+    if (sessionStorage.getItem(resetKey) || location.hash.startsWith('#reset=')) {
+      if (!(await validRecovery())) return expireReset()
+      $('#reset-mfa').hidden = resetForm.elements.totp.disabled = !totpFactor()
       show('reset')
       return
     }
@@ -331,7 +381,7 @@ submit('otp', async (form) => {
     setOtpTone(error.code === 'otp_expired' || error.code === 'invalid_otp' ? 'bad' : 'idle')
     throw error
   }
-  if (recovery) sessionStorage.setItem(resetKey, data.user.id)
+  if (recovery) recoverySession = data.session
   clearChallenge()
   setOtpTone('ok')
   $('#title').textContent = 'Đã xác thực'
@@ -346,9 +396,23 @@ submit('password', async (form) => {
 })
 submit('reset', async (form) => {
   if (form.elements.password.value !== form.elements.confirm.value) throw problem('Hai mật khẩu chưa khớp.')
+  if (!(await validRecovery())) return expireReset()
+  const factor = totpFactor()
+  if (factor && !form.elements.totp.disabled) {
+    const code = form.elements.totp.value
+    form.elements.totp.value = ''
+    const verified = unwrap(await client.auth.mfa.challengeAndVerify({ factorId: factor.id, code }))
+    if (!verified?.access_token || verified.user?.id !== user.id) return expireReset()
+    // Verification rotates the token. Keep the original deadline for a password retry.
+    const flow = JSON.parse(sessionStorage.getItem(resetKey))
+    if (!flow || location.hash !== '#reset=' + flow.id || !(flow.expires > Date.now())) return expireReset()
+    flow.fingerprint = await sessionFingerprint(verified)
+    sessionStorage.setItem(resetKey, JSON.stringify(flow))
+    $('#reset-mfa').hidden = form.elements.totp.disabled = true
+  }
+  if (!(await validRecovery())) return expireReset()
   unwrap(await client.auth.updateUser({ password: form.elements.password.value }))
-  form.reset()
-  sessionStorage.removeItem(resetKey)
+  clearReset()
   await loadProfile('Đã lưu mật khẩu mới.')
 })
 async function prepareAvatar(file) {
@@ -599,9 +663,9 @@ for (const link of document.querySelectorAll('a[href="/"]'))
   })
 
 client.auth.onAuthStateChange((event, session) => {
-  if (event === 'PASSWORD_RECOVERY' && session) sessionStorage.setItem(resetKey, session.user.id)
+  if (event === 'PASSWORD_RECOVERY' && session) recoverySession = session
   if (event === 'SIGNED_OUT') {
-    sessionStorage.removeItem(resetKey)
+    clearReset()
     user = null
     document.querySelector('#ha-private-dialog')?.remove()
     document.querySelector('.ha-admin')?.haAdminClose?.()
@@ -618,13 +682,13 @@ async function init() {
     const callbackError = ['error', 'error_description', 'access_token', 'refresh_token', 'token_hash']
       .some(key => params.has(key) || fragment.has(key))
     const { session } = unwrap(await client.auth.getSession())
-    if (!session) sessionStorage.removeItem(resetKey)
+    if (!session) clearReset()
     if (params.has('code') || fragment.has('code') || callbackError) history.replaceState(null, '', location.pathname)
     if (session) {
       // A recovery challenge may be in progress while the old session is still active.
       if (
         challenge?.kind === 'recovery' &&
-        !sessionStorage.getItem(resetKey) &&
+        !recoverySession && !sessionStorage.getItem(resetKey) &&
         challenge.email === session.user.email
       ) {
         email = challenge.email

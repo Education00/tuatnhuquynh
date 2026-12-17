@@ -19,7 +19,7 @@ function destination() {
 }
 
 if (isStorefront()) {
-  import('./auth.js?v=signin1')
+  import('./auth.js?v=recovery2')
 } else {
   location.replace(destination())
 }

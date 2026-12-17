@@ -115,6 +115,7 @@ body:not([data-account-stage='profile']) :is([data-mail], #signup-success-name) 
   justify-content: center;
 }
 .ha-retry .logout-pill:is(:hover, :active) { background: var(--entry-outline); }
+#reset-mfa small { color: var(--entry-muted); font-weight: 400; }
 body[data-account-stage='setup'] > main { margin-top: 8px; }
 body[data-account-stage='setup'] .card-head { padding-bottom: 16px; }
 body[data-account-stage='setup'] .setup-photo-choice { flex-wrap: wrap; }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { activateMod, checkModOrder, fulfillMod, modFunded, trialMod } from '../supabase/functions/_shared/mod-activation.mjs'
-import { historyMod, lookupMod, issueMod, modPlans } from '../supabase/functions/_shared/manhlocket.mjs'
+import { trialHandles, historyMod, lookupMod, issueMod, modPlans } from '../supabase/functions/_shared/manhlocket.mjs'
 import { paymentPlans } from '../assets/js/payment/mod-plans.js'
 
 const order = { paid_at: '2026-12-14', plan: 'year', amount: 65000, locket_handle: 'tester',
@@ -92,6 +92,7 @@ test('trial uses free endpoint once and receipt remains private to the guest tok
   await assert.rejects(trialMod(db, null, 'tester', 'key', send))
   const run = token => trialMod(db, token, 'tester', 'key', send)
   assert.deepEqual(await run('guest-token'), { links })
+  assert.equal(trial.locket_handle,'tester')
   assert.deepEqual((await run('guest-token')).links, links)
   assert.equal((await run('other-token')).error, 'trial_unavailable')
   assert.equal(calls, 1)
@@ -241,12 +242,25 @@ test('approved active receipt recovers DNS on trial rejection without replay or 
   assert.equal(calls,1)
 })
 
-test('discounted Mod activations require the matching coupon and exact settled price', async () => {
+test('discounted Mod activations require a coupon or a matching plan discount and exact settled price', async () => {
   const paid = {...order, amount:58500, discount_amount:6500, coupon_code:'SAVE10'}
   const send = async url => Response.json(url.endsWith('/lookup') ? profile : result)
   assert.deepEqual(await activateMod(paid,'key',send),links)
   assert.deepEqual(await activateMod({...paid, amount:0, discount_amount:65000},'key',send),links)
-  for (const patch of [{coupon_code:null}, {discount_amount:1}, {amount:0,discount_amount:64999},
+  assert.deepEqual(await activateMod({...paid,coupon_code:null,plan_discount_percent:10},'key',send),links)
+  assert.deepEqual(await activateMod({...paid,coupon_code:null,plan_discount_percent:100,amount:0,discount_amount:65000},'key',send),links)
+  for (const patch of [{coupon_code:null,plan_discount_percent:15},{plan_discount_percent:10},{coupon_code:null}, {discount_amount:1}, {amount:0,discount_amount:64999},
     {amount:1,discount_amount:64999}, {amount:0,discount_amount:65000,coupon_code:null}])
     await assert.rejects(activateMod({...paid,...patch},'key',()=>assert.fail()), /invalid_plan/)
+})
+
+test('legacy trials match only verified provider IDs and unambiguous trial handles', async () => {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('UID'))
+  const order_code = 'TR-' + Buffer.from(hash).toString('hex').slice(0,12).toUpperCase()
+  const rows = [{...result, cost_vnd:0, is_trial:true}, {...result, username:'@wrong'},
+    {...result, uid:'other', cost_vnd:0, is_trial:true}]
+  const send = async () => Response.json({history:rows})
+  assert.deepEqual(await trialHandles('key',[{order_code}],send),{[order_code]:'tester'})
+  rows.push({...rows[0],username:'renamed'})
+  assert.deepEqual(await trialHandles('key',[{order_code}],send),{})
 })

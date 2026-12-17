@@ -5,11 +5,14 @@ const PLANS = [
   ['gold-6', 'Gold 6 tháng'],
   ['gold-12', 'Gold 12 tháng']
 ]
+const MOD_PLANS = [
+  ['month', 'Mod 1 tháng'], ['quarter', 'Mod 3 tháng'], ['halfYear', 'Mod 6 tháng'],
+  ['year', 'Mod 1 năm'], ['lifetime', 'Mod trọn đời']
+]
 const COUPON_PLANS = [
   ['', 'Tất cả gói Gold'], ...PLANS,
   ['mod', 'Tất cả gói Mod trả phí'],
-  ['month', 'Mod 1 tháng'], ['quarter', 'Mod 3 tháng'], ['halfYear', 'Mod 6 tháng'],
-  ['year', 'Mod 1 năm'], ['lifetime', 'Mod trọn đời']
+  ...MOD_PLANS
 ]
 const PLAN_NAMES = new Map(COUPON_PLANS)
 const number = new Intl.NumberFormat('vi-VN')
@@ -274,11 +277,13 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     if (response?.error) throw response
     return response
   }
+  let legacyHandles
   async function verifiedRefresh() {
     const result = await request('admin_snapshot', {})
     if (!Array.isArray(result?.orders) || !Array.isArray(result?.topups))
       throw new Error('admin_snapshot_failed')
     snapshot = result
+    legacyHandles = null
     loaded = new Date()
   }
   const live = (token) => !ended && token === turn
@@ -331,7 +336,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     return o.paid_at ? pill('Đã trả', 'ok') : pill('Chưa ghi nhận', 'wait')
   }
   function orderTable(rows) {
-    const labels = ['Mã đơn', 'Gói', 'Trạng thái', 'Tổng tiền', 'Tạo lúc']
+    const labels = ['Mã đơn', 'Username Locket', 'Gói', 'Trạng thái', 'Tổng tiền', 'Tạo lúc']
     const result = table(
       labels,
       rows.map((o) => {
@@ -340,10 +345,10 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
         if (trial) {
           plan.append(el('div', 'ha-admin-muted', o.ha_account ? 'Ha Account · ' + o.ha_account : 'Chưa liên kết tài khoản'))
           if (o.issued) plan.append(el('div', 'ha-admin-muted', 'Hết hạn ' + date(o.expires_at)))
-        } else if (o.locket_handle) {
-          plan.append(el('div', 'ha-admin-muted', 'Locket · @' + o.locket_handle))
         }
-        return [o.order_code, plan, orderState(o), money(o.amount), date(o.created_at)]
+        const handle = o.locket_handle ? '@' + o.locket_handle.replace(/^@/, '') :
+          o.plan.startsWith('gold-') ? 'Qua Zalo' : 'Chưa có dữ liệu'
+        return [o.order_code, handle, plan, orderState(o), money(o.amount), date(o.created_at)]
       }),
       'Chưa có đơn hàng phù hợp'
     )
@@ -892,7 +897,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
   }
 
   function discountTab(data, token) {
-    const card = section('Giảm giá theo gói', 'Áp dụng riêng cho bốn gói Locket Gold')
+    const card = section('Giảm giá theo gói', 'Gold và Mod trả phí dùng ưu đãi cao hơn giữa giảm theo gói và mã giảm giá. Không cộng dồn.')
     const enabled = data?.enabled === true
     card.append(
       pill(
@@ -901,7 +906,8 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
       )
     )
     const rules = new Map(array(data?.rules).map((r) => [r.plan, r]))
-    for (const [plan, label] of PLANS) {
+    for (const [plan, label] of [...PLANS, ...MOD_PLANS]) {
+      if (plan === 'gold-1' || plan === 'month') card.append(el('h3', '', plan === 'month' ? 'Locket Mod' : 'Locket Gold'))
       const rule = rules.get(plan)
       const row = el('form', 'ha-admin-rule')
       row.append(el('strong', '', label))
@@ -1163,7 +1169,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
         dest === 'trials' ? 'Dùng thử 3 ngày' : 'Danh sách đơn hàng',
         dest === 'trials' ? 'Tối đa 30 đơn dùng thử gần nhất' : 'Tối đa 30 đơn gần nhất mỗi loại · Gold, Mod trả phí và dùng thử'
       )
-      const query = input('search', { placeholder: 'Mã đơn hoặc tài khoản' })
+      const query = input('search', { placeholder: 'Mã đơn, @Locket hoặc Ha Account' })
       const list = el('div', 'ha-order-list')
       const count = status()
       query.oninput = () => {
@@ -1178,6 +1184,17 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
       query.oninput()
       orders.append(field('Tìm đơn hàng', query), count, list)
       pane.append(orders)
+      if (ownerWrite(snapshot) && rows.some(o => o.plan === 'trial' && !o.locket_handle)) {
+        legacyHandles ??= request('admin_mod_history', { trialHandles: true }).catch(() => null)
+        const history = await legacyHandles
+        if (!live(token) || !history?.handles) return
+        for (const trial of array(snapshot.trials)) {
+          const handle = history.handles[trial.order_code]
+          if (!trial.locket_handle && typeof handle === 'string' && /^[a-z0-9_.-]{1,64}$/i.test(handle))
+            trial.locket_handle = handle
+        }
+        query.oninput()
+      }
       return
     }
     const pending = status('Đang tải cấu hình…')
