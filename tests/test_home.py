@@ -64,18 +64,31 @@ with sync_playwright() as pw:
     p.set_default_timeout(5000)
     p.on("pageerror", lambda error: errors.append(str(error)))
     p.add_init_script("sessionStorage.setItem('ha-home-visited-v1','1')")
-    # Pause the entry script to inspect the first paint on slow connections.
+    # The login form must paint before the auth scripts. Early input survives initialization.
     pending = []
     p.route('**/assets/js/account/entry.js*', lambda r: pending.append(r))
     p.goto(account, wait_until='commit')
-    expect(p.locator('[data-pane=loading]')).to_be_visible()
+    expect(p.locator('#google')).to_be_visible()
+    expect(p.locator('[data-pane=loading]')).to_be_hidden()
     expect(p.locator('#account-dashboard')).to_be_hidden()
-    expect(p.locator('[name=email]')).to_be_hidden()
-    assert pending
+    p.locator('[name=email]').fill(user['email'])
     route(pending.pop())
-    p.unroute('**/assets/js/account/entry.js*')
-    expect(p.locator('[name=email]')).to_be_visible()
+    expect(p.locator('#google')).to_be_hidden()  # Explicitly disabled by this fixture.
+    expect(p.locator('[name=email]')).to_have_value(user['email'])
     expect(p.locator('#account-dashboard')).to_be_hidden()
+
+    approved = True
+    p.goto(account, wait_until='commit')
+    p.locator('#google').click()
+    expect(p.locator('#google')).to_be_disabled()
+    assert not oauth
+    p.unroute('**/assets/js/account/entry.js*')
+    route(pending.pop())
+    expect(p.locator('#account-dashboard')).to_be_visible()
+    assert oauth == ['redirect', 'exchange']
+    oauth.clear()
+    p.evaluate("localStorage.removeItem('huuanh-shop-session')")
+    approved = False
     p.goto(shop)
     p.locator("#shop-toggle").click()
     delays = p.locator("#shop-menu nav a").evaluate_all("""rows => rows.map(row =>

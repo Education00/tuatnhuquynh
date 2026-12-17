@@ -546,16 +546,16 @@ $('#from-otp-review').onclick = () => moveSignupStep('setup')
 document.querySelectorAll('[data-signout]').forEach((b) => (b.onclick = () => dashboard.logout()))
 $('#retry').onclick = () => action(init)
 
-// Enable only after verifying the Google Cloud OAuth client and callback end to end.
-async function offerGoogle() {
+// Google is configured in production. Reconcile in the background without gating first paint.
+async function checkGoogleAvailability() {
   try {
     const response = await fetch(authUrl + '/auth/v1/settings', {
       headers: { apikey: publicKey },
       cache: 'no-store'
     })
-    if (!response.ok || (await response.json()).external?.google !== true) return
-    $('#google').hidden = false
-    $('#google-divider').hidden = false
+    if (!response.ok || (await response.json()).external?.google !== false) return
+    $('#google').hidden = true
+    $('#google-divider').hidden = true
   } catch {
     // Email login works independently of provider discovery.
   }
@@ -637,6 +637,7 @@ async function init() {
     else if (challenge?.email && Date.now() - challenge.resendAt < 3600000) show('otp')
     else {
       clearChallenge()
+      if (!$('[data-pane="email"]').hidden) email = $('[name="email"]').value
       show('email')
     }
   } catch (error) {
@@ -694,5 +695,5 @@ for (const id of ['to-login', 'to-signup']) {
   if (goldWalletToken) url.hash = 'goldWallet=' + goldWalletToken
   link.href = url.href
 }
-offerGoogle()
-init()
+checkGoogleAvailability()
+init().then(() => $('[data-pane="email"]').dispatchEvent(new Event('auth-ready')))
