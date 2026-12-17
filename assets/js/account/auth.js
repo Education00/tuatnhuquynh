@@ -129,13 +129,7 @@ otpInput.addEventListener('paste', (event) => {
 function show(name, message = '') {
   clearTimeout(otpTimer)
   stage = name
-  const loading = name === 'loading'
-  const profilePane = $('[data-pane="profile"]')
-  profilePane.inert = loading
-  if (loading) {
-    profilePane.setAttribute('aria-hidden', 'true')
-    dashboard.reset()
-  } else profilePane.removeAttribute('aria-hidden')
+  if (name === 'loading') dashboard.reset()
   document.body.dataset.accountStage = name
   syncActionSkeleton()
   if (name !== 'profile') {
@@ -149,7 +143,7 @@ function show(name, message = '') {
   $('#account-home').hidden = signupStep || name === 'signup-success'
   $('#signup-back').hidden = !signupStep || name === 'email-review'
   document.querySelectorAll('[data-pane]').forEach((pane) => {
-    pane.hidden = pane.dataset.pane !== name && !(loading && pane === profilePane)
+    pane.hidden = pane.dataset.pane !== name
   })
   document.querySelectorAll('[data-mail]').forEach((el) => {
     el.textContent = email

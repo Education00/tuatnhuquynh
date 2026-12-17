@@ -18,7 +18,7 @@ function destination() {
 }
 
 if (location.origin === account) {
-  import('./auth.js?v=mainaccount1')
+  import('./auth.js?v=authwait1')
 } else {
   location.replace(destination())
 }

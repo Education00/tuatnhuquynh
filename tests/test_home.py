@@ -59,6 +59,18 @@ with sync_playwright() as pw:
     p.set_default_timeout(5000)
     p.on("pageerror", lambda error: errors.append(str(error)))
     p.add_init_script("sessionStorage.setItem('ha-home-visited-v1','1')")
+    # Pause the entry script to inspect the first paint on slow connections.
+    pending = []
+    p.route('**/assets/js/account/entry.js*', lambda r: pending.append(r))
+    p.goto(account, wait_until='commit')
+    expect(p.locator('[data-pane=loading]')).to_be_visible()
+    expect(p.locator('#account-dashboard')).to_be_hidden()
+    expect(p.locator('[name=email]')).to_be_hidden()
+    assert pending
+    route(pending.pop())
+    p.unroute('**/assets/js/account/entry.js*')
+    expect(p.locator('[name=email]')).to_be_visible()
+    expect(p.locator('#account-dashboard')).to_be_hidden()
     p.goto(shop)
     p.locator("#shop-toggle").click()
     delays = p.locator("#shop-menu nav a").evaluate_all("""rows => rows.map(row =>
@@ -145,7 +157,21 @@ with sync_playwright() as pw:
     p.goto(shop + "/")  # Leave the recovery document before opening a fragment on the same host.
     approved = True
     p.goto(account + "#orders")
+    # A session alone must not expose the dashboard before verification.
+    def pause_verification(request):
+        if request.request.method == 'OPTIONS':
+            return route(request)
+        pending.append(request)
+        p.evaluate("window.verifyingUser = true")
+
+    p.route('**/auth/v1/user', pause_verification)
     p.locator("#google").click()
+    p.wait_for_function("window.verifyingUser === true")
+    expect(p.locator('[data-pane=loading]')).to_be_visible()
+    expect(p.locator('#account-dashboard')).to_be_hidden()
+    expect(p.locator('[name=email]')).to_be_hidden()
+    route(pending.pop())
+    p.unroute('**/auth/v1/user')
     expect(p.locator('[data-view=orders]')).to_be_visible()
     assert p.url == account and oauth == ["redirect", "exchange"], (p.url, oauth)
     p.locator("#view-back").click()

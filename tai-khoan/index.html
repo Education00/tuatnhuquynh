@@ -8,9 +8,9 @@
     <meta name="robots" content="noindex, nofollow" />
     <link rel="icon" type="image/webp" href="/assets/logos/flat-yellow.webp" />
     <link rel="stylesheet" href="/assets/css/account.css" />
-    <link rel="stylesheet" href="/assets/css/dashboard.css?v=history1" />
+    <link rel="stylesheet" href="/assets/css/dashboard.css?v=authwait1" />
     <script defer src="/assets/vendor/supabase-js-2.120.0.js"></script>
-    <script type="module" src="/assets/js/account/entry.js?v=mainaccount1"></script>
+    <script type="module" src="/assets/js/account/entry.js?v=authwait1"></script>
     <link rel="stylesheet" href="/assets/css/owner-admin.css" />
     <link rel="stylesheet" href="/assets/css/account-entry.css?v=ha-2" />
   </head>
@@ -298,7 +298,7 @@
           <p>Chào mừng <strong id="signup-success-name"></strong>!<br />Tài khoản của bạn đã sẵn sàng</p>
           <a href="/" class="primary">Về trang chủ</a>
         </section>
-        <section data-pane="profile" inert aria-hidden="true" aria-label="Tài khoản ha">
+        <section data-pane="profile" hidden aria-label="Tài khoản ha">
           <div class="ha-dashboard wrap" id="account-dashboard">
             <div id="views">
               <button
@@ -606,7 +606,7 @@
           </p>
           <p class="note" id="logout-error" role="alert" hidden></p>
         </dialog>
-        <p data-pane="loading" class="ha-loading-status" role="status">Đang tải tài khoản…</p>
+        <p data-pane="loading" class="ha-loading-status" role="status">Đang kiểm tra đăng nhập…</p>
         <noscript><p>Bật JavaScript để đăng nhập và xem tài khoản.</p></noscript>
         <section data-pane="retry" class="ha-retry" hidden>
           <button class="primary" type="button" id="retry">Thử lại</button
