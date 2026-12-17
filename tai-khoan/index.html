@@ -7,13 +7,13 @@
     <title>Tài khoản · Locket Gold</title>
     <meta name="robots" content="noindex, nofollow" />
     <link rel="icon" type="image/webp" href="/assets/logos/flat-yellow.webp" />
-    <link rel="stylesheet" href="/assets/css/account.css" />
+    <link rel="stylesheet" href="/assets/css/account.css?v=authflow1" />
     <link rel="stylesheet" href="/assets/css/dashboard.css?v=authwait1" />
     <link rel="modulepreload" href="/assets/js/account/auth.js?v=signin1" />
     <script defer src="/assets/vendor/supabase-js-2.120.0.js"></script>
     <script type="module" src="/assets/js/account/entry.js?v=signin1"></script>
     <link rel="stylesheet" href="/assets/css/owner-admin.css" />
-    <link rel="stylesheet" href="/assets/css/account-entry.css?v=ha-2" />
+    <link rel="stylesheet" href="/assets/css/account-entry.css?v=authflow1" />
   </head>
   <body data-account-stage="loading" data-dashboard-view="home">
     <header>
@@ -630,8 +630,8 @@
         if (!['https://huuanh.shop', 'https://www.huuanh.shop'].includes(location.origin)) return
         const params = new URLSearchParams(location.search)
         const hash = new URLSearchParams(location.hash.slice(1))
-        if (params.get('mode') === 'signup' ||
-            ['code', 'error', 'error_description', 'access_token', 'refresh_token', 'token_hash']
+        const signup = params.get('mode') === 'signup'
+        if (['code', 'error', 'error_description', 'access_token', 'refresh_token', 'token_hash']
               .some(key => params.has(key) || hash.has(key))) return
         try {
           if (localStorage.getItem('huuanh-shop-session') || sessionStorage.getItem('huuanh-account-challenge') ||
@@ -642,7 +642,20 @@
         const google = document.getElementById('google')
         const submit = document.getElementById('email-continue')
         document.body.dataset.accountStage = 'email'
-        document.getElementById('title').textContent = params.has('purchase') ? 'Đăng nhập để mua gói' : 'Chào mừng trở lại'
+        document.getElementById('title').textContent = signup ? 'Đăng ký' : params.has('purchase') ? 'Đăng nhập để mua gói' : 'Chào mừng trở lại'
+        if (signup) {
+          submit.textContent = 'Đăng ký'
+          document.getElementById('to-signup').hidden = true
+          document.getElementById('to-login').hidden = false
+          document.getElementById('account-home').hidden = true
+          const back = document.getElementById('signup-back')
+          back.hidden = false
+          back.onclick = () => {
+            const url = new URL(location.href)
+            url.searchParams.delete('mode')
+            location.replace(url)
+          }
+        }
         document.querySelector('[data-pane="loading"]').hidden = true
         form.hidden = false
 

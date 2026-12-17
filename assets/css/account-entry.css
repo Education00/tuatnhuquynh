@@ -1,21 +1,23 @@
-/* Visual skin for the email sign-in step. Existing account flows own all behaviour. */
+/* One shell for all authentication steps, independent of the active form or links. */
 .account-entry-close,
 .account-entry-close-label { display: none; }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) {
+body:not([data-account-stage='profile']) {
   --entry-ink: #171715;
   --entry-bg: #f6f6f4;
   --entry-card: #fff;
   --entry-outline: #e4e4df;
   --entry-muted: #5e5e5a;
+  --entry-ok: #216045;
+  --entry-danger: #a53237;
   background: var(--entry-bg);
   color: var(--entry-ink);
 }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) > header {
+body:not([data-account-stage='profile'], [data-account-stage='loading']) > header {
   max-width: 640px;
   padding: max(14px, env(safe-area-inset-top)) 20px 12px;
   flex-direction: row-reverse;
 }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) #account-home {
+body:not([data-account-stage='profile'], [data-account-stage='loading']) :is(#account-home, #signup-back) {
   width: 44px;
   height: 44px;
   display: grid;
@@ -23,9 +25,9 @@ body[data-account-stage='email']:has(#to-signup:not([hidden])) #account-home {
   border-radius: 50%;
   color: var(--entry-muted);
 }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) .account-home-label { display: none; }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) .account-entry-close { display: block; }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) .account-entry-close-label {
+body:not([data-account-stage='profile'], [data-account-stage='loading']) .account-home-label { display: none; }
+body:not([data-account-stage='profile'], [data-account-stage='loading']) .account-entry-close { display: block; }
+body:not([data-account-stage='profile'], [data-account-stage='loading']) :is(.account-entry-close-label, .back-control-text) {
   display: block;
   clip-path: inset(50%);
   overflow: hidden;
@@ -34,7 +36,7 @@ body[data-account-stage='email']:has(#to-signup:not([hidden])) .account-entry-cl
   height: 1px;
   white-space: nowrap;
 }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) > main {
+body:not([data-account-stage='profile'], [data-account-stage='loading']) > main {
   width: min(420px, calc(100% - 32px));
   margin-top: clamp(12px, 3vh, 32px);
   overflow: visible;
@@ -42,58 +44,96 @@ body[data-account-stage='email']:has(#to-signup:not([hidden])) > main {
   background: none;
   box-shadow: none;
 }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) .card-head {
+body:not([data-account-stage='profile'], [data-account-stage='loading']) .card-head {
   padding: 2px 0 24px;
   background: none;
   text-align: center;
   color: var(--entry-ink);
 }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) #title {
+body:not([data-account-stage='profile'], [data-account-stage='loading']) #title {
   color: inherit;
   font: 700 clamp(1.9rem, 8vw, 2.65rem)/1.12 Georgia, serif;
   letter-spacing: -.035em;
 }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) .card-body {
+body:not([data-account-stage='profile'], [data-account-stage='loading']) .card-body {
   background: var(--entry-card);
   border: 1px solid var(--entry-outline);
   border-radius: 28px;
-  padding: 20px;
+  padding: clamp(16px, 5.2vw, 20px);
   box-shadow: 0 12px 40px #0000000f;
 }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) :is(#email-continue, #google, [name='email']) {
+body:not([data-account-stage='profile'], [data-account-stage='loading']) :is(.primary, #google, input:not([name='code'], [type='file'])) {
   min-height: 52px;
   border-radius: 14px;
 }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) [name='email'] {
+body:not([data-account-stage='profile'], [data-account-stage='loading']) input:not([name='code'], [type='file']) {
   background: var(--entry-bg);
   border-color: var(--entry-outline);
   color: var(--entry-ink);
 }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) #google {
+body:not([data-account-stage='profile'], [data-account-stage='loading']) #google {
   width: 100%;
   font: 500 1rem Inter, system-ui, sans-serif;
   background: rgb(120 120 128 / .12);
   border: 0;
   color: var(--entry-ink);
 }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) #google-divider {
+body:not([data-account-stage='profile'], [data-account-stage='loading']) #google-divider {
   color: var(--entry-muted);
 }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) #google-divider::before,
-body[data-account-stage='email']:has(#to-signup:not([hidden])) #google-divider::after { background: var(--entry-outline); }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) #email-continue {
+body:not([data-account-stage='profile'], [data-account-stage='loading']) #google-divider::before,
+body:not([data-account-stage='profile'], [data-account-stage='loading']) #google-divider::after { background: var(--entry-outline); }
+body:not([data-account-stage='profile'], [data-account-stage='loading']) .primary:not(.otp-verify) {
   background: var(--entry-ink);
   color: var(--entry-bg);
 }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) #to-signup { color: var(--entry-muted); }
-body[data-account-stage='email']:has(#to-signup:not([hidden])) #to-signup a { color: var(--entry-ink); }
+body:not([data-account-stage='profile'], [data-account-stage='loading']) .account-switch { color: var(--entry-muted); }
+body:not([data-account-stage='profile'], [data-account-stage='loading']) .account-switch a { color: var(--entry-ink); }
+body:not([data-account-stage='profile']) .link { color: var(--entry-ink); }
+body:not([data-account-stage='profile']) #status:not(:empty) {
+  background: var(--entry-bg);
+  color: var(--entry-muted);
+  font-size: .875rem;
+}
+body:not([data-account-stage='profile']) :focus-visible { outline-color: var(--entry-ink); }
+body:not([data-account-stage='profile']) :is(input:not([name='code']), form, label) {
+  min-width: 0;
+}
+body:not([data-account-stage='profile']) :is([data-mail], #signup-success-name) {
+  overflow-wrap: anywhere;
+}
+.ha-loading-status { color: var(--entry-muted); }
+.ha-loading-status::before {
+  border-color: var(--entry-outline);
+  border-top-color: currentColor;
+}
+.ha-retry .logout-pill {
+  background: var(--entry-bg);
+  color: var(--entry-danger);
+  border-color: var(--entry-outline);
+  border-radius: 14px;
+  justify-content: center;
+}
+.ha-retry .logout-pill:is(:hover, :active) { background: var(--entry-outline); }
+body[data-account-stage='setup'] > main { margin-top: 8px; }
+body[data-account-stage='setup'] .card-head { padding-bottom: 16px; }
+body[data-account-stage='setup'] .setup-photo-choice { flex-wrap: wrap; }
+body[data-account-stage='setup'] .setup-photo-text { min-width: 86px; }
+body[data-account-stage='setup'] .setup-verified > span { min-width: 0; }
+body[data-account-stage='setup'] input::placeholder { color: var(--entry-muted); }
+
 @media (prefers-color-scheme: dark) {
-  body[data-account-stage='email']:has(#to-signup:not([hidden])) {
+  .pw-strength { --pw-tone: #ffa5a5; }
+  .pw-strength[data-level='2'] { --pw-tone: #e3bb76; }
+  .pw-strength:is([data-level='3'], [data-level='4']) { --pw-tone: var(--entry-ok); }
+  body:not([data-account-stage='profile']) {
     color-scheme: dark;
     --entry-ink: #f6f6f4;
     --entry-bg: #141414;
     --entry-card: #1e1e1e;
     --entry-outline: #444441;
     --entry-muted: #b8b8b2;
+    --entry-ok: #81dfb3;
+    --entry-danger: #ffa5a5;
   }
 }

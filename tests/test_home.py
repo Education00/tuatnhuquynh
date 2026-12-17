@@ -67,6 +67,17 @@ with sync_playwright() as pw:
     # The login form must paint before the auth scripts. Early input survives initialization.
     pending = []
     p.route('**/assets/js/account/entry.js*', lambda r: pending.append(r))
+    p.goto(account + '?mode=signup', wait_until='commit')
+    expect(p.locator('#google')).to_be_visible()
+    expect(p.locator('#title')).to_have_text('Đăng ký')
+    expect(p.locator('#to-login')).to_be_visible()
+    expect(p.locator('#email-continue')).to_have_text('Đăng ký')
+    expect(p.locator('.card-head')).to_have_css('background-image', 'none')
+    expect(p.locator('#account-dashboard')).to_be_hidden()
+    route(pending.pop())
+    expect(p.locator('#google')).to_be_hidden()
+    expect(p.locator('#title')).to_have_text('Đăng ký')
+
     p.goto(account, wait_until='commit')
     expect(p.locator('#google')).to_be_visible()
     expect(p.locator('[data-pane=loading]')).to_be_hidden()

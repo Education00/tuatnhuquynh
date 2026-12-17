@@ -569,32 +569,76 @@ with sync_playwright() as pw:
         page.get_by_text("Xác nhận đơn 0đ",exact=True).click()
         expect(page.get_by_text("Đã xác nhận đơn 0đ")).to_be_visible()
         print("100% Gold and Mod checkout OK")
-        for mode in ("signup", "password", "recovery"):
+        def check_auth_step(step):
+            expect(page.locator('body')).to_have_attribute('data-account-stage',step)
+            expect(page.locator('[data-pane="'+step+'"]')).to_be_visible()
+            expect(page.locator('.card-head')).to_have_css('background-image','none')
+            expect(page.locator('#title')).to_have_css('font-family','Georgia, serif')
+            assert page.evaluate("""() => {
+              const css = (s) => getComputedStyle(document.querySelector(s))
+              return css('body').backgroundImage === 'none' &&
+                     css('.card-body').borderRadius === '28px' &&
+                     document.documentElement.scrollWidth <= innerWidth
+            }"""), step
+
+        for mode in ("signup", "signup_wallet", "password", "recovery"):
             page.close()
             page = open_page()
-            needs_profile = mode == "signup"
-            google_enabled = mode == "recovery"
-            go("tai-khoan/" + ("#goldWallet=" + token if mode == "signup" else ""))
-            page.locator("[name=email]").fill(user["email"])
+            needs_profile = mode.startswith("signup")
+            google_enabled = mode in ("signup", "recovery")
+            go("tai-khoan/" + ("#goldWallet=" + token if mode == "signup_wallet" else ""))
+            check_auth_step("email")
+            if mode == "signup":
+                page.locator("#to-signup a").click()
+                page.wait_for_url("**/tai-khoan/?mode=signup")
+                check_auth_step("email")
+                expect(page.locator("#title")).to_have_text("Đăng ký")
+                expect(page.locator("#email-continue")).to_have_css("background-color","rgb(23, 23, 21)")
+                expect(page.locator("#to-login a")).to_be_visible()
+                page.emulate_media(color_scheme="dark")
+                expect(page.locator("#email-continue")).to_have_css("background-color","rgb(246, 246, 244)")
+                page.set_viewport_size({"width":320,"height":720})
+                check_auth_step("email")
+                page.locator("#signup-back").click()
+                expect(page.locator("#title")).to_have_text("Chào mừng trở lại")
+                page.locator("#to-signup a").click()
+                expect(page.locator("#title")).to_have_text("Đăng ký")
+            page.fill("[name=email]", user["email"])
             if google_enabled:
                 expect(page.locator("#google")).to_be_visible()
             else:
                 expect(page.locator("#google")).to_be_hidden()
             page.locator("#email-continue").click()
-            if mode == "signup":
+            check_auth_step("otp")
+            if mode.startswith("signup"):
                 page.fill("[name=code]", "123456")
+                check_auth_step("setup")
+                if mode == "signup":
+                    page.locator("#signup-back").click()
+                    check_auth_step("otp-review")
+                    page.locator("#signup-back").click()
+                    check_auth_step("email-review")
+                    page.locator("#from-email-review").click()
+                    page.locator("#from-otp-review").click()
+                    check_auth_step("setup")
                 page.fill("[data-pane=setup] [name=name]", "Trần An")
                 page.fill("#setup-username", "tran_an")
                 page.fill("#setup-new-password", "Example-Test-Only")
                 page.fill("#setup-confirm-password", "Example-Test-Only")
                 page.locator(".setup-submit").click()
-                expect(page.locator("#ha-private-dialog")).to_contain_text("Xác nhận trừ")
+                if mode == "signup":
+                    check_auth_step("signup-success")
+                else:
+                    expect(page.locator("#ha-private-dialog")).to_contain_text("Xác nhận trừ")
                 assert ("customer-wallet", "gold_pay") not in requests
             else:
                 page.locator("#use-password").click()
+                check_auth_step("password")
                 if mode == "recovery":
                     page.locator("#forgot").click()
+                    check_auth_step("otp")
                     page.fill("[name=code]", "123456")
+                    check_auth_step("reset")
                     page.fill("[data-pane=reset] [name=password]", "Test-Reset-Only")
                     page.fill("[data-pane=reset] [name=confirm]", "Test-Reset-Only")
                     page.locator("[data-pane=reset] button.primary").click()
