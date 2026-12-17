@@ -344,15 +344,17 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
       ['Đơn Gold', orders.length, 'orders'],
       ['Đơn đã trả', completed.length, 'paid'],
       ['Giá trị đơn đã trả', money(sum(completed)), 'paid'],
-      ['Nạp ví thành công', money(sum(deposits)), 'wallet']
+      ['Nạp ví thành công', money(sum(deposits)), 'wallet'],
+      ['Tổng người dùng', number.format(snapshot.userCount), 'users']
     ]) {
+      if (dest === 'users' && !Number.isInteger(snapshot.userCount)) continue
       const item = button('', 'metric')
       item.append(el('span', '', label), el('strong', '', value))
       item.onclick = () => route(dest)
       metrics.append(item)
     }
     pane.append(
-      el('p', 'ha-admin-muted', 'Tính trên tối đa 30 đơn Gold và 30 lượt nạp ví gần nhất.'),
+      el('p', 'ha-admin-muted', 'Số liệu giao dịch tính trên 30 đơn Gold và 30 lượt nạp ví gần nhất.'),
       metrics
     )
     const charts = el('div', 'ha-admin-charts')
@@ -681,7 +683,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
           requestId: attempt.id
         })
         if (!live(token)) return
-        if (result?.balance != null) balance.textContent = money(result.balance)
+        if (result?.balance != null) balance.textContent = 'Số dư ' + money(result.balance)
         resultMessage(
           msg,
           'Đã cộng ' + money(value) + (result?.creditId ? ' · Mã bút toán ' + asText(result.creditId) : '')
@@ -763,42 +765,64 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
   }
 
   function showUsers(token) {
-    const card = section('Quản lý người dùng', 'Tìm đúng tài khoản bằng email hoặc tên người dùng')
+    const card = section('Danh sách người dùng', 'Tài khoản mới đăng ký hiển thị trước')
     const form = el('form', 'ha-admin-search')
     const query = input('search', {
-      required: '',
       maxlength: '254',
-      placeholder: 'Email hoặc @username',
+      placeholder: 'Tên, email hoặc @username',
       autocomplete: 'off'
     })
     const go = button('Tìm tài khoản', 'primary')
     go.type = 'submit'
-    const msg = status(),
-      results = el('div'),
-      credit = el('div')
+    const msg = status()
+    const results = el('div', 'ha-admin-directory')
+    const credit = el('div', 'ha-admin-user-detail')
+    const reset = button('Xem tất cả')
+    const pages = el('div', 'ha-admin-actions')
     form.append(field('Tài khoản', query), go)
-    card.append(form, msg, results)
-    pane.append(card, credit)
+    card.append(form, msg, pages, results)
+    pane.append(card)
     let generation = 0
-    form.addEventListener('submit', async (event) => {
+    reset.onclick = () => {
+      query.value = ''
+      load('')
+    }
+    form.onsubmit = event => {
       event.preventDefault()
-      if (writing) return
-      const q = query.value.trim()
-      if (!q) return
+      load(query.value.trim())
+    }
+    async function load(q, page = 0) {
+      if (writing || !live(token)) return
+      query.value = q
       const requestNo = ++generation
+      pages.replaceChildren()
       results.replaceChildren()
       credit.replaceChildren()
       go.disabled = true
-      resultMessage(msg, 'Đang tìm…')
+      resultMessage(msg, 'Đang tải người dùng…')
       try {
-        const result = await request('admin_users', { query: q })
+        const result = await request('admin_users', { query: q, page })
         if (!live(token) || requestNo !== generation) return
-        const users = array(result?.users)
+        const { users, total } = result
+        if (!Array.isArray(users) || !Number.isInteger(total)) throw Error('Chưa tải được người dùng.')
+        if (q || page) pages.append(reset)
+        if (page) {
+          const previous = button('Trang trước')
+          previous.onclick = () => load(q, page - 1)
+          pages.append(previous)
+        }
+        const start = page * 20
+        if (start + users.length < total) {
+          const next = button('Trang sau')
+          next.onclick = () => load(q, page + 1)
+          pages.append(next)
+        }
         if (!users.length) {
-          resultMessage(msg, 'Không tìm thấy tài khoản')
+          resultMessage(msg, q ? 'Không tìm thấy tài khoản' : 'Chưa có tài khoản nào')
           return
         }
-        resultMessage(msg, 'Tìm thấy ' + users.length + ' tài khoản')
+        const count = total > 20 ? (start + 1) + '–' + (start + users.length) + ' / ' : ''
+        resultMessage(msg, (q ? 'Kết quả tìm kiếm · ' : '') + count + number.format(total) + ' tài khoản')
         for (const user of users) {
           const item = el('article', 'ha-admin-user')
           const title = el('div')
@@ -810,7 +834,8 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
               [user.username ? '@' + user.username : '', user.email].filter(Boolean).join(' · ')
             )
           )
-          if (user.email_confirmed === true) title.append(pill('Email đã xác minh', 'ok'))
+          title.append(el('p', 'ha-admin-muted', 'Đăng ký ' + date(user.created_at)))
+          title.append(user.email_confirmed ? pill('Email đã xác minh', 'ok') : pill('Chưa xác minh email', 'wait'))
           const walletPill =
             typeof user.wallet_frozen === 'boolean'
               ? pill(
@@ -819,16 +844,25 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
                 )
               : null
           if (walletPill) title.append(walletPill)
-          const balance = el('strong', 'ha-admin-user-balance', money(user.balance))
+          const balance = el('strong', 'ha-admin-user-balance', 'Số dư ' + money(user.balance))
           const select = button('Chọn tài khoản')
           if (!user.user_id) select.disabled = true
           select.addEventListener('click', () => {
             if (writing) return
-            for (const b of results.querySelectorAll('button'))
-              b.setAttribute('aria-pressed', String(b === select))
+            const open = select.getAttribute('aria-expanded') !== 'true'
+            for (const b of results.querySelectorAll('.ha-admin-user button')) {
+              b.setAttribute('aria-expanded', String(open && b === select))
+              b.textContent = open && b === select ? 'Thu gọn' : 'Chọn tài khoản'
+            }
+            if (!open) {
+              credit.remove()
+              return
+            }
+            item.after(credit)
             renderCredit(credit, user, balance, walletPill, token)
+            credit.scrollIntoView({ block: 'nearest' })
           })
-          select.setAttribute('aria-pressed', 'false')
+          select.setAttribute('aria-expanded', 'false')
           item.append(title, balance, select)
           results.append(item)
         }
@@ -837,7 +871,8 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
       } finally {
         if (live(token) && requestNo === generation) go.disabled = false
       }
-    })
+    }
+    return load('')
   }
 
   function discountTab(data, token) {
@@ -1140,8 +1175,8 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     nav.append(b)
     b.onclick = () => route(tab)
   }
-  const testMod = standalone && new URLSearchParams(location.search).get('view') === 'mod-test'
-  await route(testMod ? 'security' : 'overview')
+  const initial = standalone && new URLSearchParams(location.search).get('view')
+  await route(initial === 'mod-test' ? 'security' : initial === 'users' ? 'users' : 'overview')
   heading.focus({ preventScroll: true })
   return { close: () => close(false) }
 }

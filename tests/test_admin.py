@@ -74,10 +74,15 @@ def fixture(route):
             assert write and body == {'action': action}
             return route.fulfill(json={'connection':connection, 'private':'DO_NOT_RENDER'}, headers=headers)
         assert action in ('admin_snapshot','admin_users','admin_pricing'), action
-        data = {'admin_snapshot':{'orders':[] if empty else orders,'topups':[], 'audit':[],
+        if action == 'admin_users':
+            directory = [{'email':f'member{i}@example.invalid', 'username':f'member{i}',
+                          'display_name':f'Tài khoản {i}', 'email_confirmed':i != 1, 'created_at':now,
+                          'user_id':str(i), 'balance':10000, 'wallet_frozen':i == 2} for i in range(21)]
+            matches = [u for u in directory if body['query'] in ('', '@'+u['username'])]
+            start = body['page'] * 20
+            return route.fulfill(json={'total': len(matches), 'users':matches[start:start+20]}, headers=headers)
+        data = {'admin_snapshot':{'userCount':21,'orders':[] if empty else orders,'topups':[], 'audit':[],
                                   'capabilities':{'write':write}},
-                'admin_users':{'users':[{'email':'member@example.invalid','email_confirmed':True,
-                                         'user_id':'member','balance':10000, 'wallet_frozen':False}]},
                 'admin_pricing':{'coupons':[], 'rules':[], 'enabled':False}}[action]
     else:
         data = {'token':session, 'user':user, 'logout':{}, 'otp':{}, 'verify':session,
@@ -182,7 +187,22 @@ with sync_playwright() as pw:
         click('Ví số dư')
         expect(page.locator('.ha-admin-empty')).to_contain_text('Chưa có lượt')
         click('Người dùng')
-        page.fill('[type=search]','@member')
+        expect(page.locator('.ha-admin-user')).to_have_count(20)
+        expect(page.locator('.ha-admin-user').first).to_contain_text('member0@example.invalid')
+        expect(page.locator('.ha-admin-user').nth(1)).to_contain_text('Chưa xác minh email')
+        expect(page.locator('.ha-admin-user').nth(2)).to_contain_text('Ví đang tạm khóa')
+        fits()
+        click('Trang sau')
+        expect(page.locator('.ha-admin-user')).to_have_count(1)
+        expect(page.locator('.ha-admin-user')).to_contain_text('member20@example.invalid')
+        click('Trang trước')
+        expect(page.locator('.ha-admin-user')).to_have_count(20)
+        page.fill('[type=search]','@unknown')
+        click('Tìm tài khoản')
+        expect(page.get_by_text('Không tìm thấy tài khoản')).to_be_visible()
+        click('Xem tất cả')
+        expect(page.locator('.ha-admin-user')).to_have_count(20)
+        page.fill('[type=search]','@member0')
         click('Tìm tài khoản')
         click('Chọn tài khoản')
         expect(page.get_by_text('Kiểm tra và xác nhận')).to_be_disabled()
@@ -216,6 +236,13 @@ with sync_playwright() as pw:
     pct.fill('100')
     assert pct.evaluate("e=>e.checkValidity()")
     empty = True
+    click('Tổng quan')
+    expect(page.locator('.ha-admin-metric').last).to_contain_text('21')
+    page.locator('.ha-admin-metric').last.click()
+    expect(page.locator('.ha-admin-user')).to_have_count(20)
+    page.locator('.ha-admin-user button').first.click()
+    click('Thu gọn')
+    expect(page.locator('.ha-admin-user-detail')).to_have_count(0)
     click('Tổng quan')
     click('Làm mới')
     expect(page.locator('.ha-admin-pane')).to_contain_text('Chưa có đơn Gold để thống kê')

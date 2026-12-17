@@ -279,7 +279,7 @@
   white-space: nowrap;
   color: var(--ha-a-ok);
 }
-.ha-admin .ha-admin-user button[aria-pressed='true'] {
+.ha-admin .ha-admin-user button[aria-expanded='true'] {
   background: var(--ha-a-primary);
   color: #fff;
 }
@@ -349,7 +349,7 @@
   color-scheme: dark;
 }
 .ha-admin.night .ha-admin-button.ha-admin-primary,
-.ha-admin.night .ha-admin-user button[aria-pressed='true'] {
+.ha-admin.night .ha-admin-user button[aria-expanded='true'] {
   color: #102a21;
 }
 
@@ -870,5 +870,44 @@
   }
   .ha-admin .ha-mod-results .ha-admin-table :is(th, td):last-child {
     display: none;
+  }
+}
+
+.ha-admin .ha-admin-directory {
+  width: 100%;
+  min-width: 0;
+}
+.ha-admin .ha-admin-user > div {
+  overflow-wrap: anywhere;
+}
+.ha-admin .ha-admin-user-detail {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+  border: 1px solid var(--ha-a-bound);
+  border-radius: 16px;
+}
+.ha-admin .ha-admin-metric:nth-child(5) {
+  background: #d6e7d9;
+}
+@media (min-width: 1150px) {
+  .ha-admin .ha-admin-metrics {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1149px) {
+  .ha-admin .ha-admin-metric:nth-child(5) {
+    grid-column: 1/-1;
+    grid-auto-flow: column;
+    justify-content: space-between;
+    align-items: center;
+  }
+}
+@media (max-width: 540px) {
+  .ha-admin .ha-admin-user > div {
+    flex-basis: 100%;
+  }
+  .ha-admin .ha-admin-user {
+    justify-content: space-between;
   }
 }
