@@ -12,7 +12,21 @@ const MOD_PLANS = [
 const COUPON_PLANS = [
   ['', 'Tất cả gói Gold'], ...PLANS,
   ['mod', 'Tất cả gói Mod trả phí'],
-  ...MOD_PLANS
+  ...MOD_PLANS,
+  ['zio', 'Tất cả ứng dụng, DNS và gian hàng số'],
+  ['zio-shop', 'Gian hàng số'],
+  ['zio-all', 'Combo All-in-One'],
+  ['zio-50in1', '50-in-1 Apps'],
+  ['zio-spotify', 'Spotify Premium'],
+  ['zio-youtube', 'YouTube Premium'],
+  ['zio-duolingo', 'Duolingo MAX'],
+  ['zio-soundcloud', 'SoundCloud Go+'],
+  ['zio-picsart', 'PicsArt Gold'],
+  ['zio-camscanner', 'CamScanner'],
+  ['zio-wink', 'Wink VIP'],
+  ['zio-meitu', 'Meitu VIP'],
+  ['zio-hypic', 'Hypic VIP'],
+  ['zio-faceu', 'FaceU']
 ]
 const PLAN_NAMES = new Map(COUPON_PLANS)
 const number = new Intl.NumberFormat('vi-VN')

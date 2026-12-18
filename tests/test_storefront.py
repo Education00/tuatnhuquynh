@@ -140,7 +140,17 @@ def fulfill(r):
         else:
             data[k] = []
     if k == "ziokatz":
-        if body["action"] == "gold":
+        if body["action"] == "catalog" and body["app"] == "shop":
+            data[k] = {"items":[{"product":"sample","title":"Sản phẩm thử","amount":15000}]}
+        elif body["action"] == "begin" and body["app"] == "shop":
+            assert body["amount"] == 10000 and body["customerInput"] == "fixture"
+            assert body["method"] == "wallet" and body["promo"] == "SAVE"
+            activation["vip_request"] = body["id"]
+            return r.abort()
+        elif body["action"] == "refresh":
+            assert body["id"] == activation["vip_request"]
+            data[k] = {"order_code":322,"title":"Sản phẩm thử","state":"ready","method":"wallet","amount":10000}
+        elif body["action"] == "gold":
             assert body["code"] == 45
             data[k] = {"state":"ready" if body.get("referralLink") else "new"}
         elif body["action"] == "catalog":
@@ -148,9 +158,24 @@ def fulfill(r):
                 {"product":body["app"],"package":"1month","label":"Gói 1 tháng","amount":21000},
                 {"product":body["app"],"package":"3month","label":"Gói 3 tháng","amount":45000},
             ]}
+        elif body["action"] == "quote":
+            promo = body["promo"].upper()
+            if promo == "BAD":
+                return r.fulfill(status=422, json={"error":"invalid_promo"},headers={"Access-Control-Allow-Origin":"*"})
+            base = body["listAmount"]
+            discount = {"SAVE":5000,"FREE":base,"":0}[promo]
+            data[k] = {"amount":base-discount,"discountAmount":discount,"promo":promo or None,
+                       "owner":user["id"],"walletEnabled":True,"balance":40000}
         elif body["action"] == "begin":
-            assert body["amount"] == 45000 and body["product"] == "50in1" and body["package"] == "3month"
-            data[k] = {"url":"https://pay.payos.vn/web/dns"}
+            assert body["owner"] == user["id"] and body["listAmount"] == 45000
+            assert body["product"] == "50in1" and body["package"] == "3month"
+            method = body["method"]
+            assert body["amount"] == (0 if method=="free" else 40000)
+            assert body["promo"] == ("FREE" if method=="free" else "SAVE")
+            data[k] = {"url":"https://pay.payos.vn/web/dns"} if method=="qr" else {
+                "receipt":{"order_code":321,"title":"50-in-1","method":method,"state":"queued",
+                           "amount":body["amount"],"discountAmount":45000-body["amount"]}
+            }
         else:
             raise AssertionError(body)
     if k == "customer-wallet":
@@ -351,7 +376,67 @@ with sync_playwright() as pw:
         expect(page.locator(".vip-pay")).to_contain_text("45.000")
         assert ("ziokatz", "begin") not in requests
         page.locator(".vip-pay").click()
+        expect(page.locator(".vip-review")).to_be_visible()
+        pay = page.locator(".vip-pay")
+        code = page.locator("#vip-code")
+        apply = page.locator(".vip-coupon button")
+        wallet = page.locator(".vip-method input[value=wallet]")
+        expect(wallet).to_be_disabled()
+        code.fill("BAD")
+        apply.click()
+        expect(page.locator(".vip-status")).to_contain_text("Mã không áp dụng")
+        expect(pay).to_be_disabled()
+        code.fill("save")
+        apply.click()
+        expect(page.locator(".vip-total")).to_contain_text("40.000")
+        expect(wallet).to_be_enabled()
+        apply.click()
+        expect(page.locator(".vip-total")).to_contain_text("45.000")
+        expect(wallet).to_be_disabled()
+        for method in ["wallet","free","qr"]:
+            if method != "wallet":
+                page.locator("#vip-50in1 button").click()
+                page.locator(".zio-plans button").nth(1).click()
+                pay.click()
+            code.fill("FREE" if method=="free" else "SAVE")
+            apply.click()
+            expect(apply).to_have_text("Bỏ mã")
+            if method=="free":
+                expect(page.locator(".vip-method")).to_be_hidden()
+                expect(pay).to_contain_text("Xác nhận đơn 0")
+            else:
+                expect(pay).to_contain_text("40.000")
+            if method=="wallet":
+                wallet.check()
+                expect(pay).to_contain_text("bằng ví")
+                for width in [320,390,768]:
+                    page.set_viewport_size({"width":width,"height":780})
+                    assert page.locator("#vip-details").evaluate("d=>d.scrollWidth<=d.clientWidth")
+                    if width==390:
+                        assert page.locator("#vip-details").evaluate("d=>d.scrollHeight<=d.clientHeight")
+                assert ("ziokatz", "begin") not in requests
+            pay.click()
+            if method!="qr":
+                expect(page.locator("#vip-details")).to_be_hidden()
+                expect(page.locator(".zio-result")).to_contain_text("Số dư ví" if method=="wallet" else "Miễn phí")
         page.wait_for_url("https://pay.payos.vn/web/dns",timeout=8000)
+        assert requests.count(("ziokatz","begin"))==3
+        go("")
+        page.locator(".vip-shop").click()
+        page.locator(".zio-plans button").first.click()
+        page.locator(".vip-input").fill("fixture")
+        pay.click()
+        code.fill("SAVE")
+        apply.click()
+        expect(page.locator(".vip-total")).to_contain_text("10.000")
+        wallet.check()
+        pay.click()
+        expect(pay).to_have_text("Kiểm tra lại đơn này")
+        pay.click()
+        expect(page.locator(".zio-result")).to_contain_text("#322")
+        assert requests.count(("ziokatz","begin"))==4
+        assert requests.count(("ziokatz","refresh"))==1
+        print("VIP and shop prices, promo, insufficient funds, wallet, free, payOS and lost response OK")
         go("tai-khoan/#orders")
         expect(page.locator('[data-view=orders]')).to_be_visible()
         history = page.locator('#orders-history')

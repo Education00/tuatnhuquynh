@@ -1,4 +1,4 @@
-import { goldActivation, productHistory } from '../ziokatz.js'
+import { goldActivation, productHistory } from '../ziokatz.js?v=vipwallet1'
 import { dnsLinks } from '../payment/dns-links.js'
 import { paymentPlans } from '../payment/mod-plans.js'
 import { money, date } from '../format.js'
@@ -13,7 +13,7 @@ function activityEntry(row) {
   entry.className = 'wallet-entry'
   const title =
     row.kind === 'debit'
-      ? (row.id.startsWith('m') ? 'Thanh toán Locket Mod' : 'Thanh toán Locket Gold')
+      ? (row.id.startsWith('z') ? 'Thanh toán ứng dụng và DNS' : row.id.startsWith('m') ? 'Thanh toán Locket Mod' : 'Thanh toán Locket Gold')
       : row.kind === 'credit'
         ? 'Cộng tiền vào ví'
         : row.paid_at
@@ -145,7 +145,7 @@ export function setupOrders(state) {
       return { items: orders, pinned: trials }
     },
     orderEntry,
-    'Bạn chưa có đơn hàng nào trong tài khoản này.'
+    'Bạn chưa có đơn Locket nào.'
   )
 }
 

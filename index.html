@@ -48,10 +48,10 @@
     <link rel="canonical" href="https://www.huuanh.shop/" />
     <link rel="preconnect" href="https://kvhqzctzfaukormgtbov.supabase.co" crossorigin />
     <link rel="preconnect" href="https://payment.huuanh.shop" />
-    <link href="/assets/css/storefront.css?v=cards3" rel="stylesheet" />
+    <link href="/assets/css/storefront.css?v=vipwallet1" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/css/checkout.css?v=zio1" />
     <script type="module" src="/assets/js/navigation.js?v=menu2"></script>
-    <script type="module" src="/assets/js/storefront.js?v=cards3"></script>
+    <script type="module" src="/assets/js/storefront.js?v=vipwallet1"></script>
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
     <link rel="stylesheet" href="/assets/css/hero-season.css?v=brand1" />
     <script defer src="/assets/js/hero-season.js"></script>
@@ -1381,6 +1381,25 @@
         <div class="zio-plans" role="group" aria-label="Lựa chọn gói"></div>
         <input class="vip-input" type="text" maxlength="500" aria-label="Thông tin theo yêu cầu của sản phẩm"
                placeholder="Thông tin theo yêu cầu của sản phẩm" hidden />
+        <section class="vip-review" hidden>
+          <button type="button" class="vip-back">Đổi gói</button>
+          <form class="vip-coupon">
+            <label for="vip-code">Mã giảm giá</label>
+            <input id="vip-code" type="text" maxlength="32" placeholder="Nhập mã giảm giá" autocomplete="off" autocapitalize="characters" />
+            <button type="submit">Áp dụng</button>
+          </form>
+          <dl class="vip-summary" aria-live="polite">
+            <div><dt>Giá gói</dt><dd class="vip-base"></dd></div>
+            <div hidden><dt>Giảm giá</dt><dd class="vip-discount"></dd></div>
+            <div><dt>Tổng thanh toán</dt><dd class="vip-total"></dd></div>
+          </dl>
+          <fieldset class="vip-method">
+            <legend>Phương thức thanh toán</legend>
+            <label><input type="radio" name="vip-method" value="qr" checked />Chuyển khoản QR</label>
+            <label><input type="radio" name="vip-method" value="wallet" />Số dư ví <span></span></label>
+            <p class="vip-hint"></p>
+          </fieldset>
+        </section>
         <p class="vip-status" role="status"></p>
         <button type="button" class="vip-pay" hidden>Thanh toán</button>
       </div>

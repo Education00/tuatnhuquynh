@@ -91,50 +91,62 @@ Deno.serve(async (req) => {
       if (error || !data) return reply({}, 404)
       return reply(receipt(await refresh(db, payos, supplier(), data)))
     }
-    if (
-      body.action !== 'begin' ||
-      !/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(body.id)
-    )
+    const begin = body.action === 'begin'
+    if (!begin && body.action !== 'quote') return reply({}, 400)
+    if (begin && !/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(body.id))
       return reply({}, 400)
-    const api = supplier()
-    const { count, error: limitError } = await db
-      .from('zio_orders')
-      .select('id', { head: true, count: 'exact' })
-      .eq('user_id', owner)
-      .gt('created_at', new Date(Date.now() - 60000).toISOString())
-    if (limitError || count == null || count >= 5) return reply({}, 429)
-    const items = await catalog(body.app, true)
-    const item = items.find((p) => p.product === body.product && p.package === body.package)
-    if (!item || item.amount !== body.amount) return reply({ error: 'price_changed' }, 409)
+    const method = body.method ?? 'qr'
+    const promo = String(body.promo ?? '').trim().toUpperCase()
+    if (!['wallet','qr','free'].includes(method) || promo.length > 32 || !Number.isSafeInteger(body.amount))
+      return reply({}, 400)
+    if (begin && (body.owner != null || method !== 'qr' || promo) && body.owner !== owner)
+      return reply({ error: 'account_changed' }, 409)
     const input = String(body.customerInput ?? '').trim()
     if (input.length > 500) return reply({}, 400)
+    const items = await catalog(body.app, begin)
+    const item = items.find((p: { product: string; package?: string }) => p.product === body.product && p.package === body.package)
+    if (!item || item.amount !== (body.listAmount ?? body.amount)) return reply({ error: 'price_changed' }, 409)
+    const params = {
+      p_owner: owner, p_kind: item.kind, p_product: item.product, p_list: item.amount, p_coupon: promo
+    }
+    if (!begin) {
+      const { data, error } = await db.rpc('zio_quote', params)
+      if (error || !data) throw Error('quote')
+      return reply(data, data.error ? 422 : 200)
+    }
+    const api = supplier()
     if (!(await canSupply(api, item))) return reply({ error: 'not_available' }, 422)
-    const { data: order, error: reserve } = await db
-      .from('zio_orders')
-      .insert({
-        id: body.id,
-        user_id: owner,
-        kind: item.kind,
-        product: item.product,
-        package: item.package,
-        title: item.title + ' · ' + item.label,
-        amount: item.amount,
-        customer_input: item.kind === 'shop' ? input : null,
-        state: 'unpaid'
-      })
-      .select()
-      .single()
-    if (reserve) return reply({}, 409)
+    const { data, error: reserve } = await db.rpc('reserve_zio_order', {
+      ...params,
+      p_id: body.id,
+      p_package: item.package ?? null,
+      p_title: item.title + ' · ' + item.label,
+      p_input: item.kind === 'shop' ? input : null,
+      p_method: method,
+      p_amount: body.amount
+    })
+    if (reserve || !data) throw Error('reserve')
+    if (data.error) return reply(data, data.error === 'rate_limit' ? 429 : 409)
+    const order = data.order
+    if (order.state !== 'unpaid') {
+      // A committed debit is final even when the upstream delivery is delayed.
+      const result = data.created ? await refresh(db, payos, api, order).catch(() => order) : order
+      return reply({ receipt: receipt(result) })
+    }
+    if (!data.created) {
+      if (!order.payment_link_id) return reply({ error: 'conflict' }, 409)
+      return reply({ url: checkoutUrl(order.payment_link_id) })
+    }
     const redirect = origin + '/?zio=' + order.id + '#additional-products'
     const link = await payos.paymentRequests.create({
       orderCode: order.order_code,
-      amount: item.amount,
+      amount: order.amount,
       description: 'HA' + order.order_code,
       returnUrl: redirect,
       cancelUrl: redirect,
       expiredAt: Math.floor(Date.now() / 1000) + 900
     })
-    if (link.amount !== item.amount || link.orderCode !== order.order_code || !link.paymentLinkId)
+    if (link.amount !== order.amount || link.orderCode !== order.order_code || !link.paymentLinkId)
       throw Error('payment')
     const saved = await db
       .from('zio_orders')

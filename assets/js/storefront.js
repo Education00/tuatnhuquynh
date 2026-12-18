@@ -1,4 +1,4 @@
-import { storefront } from './ziokatz.js?v=cards3'
+import { storefront } from './ziokatz.js?v=vipwallet1'
 import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js'
 import { openModDialog, modCatalog } from './payment/mod-dialog.js?v=modrules1'
 import { goldOrderApi } from './payment/gold-order-client.mjs'

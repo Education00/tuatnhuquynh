@@ -1,6 +1,6 @@
 import { client, $, authUrl, publicKey, unwrap } from './client.js'
 import { purchasePlan } from './purchase.js'
-import { setupDashboard } from './dashboard.js?v=history1'
+import { setupDashboard } from './dashboard.js?v=vipwallet1'
 import { openGoldWallet } from './wallet.js'
 
 // Supabase allows this exact URL. The host redirect preserves the PKCE code on the active storefront.

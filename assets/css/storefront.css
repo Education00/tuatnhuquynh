@@ -799,6 +799,7 @@ body:has(#vip-details[open]) { overflow: hidden; }
   background: var(--night-action, #e5eee4);
 }
 .zio-result:not(:empty) {
+  scroll-margin-top: 96px;
   margin-bottom: 28px;
   text-align: center;
   overflow-wrap: anywhere;
@@ -860,3 +861,52 @@ body:has(#vip-details[open]) { overflow: hidden; }
   .vip-panel { padding: 18px 13px; }
   .vip-icons img { width: 38px; height: 38px; }
 }
+
+.vip-review { margin: 0; padding: 0; text-align: left; font-weight: 700; }
+.vip-back {
+  display: block;
+  margin: -6px auto 14px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.vip-coupon {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
+}
+.vip-coupon label { grid-column: 1 / -1; }
+.vip-coupon input, .vip-coupon button, .vip-method label {
+  min-height: 44px;
+  border: 1px solid var(--night-border, #e4ddcf);
+  border-radius: 13px;
+  padding: 9px 12px;
+  color: inherit;
+  background: transparent;
+}
+.vip-coupon input { font-size: 16px; min-width: 0; }
+.vip-coupon button, .vip-method label:has(:checked) {
+  background: var(--night-action, #fff5d6);
+  border-color: var(--night-gold, #eab534);
+}
+.vip-summary { margin: 16px 0; }
+.vip-summary div, .vip-method label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.vip-summary dd, .vip-method span { margin-left: auto; }
+.vip-summary div:not(:last-child) { color: var(--muted); margin-bottom: 4px; }
+.vip-summary div:last-child {
+  padding-top: 9px;
+  border-top: 1px dashed var(--night-border, #d6cfbf);
+  font-size: 16px;
+  font-weight: 850;
+}
+.vip-method { min-width: 0; border: 0; margin: 0; padding: 0; }
+.vip-method label { margin-top: 7px; cursor: pointer; flex-wrap: wrap; }
+.vip-method label:has(:disabled) { opacity: .68; cursor: default; }
+.vip-method input { width: 17px; height: 17px; appearance: auto; accent-color: #986500; }
+.vip-hint { font-size: 13px; color: var(--muted); margin-top: 8px; font-weight: 600; }
+.vip-hint a { text-decoration: underline; }
+.vip-status { overflow-wrap: anywhere; }

@@ -17,10 +17,12 @@ async function request(body) {
   if (!signedIn) throw Error('login')
   const { client } = await import('./account/client.js')
   const { data, error } = await client.functions.invoke('ziokatz', { body })
-  if (error || !data)
-    throw Error(
-      error?.context?.status === 409 ? 'price' : error?.context?.status === 422 ? 'closed' : 'unavailable'
-    )
+  if (error || !data) {
+    if (error?.context?.status === 401) throw Error('login')
+    let reason
+    try { reason = (await error.context.clone().json()).error } catch { /* offline */ }
+    throw Error(reason || 'unavailable')
+  }
   return data
 }
 
@@ -37,6 +39,10 @@ function renderReceipt(box, row) {
   }
   box.replaceChildren(el('strong', states[row.state] || 'Đang kiểm tra'))
   if (row.order_code) box.append(el('p', row.title + ' · #' + row.order_code + ' · ' + money(row.amount)))
+  if (row.method) {
+    const payment = { wallet: 'Số dư ví', qr: 'Chuyển khoản QR', free: 'Miễn phí' }[row.method]
+    box.append(el('p', payment + (row.discountAmount ? ' · Đã giảm ' + money(row.discountAmount) : '')))
+  }
   if (['queued', 'review', 'manual'].includes(row.state))
     box.append(Object.assign(el('a', 'Hỗ trợ qua Zalo'), { href: 'https://zalo.me/0369587039' }))
   for (const item of row.delivery?.items || []) box.append(el('p', item))
@@ -188,6 +194,8 @@ export function storefront(root) {
     title.textContent = name
     icons.replaceChildren(...Array.from(card.querySelectorAll('.vip-logos img'), img => img.cloneNode()))
     plans.replaceChildren()
+    plans.hidden = false
+    dialog.querySelector('.vip-review').hidden = true
     status.replaceChildren()
     info.textContent = 'Đang tải giá…'
     field.hidden = pay.hidden = true
@@ -210,7 +218,7 @@ export function storefront(root) {
         selected = item
         for (const b of plans.children) b.setAttribute('aria-pressed', String(b === option))
         pay.hidden = Boolean(status.querySelector('a'))
-        pay.textContent = 'Thanh toán ' + money(item.amount)
+        pay.textContent = 'Tiếp tục · ' + money(item.amount)
       }
       for (const item of items) {
         const option = button('', () => select(item, option))
@@ -219,38 +227,152 @@ export function storefront(root) {
         plans.append(option)
         if (!selected && !shop) select(item, option)
       }
-      pay.onclick = async () => {
+      const review = dialog.querySelector('.vip-review')
+      const form = review.querySelector('form')
+      const code = form.querySelector('input')
+      const apply = form.querySelector('button')
+      const back = review.querySelector('.vip-back')
+      const methods = review.querySelector('fieldset')
+      const [qr, wallet] = methods.querySelectorAll('input')
+      const hint = methods.querySelector('.vip-hint')
+      let quote, attempt
+      const method = () => !quote.amount ? 'free' : wallet.checked ? 'wallet' : 'qr'
+      const details = () => ({
+        app, product: selected.product, package: selected.package, listAmount: selected.amount
+      })
+      function lock(on) {
+        busy = pay.disabled = close.disabled = field.disabled = on
+        back.disabled = apply.disabled = code.disabled = methods.disabled = on
+        for (const b of plans.children) b.disabled = on
+      }
+      function update() {
+        if (!quote) {
+          pay.textContent = 'Tiếp tục · ' + money(selected.amount)
+          return
+        }
+        const pendingCode = code.value.trim().toUpperCase() !== (quote.promo || '')
+        pay.disabled = pendingCode
+        pay.textContent = pendingCode ? 'Áp dụng hoặc xóa mã để tiếp tục'
+          : !quote.amount ? 'Xác nhận đơn 0 ₫'
+          : (wallet.checked ? 'Thanh toán bằng ví · ' : 'Tạo mã QR · ') + money(quote.amount)
+        hint.textContent = wallet.checked ? 'Số dư sau thanh toán ' + money(quote.balance - quote.amount)
+          : 'Mỗi mã QR chỉ sử dụng một lần.'
+        if (wallet.disabled && quote.walletEnabled && quote.amount) {
+          hint.append(' Số dư chưa đủ. ', Object.assign(el('a', 'Nạp thêm'), { href: '/tai-khoan/#wallet' }))
+        }
+      }
+      function showQuote(data) {
+        quote = data
+        attempt = null
+        info.textContent = shop ? selected.title : selected.label
+        plans.hidden = field.hidden = true
+        review.hidden = false
+        code.value = data.promo || ''
+        code.readOnly = !!data.promo
+        apply.textContent = data.promo ? 'Bỏ mã' : 'Áp dụng'
+        review.querySelector('.vip-base').textContent = money(selected.amount)
+        const discount = review.querySelector('.vip-discount')
+        discount.parentElement.hidden = !data.discountAmount
+        discount.textContent = '−' + money(data.discountAmount)
+        review.querySelector('.vip-total').textContent = money(data.amount)
+        methods.hidden = !data.amount
+        wallet.disabled = !data.walletEnabled || data.balance < data.amount || !data.amount
+        if (wallet.disabled) qr.checked = true
+        methods.querySelector('span').textContent = data.walletEnabled ? money(data.balance) : 'Tạm khóa'
+        status.textContent = ''
+      }
+      async function checkout(confirm) {
         if (busy || !selected || current !== version) return
-        busy = pay.disabled = close.disabled = field.disabled = true
-        pay.textContent = 'Đang tạo thanh toán…'
+        lock(true)
+        pay.textContent = confirm ? 'Đang xử lý…' : 'Đang kiểm tra giá…'
         status.replaceChildren()
         try {
-          const { url } = await request({
-            action: 'begin',
-            id: crypto.randomUUID(),
-            app,
-            product: selected.product,
-            package: selected.package,
-            amount: selected.amount,
-            customerInput: shop ? field.value : ''
-          })
-          if (!validPaymentUrl(url)) throw Error()
-          location.assign(url)
+          if (!confirm) {
+            const promo = quote?.promo ? '' : code.value.trim()
+            const data = await request({ action: 'quote', ...details(), amount: selected.amount, promo })
+            if (quote && data.owner !== quote.owner) throw Error('account_changed')
+            showQuote(data)
+            return
+          }
+          // An uncertain response must never turn a retry into a second debit.
+          const checking = !!attempt && attempt.method !== 'qr'
+          attempt ??= {
+            action: 'begin', id: crypto.randomUUID(), ...details(), amount: quote.amount,
+            owner: quote.owner, method: method(), promo: quote.promo, customerInput: shop ? field.value : ''
+          }
+          const { url, receipt } = checking
+            ? { receipt: await request({ action: 'refresh', id: attempt.id }) }
+            : await request(attempt)
+          if (receipt) {
+            dialog.close()
+            renderReceipt(result, receipt)
+            result.append(Object.assign(el('a', 'Đơn hàng của tôi'), { href: '/tai-khoan/#orders' }))
+            result.scrollIntoView({ block: 'center' })
+          } else if (attempt.method === 'qr' && validPaymentUrl(url)) {
+            location.assign(url)
+          } else throw Error('unavailable')
         } catch (e) {
-          busy = pay.disabled = close.disabled = field.disabled = false
-          pay.textContent = 'Thanh toán ' + money(selected.amount)
-          if (e.message === 'login') {
+          const messages = {
+            invalid_promo: 'Mã không áp dụng cho gói này, đã hết hạn hoặc hết lượt.',
+            wallet_disabled: 'Ví đang tạm khóa. Vui lòng chọn QR.',
+            insufficient_balance: 'Số dư không đủ. Vui lòng nạp thêm hoặc chọn QR.',
+            not_available: 'Gói này đang tạm ngừng nhận đơn.',
+            rate_limit: 'Bạn vừa tạo nhiều đơn. Vui lòng thử lại sau một phút.',
+            account_changed: 'Tài khoản đã thay đổi. Vui lòng tải lại trang.',
+            price_changed: 'Giá đã thay đổi. Vui lòng kiểm tra lại trước khi thanh toán.'
+          }
+          if (['login', 'session_expired'].includes(e.message)) {
             status.replaceChildren(Object.assign(el('a', 'Đăng nhập để mua gói'), { href: '/tai-khoan/' }))
-            pay.hidden = true
-          } else if (e.message === 'closed') {
-            status.textContent = 'Gói này đang tạm ngừng nhận đơn. Bạn chưa bị trừ tiền.'
-          } else if (e.message === 'price') {
-            openPlans(card, 'Giá đã thay đổi. Vui lòng kiểm tra lại trước khi thanh toán.')
-          } else {
-            status.textContent = 'Chưa mở được thanh toán. Kiểm tra Đơn hàng trước khi thử lại.'
+            pay.hidden = review.hidden = true
+          } else if (e.message === 'price_changed' || e.message === 'account_changed') {
+            openPlans(card, messages[e.message])
+          } else if (Object.hasOwn(messages, e.message)) {
+            attempt = null
+            status.textContent = messages[e.message]
+            if (['insufficient_balance', 'wallet_disabled'].includes(e.message)) {
+              if (e.message === 'wallet_disabled') quote.walletEnabled = false
+              wallet.disabled = qr.checked = true
+              methods.querySelector('span').textContent = e.message === 'wallet_disabled' ? 'Tạm khóa' : 'Không đủ'
+            }
+            if (confirm && e.message === 'invalid_promo') {
+              status.textContent += ' Bỏ mã để tính lại giá.'
+            }
+          } else if (confirm) {
+            status.append('Chưa xác nhận được giao dịch. Kiểm tra đơn trước khi thử lại.',
+              Object.assign(el('a', 'Đơn hàng của tôi'), { href: '/tai-khoan/#orders' }))
+          } else status.textContent = 'Chưa kiểm tra được giá. Vui lòng thử lại.'
+        } finally {
+          lock(false)
+          if (current === version && dialog.open) {
+            update()
+            if (attempt) {
+              back.disabled = apply.disabled = code.disabled = methods.disabled = true
+              pay.textContent = 'Kiểm tra lại đơn này'
+            }
           }
         }
       }
+      qr.checked = true
+      code.value = ''
+      form.onsubmit = event => {
+        event.preventDefault()
+        if (!code.value.trim()) return code.focus()
+        checkout(false)
+      }
+      code.oninput = () => { status.textContent = ''; update() }
+      methods.onchange = update
+      back.onclick = () => {
+        quote = null
+        code.value = ''
+        qr.checked = true
+        review.hidden = true
+        plans.hidden = false
+        field.hidden = !shop
+        info.textContent = shop ? 'Chọn sản phẩm' : 'Chọn thời hạn'
+        status.textContent = ''
+        update()
+      }
+      pay.onclick = () => checkout(!!quote)
     } catch {
       if (!dialog.open || current !== version) return
       info.textContent = 'Chưa tải được giá.'

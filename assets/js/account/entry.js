@@ -19,7 +19,7 @@ function destination() {
 }
 
 if (isStorefront()) {
-  import('./auth.js?v=recovery2')
+  import('./auth.js?v=vipwallet1')
 } else {
   location.replace(destination())
 }

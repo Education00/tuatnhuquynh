@@ -280,3 +280,29 @@ test('explicit insufficient credit after preflight returns to queue, ambiguous e
     assert.equal((await refresh(db, null, api, db.current())).state, expected)
   }
 })
+
+test('wallet and free orders use the retail snapshot for fulfillment, never payOS', async () => {
+  for (const amount of [0, 8000]) {
+    const db = storedOrder({
+      id: 'order', state: 'queued', paid_at: 'today', kind: 'dns', product: 'wink',
+      package: '1month', amount, list_amount: 15000, discount_amount: 15000 - amount,
+      payment_method: amount ? 'wallet' : 'free'
+    })
+    let calls = 0
+    const api = {
+      account: async () => ({ account: { balanceVnd: 12000 } }),
+      dnsPackages: async app => ({ app, packages: [{ id: '1month', priceVnd: 12000 }] }),
+      dnsBuy: async () => {
+        calls++
+        return { dohUrl: 'https://dns.ziokatzhub.online/install' }
+      }
+    }
+    const check = () => refresh(db, null, api, db.current())
+    await Promise.allSettled([check(), check()])
+    const summary = receipt(await check())
+    assert.equal(summary.amount, amount)
+    assert.equal(summary.discountAmount, 15000 - amount)
+    assert.equal(summary.state, 'ready')
+    assert.equal(calls, 1)
+  }
+})

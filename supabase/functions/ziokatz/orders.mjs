@@ -70,7 +70,7 @@ async function fulfill(db, api, row) {
   try {
     const [profile, cost] = await Promise.all([
       api.account(),
-      supplierCost(api, { ...row, amount: row.gold_list_amount ?? row.amount })
+      supplierCost(api, { ...row, amount: row.gold_list_amount ?? row.list_amount ?? row.amount })
     ])
     const credit = profile.account?.balanceVnd
     if (cost == null || !Number.isSafeInteger(credit) || credit < cost) return row
@@ -99,5 +99,8 @@ async function fulfill(db, api, row) {
 
 export function receipt(row) {
   const { id, order_code, title, amount, state, kind, delivery } = row
-  return { id, order_code, title, amount, state, kind, delivery: state === 'ready' ? delivery : null }
+  return { id, order_code, title, amount, state, kind,
+    method: row.payment_method ?? (kind === 'gold' ? undefined : 'qr'),
+    discountAmount: row.discount_amount ?? 0,
+    delivery: state === 'ready' ? delivery : null }
 }
