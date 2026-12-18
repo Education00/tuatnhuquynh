@@ -194,8 +194,7 @@ export function storefront(root) {
         plans.append(card)
       }
       if (items.length)
-        info.textContent =
-          'Thanh toán một lần qua payOS. Đơn có thể cần chờ xử lý sau khi thanh toán. Xem kết quả trong Tài khoản → Đơn hàng.'
+        info.textContent = 'Thanh toán một lần qua payOS. Xem kết quả trong Tài khoản → Đơn hàng.'
     } catch {
       if (v === version) {
         title.textContent = 'Chưa tải được giá. Vui lòng thử lại.'

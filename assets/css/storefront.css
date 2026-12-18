@@ -569,7 +569,20 @@ footer .lk-wm {
   color:#241d08;
 }
 #additional-products [hidden] {display:none!important}
-#additional-products .zio-plans {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:12px;margin:14px auto;max-width:920px}
+#additional-products .zio-plans {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px auto;
+  max-width: 920px;
+}
+@media (min-width: 720px) {
+  #additional-products .zio-plans { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 374px) {
+  #additional-products .zio-plans button { padding-inline: 6px; }
+  #additional-products .zio-plans button strong { font-size: clamp(18px, 5.4vw, 20px); }
+}
 #additional-products .zio-plans strong {display:block;font-size:21px;margin-top:8px}
 #additional-products button:hover {background:#ffe7a3}
 #additional-products a {text-decoration:underline}
