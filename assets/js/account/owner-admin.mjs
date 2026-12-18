@@ -636,8 +636,125 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     }
   }
 
+  const canViewDns = () => standalone && location.origin === 'https://adminhuuanh.huuanh.shop' && ownerWrite(snapshot)
+
+  function dnsOrder(order, token) {
+    const row = el('article', 'ha-dns-order')
+    const header = el('div', 'ha-dns-heading')
+    const info = el('div')
+    info.append(el('strong', '', order.title))
+    const meta = ['#' + order.order_code, order.username && '@' + order.username, money(order.amount), date(order.paid_at)]
+    info.append(el('p', 'ha-admin-muted', meta.filter(Boolean).join(' · ')))
+    header.append(info)
+    row.append(header)
+    if (order.state !== 'ready') {
+      header.append(pill(order.state === 'review' ? 'Cần đối soát' : 'Đang chờ cấp DNS', 'wait'))
+      return row
+    }
+    const toggle = button('Xem link DNS')
+    const details = el('div', 'ha-dns-links')
+    toggle.setAttribute('aria-expanded', 'false')
+    header.append(toggle)
+    row.append(details)
+    toggle.onclick = async () => {
+      const open = toggle.getAttribute('aria-expanded') !== 'true'
+      details.replaceChildren()
+      toggle.setAttribute('aria-expanded', String(open))
+      toggle.textContent = open ? 'Ẩn link' : 'Xem link DNS'
+      if (!open) return
+      toggle.disabled = true
+      const note = status('Đang tải link…')
+      details.append(note)
+      try {
+        const result = await request('admin_dns_links', { id: order.id, userId: order.user_id })
+        if (!live(token) || !row.isConnected) return
+        let shown = 0
+        for (const [key, label] of [['safari', 'Cài DNS bằng Safari'], ['doh', 'DNS qua HTTPS (DoH)']]) {
+          if (!result[key]) continue
+          const url = new URL(result[key])
+          if (url.protocol !== 'https:' || url.username || url.password ||
+              !['dns.ziokatzhub.online', 'ziokatzhub.online', 'www.ziokatzhub.online'].includes(url.host)) continue
+          const line = el('div', 'ha-dns-line')
+          const value = input('text', { readonly: '', value: url.href, autocomplete: 'off' })
+          value.onclick = () => value.select()
+          const copy = button(key === 'safari' ? 'Sao chép link Safari' : 'Sao chép DoH', 'quiet')
+          copy.onclick = async () => {
+            try {
+              await navigator.clipboard.writeText(url.href)
+              resultMessage(note, key === 'safari' ? 'Đã sao chép link Safari' : 'Đã sao chép DoH')
+            } catch {
+              value.focus()
+              value.select()
+              resultMessage(note, 'Đã chọn link. Bạn có thể sao chép thủ công.')
+            }
+          }
+          line.append(field(label, value), copy)
+          details.insertBefore(line, note)
+          shown++
+        }
+        resultMessage(note, shown ? '' : 'Đơn này chưa có link DNS.')
+      } catch {
+        resultMessage(note, 'Chưa tải được link. Hãy đóng và mở lại.', true)
+      } finally {
+        toggle.disabled = false
+      }
+    }
+    return row
+  }
+
+  function showDns(target, token, userId) {
+    const card = section('Sản phẩm DNS đã mua')
+    const list = el('div', 'ha-admin-directory')
+    const msg = status()
+    const pages = el('div', 'ha-admin-actions')
+    let generation = 0
+    if (!userId) {
+      const form = el('form', 'ha-admin-search')
+      const code = input('search', { inputmode: 'numeric', placeholder: 'Nhập mã đơn DNS', maxlength: '17' })
+      const go = button('Tìm đơn', 'primary')
+      go.type = 'submit'
+      form.append(field('Mã đơn', code), go)
+      form.onsubmit = event => {
+        event.preventDefault()
+        const q = code.value.trim().replace(/^#/, '')
+        if (q && (!/^\d+$/.test(q) || !Number.isSafeInteger(Number(q)) || Number(q) < 1))
+          return resultMessage(msg, 'Mã đơn chỉ gồm chữ số.', true)
+        load(q ? Number(q) : undefined)
+      }
+      code.onsearch = () => { if (!code.value) load() }
+      card.append(form)
+    }
+    card.append(msg, list, pages)
+    target.append(card)
+    async function load(code, page = 0) {
+      const seq = ++generation
+      list.replaceChildren()
+      pages.replaceChildren()
+      resultMessage(msg, 'Đang tải đơn DNS…')
+      const add = (label, go) => {
+        const control = button(label)
+        control.onclick = go
+        pages.append(control)
+      }
+      try {
+        const data = await request('admin_dns_orders', { userId, code, page })
+        if (!live(token) || seq !== generation || !card.isConnected) return
+        for (const order of data.orders) list.append(dnsOrder(order, token))
+        resultMessage(msg, data.orders.length ? '' : code ? 'Không tìm thấy đơn DNS đã thanh toán.' : 'Chưa có đơn DNS.')
+        if (page) add('Trang DNS trước', () => load(code, page - 1))
+        if (data.more) add('Trang DNS sau', () => load(code, page + 1))
+      } catch {
+        if (!live(token) || seq !== generation || !card.isConnected) return
+        resultMessage(msg, 'Không tải được đơn DNS.', true)
+        add('Thử lại', () => load(code, page))
+      }
+    }
+    return load()
+  }
+
   function renderCredit(target, user, balance, walletPill, token) {
     target.replaceChildren()
+    if (canViewDns() && user.user_id) showDns(target, token, user.user_id)
     const card = section(
       'Cộng số dư',
       'Tiền chỉ được cộng sau khi bạn xác nhận đúng người nhận, số tiền và lý do'
@@ -1144,7 +1261,8 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     ['orders', 'Tất cả'],
     ['paid', 'Đã trả'],
     ['unpaid', 'Chưa ghi nhận'],
-    ['trials', 'Dùng thử']
+    ['trials', 'Dùng thử'],
+    ['dns', 'DNS']
   ]
   const promoViews = [
     ['discounts', 'Giảm theo gói'],
@@ -1153,6 +1271,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
   async function route(dest) {
     if (ended || writing) return
     const token = ++turn
+    if (dest === 'dns' && !canViewDns()) dest = 'orders'
     current = dest
     const choices = [orderViews, promoViews].find((group) => group.some(([id]) => id === dest))
     const parent = choices?.[0][0] ?? dest
@@ -1161,6 +1280,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     for (const [id, b] of tabs) b.setAttribute('aria-current', id === parent ? 'page' : 'false')
     filters.replaceChildren()
     for (const [id, label] of choices ?? []) {
+      if (id === 'dns' && !canViewDns()) continue
       const tab = button(label, 'quiet')
       tab.setAttribute('aria-pressed', String(id === dest))
       tab.onclick = () => route(id)
@@ -1173,6 +1293,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     if (dest === 'users') return showUsers(token)
     if (dest === 'security') return showSecurity()
     if (dest === 'wallet') return showWallet()
+    if (dest === 'dns') return showDns(pane, token)
     if (parent === 'orders') {
       const rows = recentOrders().filter((o) => {
         if (dest === 'orders') return true

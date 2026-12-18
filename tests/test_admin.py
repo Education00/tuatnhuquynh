@@ -74,6 +74,17 @@ def fixture(route):
         assert set(req.headers) & {'x-supabase-api-version'} == set()
         action = body['action']
         actions.append(action)
+        if action == 'admin_dns_orders':
+            assert write and body.get('userId','0') == '0'
+            rows = [{'id':'one','user_id':'0','order_code':123,'title':'Spotify Premium · 1 tháng',
+                     'amount':0,'paid_at':now,'state':'ready'},
+                    {'id':'two','user_id':'0','order_code':456,'title':'Spotify Premium · 3 tháng',
+                     'amount':50000,'paid_at':now,'state':'queued'}]
+            return route.fulfill(json={'orders':[r for r in rows if not body.get('code') or r['order_code']==body['code']]},headers=headers)
+        if action == 'admin_dns_links':
+            assert write and body == {'action':action,'id':'one','userId':'0'}
+            return route.fulfill(json={'safari':'https://dns.ziokatzhub.online/install-test',
+                'doh':'https://dns.ziokatzhub.online/dns-test'},headers=headers)
         if action == 'admin_mod_preflight':
             assert write and body == {'action': action}
             return route.fulfill(json={'connection':connection, 'paymentConfigured': True,
@@ -195,6 +206,7 @@ with sync_playwright() as pw:
         page.set_viewport_size({'width':w,'height':844})
         fits()
         click('Đơn hàng')
+        expect(page.get_by_role('button',name='DNS',exact=True)).to_have_count(0)
         expect(page.locator('tbody tr')).to_have_count(15)
         expect(page.locator('tbody tr').first).to_contain_text('Mod dùng thử 3 ngày')
         fits()
@@ -264,6 +276,30 @@ with sync_playwright() as pw:
     expect(page.locator('.ha-admin-notice')).to_contain_text('Có quyền cập nhật')
     click('Đơn hàng')
     expect(page.locator('.ha-order-table')).to_contain_text('@legacy_handle')
+    click('DNS')
+    expect(page.locator('.ha-dns-order')).to_have_count(2)
+    assert 'admin_dns_links' not in actions
+    expect(page.get_by_text('Đang chờ cấp DNS')).to_be_visible()
+    page.fill('[type=search]','#123')
+    click('Tìm đơn')
+    expect(page.locator('.ha-dns-order')).to_have_count(1)
+    click('Xem link DNS')
+    expect(page.get_by_label('Cài DNS bằng Safari')).to_have_value('https://dns.ziokatzhub.online/install-test')
+    fits()
+    page.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async s=>window.copied=s}})")
+    click('Sao chép DoH')
+    assert page.evaluate('window.copied') == 'https://dns.ziokatzhub.online/dns-test'
+    click('Ẩn link')
+    expect(page.locator('.ha-dns-line')).to_have_count(0)
+    click('Người dùng')
+    page.locator('.ha-admin-user button').first.click()
+    click('Xem link DNS')
+    expect(page.locator('.ha-dns-line')).to_have_count(2)
+    fits()
+    page.set_viewport_size({'width':1360,'height':920})
+    fits()
+    click('Thu gọn')
+    expect(page.locator('.ha-dns-line')).to_have_count(0)
     click('Ưu đãi')
     discount = page.locator('.ha-admin-rule input[type=number]').first
     discount.fill('100')

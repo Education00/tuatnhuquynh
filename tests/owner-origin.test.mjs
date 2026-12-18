@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
 import vm from 'node:vm'
+import { adminDns } from '../supabase/functions/owner-admin/dns.mjs'
 import { checkModConnection } from '../supabase/functions/owner-admin/mod-connection.mjs'
 import { ownerAllowed, verifiedSessionId } from '../supabase/functions/owner-admin/gates.mjs'
 
@@ -17,6 +18,7 @@ test('owner-admin binds CORS to each request and checks the verified actor', asy
   const source = readFileSync('supabase/functions/owner-admin/index.ts', 'utf8').replace(/^import .*;$/gm, '')
   vm.runInNewContext(stripTypeScriptTypes(source), {
     Response,
+    adminDns,
     checkModConnection: (read) => checkModConnection(read, async () => {
       connections++
       return Response.json({ privateInfo: 'ignored' })
@@ -90,6 +92,11 @@ test('owner-admin binds CORS to each request and checks the verified actor', asy
   assert.equal((await invoke(www, 'POST', true, check)).status, 400)
   assert.equal((await invoke(admin, 'POST', true, { ...check, url: 'https://invalid.invalid' })).status, 400)
   canWrite = false
+  for (const action of ['admin_dns_orders', 'admin_dns_links']) {
+    assert.equal((await invoke(admin, 'POST', false, {action})).status, 404)
+    assert.equal((await invoke(www, 'POST', true, {action})).status, 400)
+    assert.equal((await invoke(admin, 'POST', true, {action})).status, 404)
+  }
   assert.equal((await invoke(admin, 'POST', true, check)).status, 404)
   assert.equal((await invoke(admin, 'POST', true, preflight)).status, 404)
   assert.equal((await invoke(www, 'POST', true, preflight)).status, 400)
@@ -97,6 +104,9 @@ test('owner-admin binds CORS to each request and checks the verified actor', asy
   assert.equal((await invoke(admin, 'POST', true, { ...preflight, handle: 'fixture' })).status, 400)
   assert.equal(connections, 0)
   canWrite = true
+  const badDns = await invoke(admin, 'POST', true, {action:'admin_dns_links', id:'invalid'})
+  assert.equal((await badDns.json()).error, 'invalid_request')
+  assert.equal(calls.at(-1).p_action, 'admin_snapshot')
   const response = await invoke(admin, 'POST', true, check)
   assert.equal(calls.at(-1).p_action, 'admin_snapshot')
   assert.equal(calls.at(-1).p_session_id, session)
@@ -147,4 +157,33 @@ test('manual Mod account check uses only a server secret, with no redirects, ret
     assert.ok(opts.signal instanceof AbortSignal)
   }
   assert.equal(await checkModConnection(read, async () => { throw Error('private data') }), 'unavailable')
+})
+
+test('DNS links require a matching paid, ready DNS order for this account', async () => {
+  const id = '20000000-0000-4000-8000-000000000001'
+  const userId = '30000000-0000-4000-8000-000000000001'
+  const filters = {}
+  const db = {
+    from(table) { assert.equal(table, 'zio_orders'); return this },
+    select(fields) { this.fields = fields; return this },
+    eq(k,v) { filters[k] = v; return this },
+    not(k,op,v) { assert.deepEqual([k,op,v], ['paid_at','is',null]); return this },
+    order() { return this },
+    range(start,end) {
+      assert.deepEqual([start,end],[20,40])
+      assert.doesNotMatch(this.fields,/delivery|customer_input/)
+      return {data:[]}
+    },
+    maybeSingle() {
+      assert.equal(this.fields,'delivery')
+      assert.deepEqual(filters,{kind:'dns',id,user_id:userId,state:'ready'})
+      return {data:{delivery:{safariQuickInstall:'https://dns.ziokatzhub.online/test',
+        dohUrl:'https://dns.ziokatzhub.online.evil.invalid/test',items:['private']}}}
+    }
+  }
+  assert.deepEqual(await adminDns(db,'admin_dns_links',{id,userId}),
+    {safari:'https://dns.ziokatzhub.online/test',doh:null})
+  assert.deepEqual(await adminDns(db,'admin_dns_orders',{userId,page:1}),{orders:[],more:false})
+  for (const payload of [{userId:'bad'},{code:-1},{page:-1},{select:'delivery'}])
+    assert.equal((await adminDns(db,'admin_dns_orders',payload)).error,'invalid_request')
 })
