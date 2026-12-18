@@ -45,6 +45,11 @@ html {
   border-radius: 24px;
   font-weight: 700;
 }
+/* Reserve space below both plan tabs. Product rows can grow beyond it. */
+#additional-products {
+  min-height: 224px;
+  min-height: clamp(200px, 28svh, 300px);
+}
 .footer-note {
   display: block;
   text-align: center;
