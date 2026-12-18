@@ -1,3 +1,4 @@
+import { storefront } from './ziokatz.js'
 import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js'
 import { openModDialog, modCatalog } from './payment/mod-dialog.js?v=modrules1'
 import { goldOrderApi } from './payment/gold-order-client.mjs'
@@ -50,7 +51,7 @@ one('[aria-label="Cuộn xuống"]')?.addEventListener('click', () => one('#pric
 const goldUpgrade = one('#gold-upgrade-dialog')
 const goldPending = new Map()
 const goldPaymentOrigin = 'https://payment.huuanh.shop'
-const goldPrices = { 'gold-1': 10000, 'gold-3': 25000, 'gold-6': 50000, 'gold-12': 85000 }
+const goldPrices = { 'gold-1': 10000, 'gold-2': 20000, 'gold-3': 30000, 'gold-6': 50000, 'gold-12': 90000 }
 const goldPath = /^\/gold-payment\.html#[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 const quoteValid = (q) =>
@@ -364,3 +365,5 @@ if (widget && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   ).observe(grid)
   document.addEventListener('visibilitychange', scheduleWidget)
 }
+
+if (one('#additional-products')) storefront(one('#additional-products'))

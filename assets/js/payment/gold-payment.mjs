@@ -12,7 +12,8 @@ if (hosts.includes(location.hostname)) {
   renderGoldPayment()
 }
 function renderGoldPayment() {
-  const priceByPlan = { 'gold-1': 10000, 'gold-3': 25000, 'gold-6': 50000, 'gold-12': 85000 }
+  const priceByPlan = { 'gold-1': 10000, 'gold-2': 20000, 'gold-3': 30000, 'gold-6': 50000, 'gold-12': 90000 }
+  const legacyPrices = { 'gold-1': 10000, 'gold-3': 25000, 'gold-6': 50000, 'gold-12': 85000 }
   const tokenPattern = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i
   const panel = document.createElement('section')
   panel.className = 'gold-checkout'
@@ -141,7 +142,7 @@ function renderGoldPayment() {
   const validPrice = (o) =>
     o &&
     Object.hasOwn(priceByPlan, o.plan) &&
-    o.baseAmount === priceByPlan[o.plan] &&
+    (o.baseAmount === priceByPlan[o.plan] || o.baseAmount === legacyPrices[o.plan]) &&
     Number.isSafeInteger(o.discountAmount) &&
     o.discountAmount >= 0 &&
     Number.isSafeInteger(o.amount) &&
@@ -165,7 +166,9 @@ function renderGoldPayment() {
       link.href = 'https://zalo.me/0369587039'
       link.target = '_blank'
       link.rel = 'noopener noreferrer'
-      panel.append(node('p', 'Gửi mã đơn qua Zalo để được hỗ trợ kích hoạt gói.'), link)
+      const activate = node('a', 'Kích hoạt trong Đơn hàng', 'gold-primary gold-contact')
+      activate.href = 'https://www.huuanh.shop/tai-khoan/#orders'
+      panel.append(node('p', 'Mở đơn đã thanh toán trong tài khoản để nhập liên kết mời Locket. Nếu cần hỗ trợ, gửi mã đơn qua Zalo.'), activate, link)
       showReceiptActions(panel, o.orderCode, 'https://www.huuanh.shop/')
       return
     }

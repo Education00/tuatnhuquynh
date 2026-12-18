@@ -48,10 +48,10 @@
     <link rel="canonical" href="https://www.huuanh.shop/" />
     <link rel="preconnect" href="https://kvhqzctzfaukormgtbov.supabase.co" crossorigin />
     <link rel="preconnect" href="https://payment.huuanh.shop" />
-    <link href="/assets/css/storefront.css?v=products1" rel="stylesheet" />
-    <link rel="stylesheet" href="/assets/css/checkout.css?v=ha-2" />
+    <link href="/assets/css/storefront.css?v=zio1" rel="stylesheet" />
+    <link rel="stylesheet" href="/assets/css/checkout.css?v=zio1" />
     <script type="module" src="/assets/js/navigation.js?v=menu2"></script>
-    <script type="module" src="/assets/js/storefront.js?v=modrules1"></script>
+    <script type="module" src="/assets/js/storefront.js?v=zio1"></script>
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
     <link rel="stylesheet" href="/assets/css/hero-season.css?v=brand1" />
     <script defer src="/assets/js/hero-season.js"></script>
@@ -675,7 +675,7 @@
                 <div
                   class="plans official-tier-rail"
                   role="region"
-                  aria-label="So sánh 4 gói Locket Gold"
+                  aria-label="So sánh 5 gói Locket Gold"
                   tabindex="0"
                 >
                   <article class="plan official-tier" aria-label="Gói 1 tháng">
@@ -723,6 +723,51 @@
                       Chọn gói
                     </button>
                   </article>
+                  <article class="plan official-tier" aria-label="Gói 2 tháng">
+                    <span class="badge"><span class="bl">2 tháng</span><span class="bs">2 tháng</span></span>
+                    <div class="ptop">
+                      <img
+                        class="pico"
+                        src="/assets/logos/gold-on-black.webp"
+                        alt=""
+                        width="46"
+                        height="46"
+                      />
+                      <div>
+                        <h4 class="pname">Locket Gold</h4>
+                        <p class="pdesc">Thời hạn 2 tháng</p>
+                      </div>
+                    </div>
+                    <div class="price" aria-label="20.000 đồng">20.000 ₫</div>
+                    <p class="official-tier-price-note">Thanh toán một lần</p>
+                    <ul class="official-tier-features">
+                      <li class="feature-highlight feature-official">
+                        <strong>Nâng cấp trong ứng dụng Locket</strong>
+                      </li>
+                      <li>Đăng từ thư viện ảnh</li>
+                      <li>Quay video dài hơn</li>
+                      <li>Bạn bè không giới hạn</li>
+                      <li>Không quảng cáo</li>
+                      <li>Khôi phục chuỗi ngày liên tiếp</li>
+                      <li>Đổi biểu tượng ứng dụng</li>
+                      <li class="feature-highlight feature-badge">
+                        <span class="gold-benefit-label"
+                          ><strong>Hiển thị huy hiệu Gold</strong
+                          ><span class="gold-benefit-badge" aria-hidden="true"
+                            ><svg viewBox="0 0 16 16" width="12" height="12" focusable="false">
+                              <path
+                                fill="currentColor"
+                                d="M8 13.8c-.25 0-.5-.1-.69-.29L2.9 9.09a3.47 3.47 0 0 1 4.91-4.91l.19.19.19-.19a3.47 3.47 0 0 1 4.91 4.91l-4.41 4.42a.98.98 0 0 1-.69.29Z"
+                              /></svg></span
+                        ></span>
+                      </li>
+                      <li>Đổi giao diện camera</li>
+                      <li>Không cần cài DNS</li>
+                    </ul>
+                    <button type="button" class="btn btn-block official-upgrade-btn" data-gold-plan="gold-2">
+                      Chọn gói
+                    </button>
+                  </article>
                   <article class="plan official-tier" aria-label="Gói 3 tháng">
                     <span class="badge"><span class="bl">3 tháng</span><span class="bs">3 tháng</span></span>
                     <div class="ptop">
@@ -738,7 +783,7 @@
                         <p class="pdesc">Thời hạn 3 tháng</p>
                       </div>
                     </div>
-                    <div class="price" aria-label="25.000 đồng">25.000 ₫</div>
+                    <div class="price" aria-label="30.000 đồng">30.000 ₫</div>
                     <p class="official-tier-price-note">Thanh toán một lần</p>
                     <ul class="official-tier-features">
                       <li class="feature-highlight feature-official">
@@ -830,7 +875,7 @@
                         <p class="pdesc">Thời hạn 12 tháng</p>
                       </div>
                     </div>
-                    <div class="price" aria-label="85.000 đồng">85.000 ₫</div>
+                    <div class="price" aria-label="90.000 đồng">90.000 ₫</div>
                     <p class="official-tier-price-note">Thanh toán một lần</p>
                     <ul class="official-tier-features">
                       <li class="feature-highlight feature-official">
@@ -1002,7 +1047,25 @@
               </div>
             </div>
           </section>
-        <div id="additional-products" class="wrap"></div>
+        <section id="additional-products" class="wrap" aria-labelledby="zio-title">
+          <h2 id="zio-title">Ứng dụng và DNS VIP</h2>
+          <label for="zio-product">Chọn sản phẩm</label>
+          <select id="zio-product">
+            <option value="all">Combo All-in-One</option>
+            <option value="50in1">50-in-1 Apps</option>
+            <option value="spotify">Spotify Premium</option>
+            <option value="youtube">YouTube Premium</option>
+            <option value="duolingo">Duolingo MAX</option>
+            <option value="soundcloud">SoundCloud Go+</option>
+            <option value="picsart">PicsArt Gold</option>
+            <option value="camscanner">CamScanner</option>
+            <option value="wink">Wink VIP</option>
+            <option value="meitu">Meitu VIP</option>
+            <option value="hypic">Hypic VIP</option>
+            <option value="faceu">FaceU</option>
+            <option value="shop">Gian hàng số</option>
+          </select>
+        </section>
         </main>
         <footer class="relative mt-10">
           <div class="mx-auto flex max-w-[1080px] flex-col gap-8">

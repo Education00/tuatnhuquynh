@@ -1,3 +1,4 @@
+import { goldActivation, productHistory } from '../ziokatz.js'
 import { dnsLinks } from '../payment/dns-links.js'
 import { paymentPlans } from '../payment/mod-plans.js'
 import { money, date } from '../format.js'
@@ -87,6 +88,7 @@ function orderEntry(row) {
     node('span', money(row.amount) + ' · ' + status),
     link
   )
+  if (gold && row.paid_at) goldActivation(entry,row.order_code)
   if (!gold && row.paid_at) appendDns(entry, row)
   return entry
 }
@@ -116,6 +118,7 @@ function pagedHistory(state, kind, request, render, empty) {
       if (!current()) return
       // Active trials have no order number and must not shift the paid-order cursor.
       const rows = items.slice(0, 20)
+      if (!append && kind === 'orders') list.append(productHistory())
       list.append(...pinned.map(render), ...rows.map(render))
       last = rows.at(-1)
       notice.textContent = !append && !rows.length && !pinned.length ? empty : ''

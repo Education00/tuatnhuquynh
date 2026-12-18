@@ -2,9 +2,10 @@ import { paymentState, checkoutUrl } from '../_shared/payment-state.mjs'
 
 const catalog = Object.freeze({
   'gold-1': { months: 1, amount: 10000 },
-  'gold-3': { months: 3, amount: 25000 },
+  'gold-2': { months: 2, amount: 20000 },
+  'gold-3': { months: 3, amount: 30000 },
   'gold-6': { months: 6, amount: 50000 },
-  'gold-12': { months: 12, amount: 85000 }
+  'gold-12': { months: 12, amount: 90000 }
 })
 const uuid = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i
 const support = 'https://zalo.me/0369587039'
@@ -26,7 +27,7 @@ export function checkout({ orders, provider, enabled = false, now = Date.now }) 
   const validOrder = (o) =>
     o &&
     validPlan(o.plan) &&
-    catalog[o.plan].amount === o.baseAmount &&
+    (catalog[o.plan].amount === o.baseAmount || ({ 'gold-3': 25000, 'gold-12': 85000 })[o.plan] === o.baseAmount && o.baseAmount != null) &&
     Number.isSafeInteger(o.amount) &&
     Number.isSafeInteger(o.discountAmount) &&
     (o.amount >= 2000 || (o.amount === 0 && o.paidAt && !o.payment && !o.walletPaid)) &&
@@ -61,7 +62,7 @@ export function checkout({ orders, provider, enabled = false, now = Date.now }) 
           typeof a.requestId !== 'string' ||
           !uuid.test(a.requestId) ||
           (a.expectedAmount != null &&
-            (!Number.isSafeInteger(a.expectedAmount) || (a.expectedAmount !== 0 && a.expectedAmount < 2000) || a.expectedAmount > 85000))
+            (!Number.isSafeInteger(a.expectedAmount) || (a.expectedAmount !== 0 && a.expectedAmount < 2000) || a.expectedAmount > 90000))
         )
           return fail(400, 'invalid_order')
         const res = await orders.reserve({

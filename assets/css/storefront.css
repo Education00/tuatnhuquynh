@@ -540,3 +540,36 @@ footer .lk-wm {
     bottom: calc(100px + env(safe-area-inset-bottom));
   }
 }
+
+#additional-products {
+  margin-block: 32px;
+  text-align: center;
+  scroll-margin-top: 95px;
+  overflow-wrap: anywhere;
+}
+#additional-products h2 {font-size: clamp(24px, 4vw, 34px); font-weight: 750; letter-spacing: -.04em}
+#additional-products :is(p,h3,label) {display:block;margin:14px 0;font-size:15px}
+#additional-products :is(button,select,input) {
+  border: 1px solid #d8b64e;
+  border-radius: 16px;
+  color:#30220a;
+  background:#fffcf4;
+  padding: 13px 18px;
+  font:inherit;
+  max-width: 100%;
+  cursor:pointer;
+}
+#additional-products > button, #additional-products .zio-result a {
+  display:inline-block;
+  padding:14px 20px;
+  margin:6px;
+  background:#ffd452;
+  border-radius:16px;
+  font-weight:700;
+  color:#241d08;
+}
+#additional-products [hidden] {display:none!important}
+#additional-products .zio-plans {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:12px;margin:14px auto;max-width:920px}
+#additional-products .zio-plans strong {display:block;font-size:21px;margin-top:8px}
+#additional-products button:hover {background:#ffe7a3}
+#additional-products a {text-decoration:underline}

@@ -54,7 +54,7 @@ export function openGoldWallet(state, token) {
         return
       }
       const valid =
-        Object.hasOwn({ 'gold-1': 1, 'gold-3': 1, 'gold-6': 1, 'gold-12': 1 }, quote.plan) &&
+        Object.hasOwn({ 'gold-1': 1, 'gold-3': 1, 'gold-6': 1, 'gold-2': 1, 'gold-12': 1 }, quote.plan) &&
         Number.isSafeInteger(quote.amount) &&
         Number.isSafeInteger(Number(quote.balance))
       if (!valid) throw Error('invalid quote')

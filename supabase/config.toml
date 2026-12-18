@@ -14,3 +14,6 @@ verify_jwt = false
 
 [functions.mod-ctv]
 verify_jwt = false
+
+[functions.ziokatz]
+verify_jwt = false

@@ -2,7 +2,7 @@ import { storeSession } from './store-session.js'
 
 // Only put the plan ID in the login URL. Keep the handle in the current tab.
 export function purchasePlan(value) {
-  return /^(gold-(1|3|6|12)|month|quarter|halfYear|year|lifetime)$/.test(value) ? value : null
+  return /^(gold-(1|2|3|6|12)|month|quarter|halfYear|year|lifetime)$/.test(value) ? value : null
 }
 
 const pendingKey = 'ha-purchase-target'

@@ -1,3 +1,4 @@
+import { canSupply, provider as zio } from '../ziokatz/provider.mjs'
 import { buyerId, clients } from '../_shared/clients.ts'
 import { reconcile } from '../_shared/reconcile.ts'
 import { checkout } from './checkout-core.mjs'
@@ -66,6 +67,19 @@ Deno.serve(async (req) => {
     }
     const orders = {
       async reserve({ requestId, plan, promo, expectedAmount }: any) {
+        const quote = await db.rpc('gold_price_quote', {p_plan:plan, p_coupon:promo})
+        if (quote.error) throw Error('quote_unavailable')
+        if (quote.data?.error) return {error:quote.data.error}
+        if (quote.data.amount !== expectedAmount) return {error:'price_changed'}
+        const api = zio(Deno.env.get('ZIOKATZ_API_KEY'))
+        const retail = zio(Deno.env.get('ZIOKATZ_RETAIL_API_KEY'))
+        const [available, prices, me] = await Promise.all([
+          canSupply(api,{kind:'gold', product:plan, amount:quote.data.baseAmount}),
+          retail.goldPackages(), retail.account()
+        ])
+        if (!available || me.account?.pricingTier !== 'member' || !prices.enabled ||
+            !prices.packages.some((p:any) => 'gold-'+p.months===plan && p.priceVnd===quote.data.baseAmount))
+          return {error:'gold_not_open'}
         const { data, error } = await db.rpc('reserve_gold_qr_order_v3', {
           p_owner: owner,
           p_request: requestId,

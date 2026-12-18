@@ -139,6 +139,18 @@ def fulfill(r):
             me.update(body)
         else:
             data[k] = []
+    if k == "ziokatz":
+        if body["action"] == "gold":
+            assert body["code"] == 45
+            data[k] = {"state":"ready" if body.get("referralLink") else "new"}
+        elif body["action"] == "catalog":
+            assert body["app"] == "50in1"
+            data[k] = {"items":[{"product":"50in1","package":"1month","label":"Gói 1 tháng","amount":20000}]}
+        elif body["action"] == "begin":
+            assert body["amount"] == 20000 and body["product"] == "50in1" and body["package"] == "1month"
+            data[k] = {"url":"https://pay.payos.vn/web/dns"}
+        else:
+            raise AssertionError(body)
     if k == "customer-wallet":
         data[k] = {
             "url": "https://pay.payos.vn/web/test",
@@ -325,10 +337,19 @@ with sync_playwright() as pw:
         page.locator("#wallet-form button").click()
         page.wait_for_url("https://pay.payos.vn/web/test")
         print("wallet, error handling and top-up OK")
+        go("")
+        page.locator("#zio-product").select_option("50in1")
+        expect(page.locator(".zio-plans button")).to_contain_text("20.000")
+        page.locator(".zio-plans button").click()
+        page.wait_for_url("https://pay.payos.vn/web/dns",timeout=8000)
         go("tai-khoan/#orders")
         expect(page.locator('[data-view=orders]')).to_be_visible()
         history = page.locator('#orders-history')
         expect(history.locator('.order-dns')).to_have_count(2)
+        history.locator('.zio-gold button').click()
+        history.locator('.zio-gold input').fill('https://locket.camera/referrals/fixture')
+        history.locator('.zio-gold button').click()
+        expect(history.locator('.zio-gold')).to_contain_text('Đã hoàn tất')
         expect(history.locator('.wallet-entry').first).to_contain_text('dùng thử')
         expect(history.locator('.order-dns input').first).to_have_value('https://manhlocket.click/u/trial/test.mobileconfig')
         paid = history.locator('.wallet-entry').filter(has_text="@tester")
