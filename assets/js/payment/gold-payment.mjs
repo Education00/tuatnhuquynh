@@ -168,7 +168,7 @@ function renderGoldPayment() {
       link.rel = 'noopener noreferrer'
       const activate = node('a', 'Kích hoạt trong Đơn hàng', 'gold-primary gold-contact')
       activate.href = 'https://www.huuanh.shop/tai-khoan/#orders'
-      panel.append(node('p', 'Mở đơn đã thanh toán trong tài khoản để nhập liên kết mời Locket. Nếu cần hỗ trợ, gửi mã đơn qua Zalo.'), activate, link)
+      panel.append(node('p', 'Mở đơn đã thanh toán trong tài khoản để kiểm tra liên kết mời và xác nhận kích hoạt. Nếu cần hỗ trợ, gửi mã đơn qua Zalo.'), activate, link)
       showReceiptActions(panel, o.orderCode, 'https://www.huuanh.shop/')
       return
     }

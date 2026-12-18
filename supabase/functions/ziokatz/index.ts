@@ -76,13 +76,13 @@ Deno.serve(async (req) => {
       if (!body.referralLink) {
         const q = await db
           .from('gold_qr_orders')
-          .select('zio_eligible,paid_at,wallet_paid_at')
+          .select('zio_eligible,paid_at,wallet_paid_at,recipient_link')
           .eq('order_code', body.code)
           .eq('user_id', owner)
           .maybeSingle()
-        return reply({
-          state: q.data?.zio_eligible && (q.data.paid_at || q.data.wallet_paid_at) ? 'new' : 'manual'
-        })
+        if (q.error) throw q.error
+        if (!q.data?.zio_eligible || !(q.data.paid_at || q.data.wallet_paid_at)) return reply({ state: 'manual' })
+        return reply({ state: 'new', referralLink: q.data.recipient_link ?? null })
       }
       return reply(receipt(await startGold(db, supplier(), owner, body)))
     }

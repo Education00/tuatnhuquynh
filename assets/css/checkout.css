@@ -949,3 +949,13 @@
   #pricing .official-tier-rail::before,
   #pricing .official-tier-rail::after { content: none; }
 }
+
+#pricing #original-plan #gold-connect {
+  padding: 0;
+  margin: 0 auto 26px;
+  scroll-margin-top: 90px;
+}
+#gold-upgrade-dialog #gold-recipient {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

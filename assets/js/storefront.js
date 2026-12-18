@@ -1,3 +1,4 @@
+import { setupGoldRecipient } from './payment/gold-recipient.js?v=inline1'
 import { storefront } from './ziokatz.js?v=vipwallet1'
 import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js'
 import { openModDialog, modCatalog } from './payment/mod-dialog.js?v=modrules1'
@@ -49,6 +50,7 @@ one('.shop-receive')?.addEventListener('click', event => {
 })
 one('[aria-label="Cuộn xuống"]')?.addEventListener('click', () => one('#pricing')?.scrollIntoView())
 const goldUpgrade = one('#gold-upgrade-dialog')
+const recipient = setupGoldRecipient(button => choosePlan(button))
 const goldPending = new Map()
 const goldPaymentOrigin = 'https://payment.huuanh.shop'
 const goldPrices = { 'gold-1': 10000, 'gold-2': 20000, 'gold-3': 30000, 'gold-6': 50000, 'gold-12': 90000 }
@@ -97,7 +99,8 @@ async function goldQuote(plan, promo, refresh) {
   return goldOrderApi({ action: 'quote', plan, promo: promo || null })
 }
 
-function openGoldUpgrade(term, plan, price) {
+function openGoldUpgrade(term, plan, price, link) {
+  if (!link || recipient?.link !== link) return
   if (!goldUpgrade || goldUpgrade.open || !Object.hasOwn(goldPrices, plan)) return
   const confirm = goldUpgrade.querySelector('#gold-checkout-start')
   const error = goldUpgrade.querySelector('#gold-modal-error')
@@ -113,6 +116,7 @@ function openGoldUpgrade(term, plan, price) {
     count = 0,
     submitting = false
   goldUpgrade.querySelector('#gold-upgrade-term').textContent = term
+  goldUpgrade.querySelector('#gold-recipient').textContent = 'Liên kết nhận Gold · ' + new URL(link).pathname.slice(11)
   input.value = ''
   status.textContent = ''
   error.textContent = ''
@@ -173,7 +177,7 @@ function openGoldUpgrade(term, plan, price) {
     confirm.textContent = 'Đang tạo đơn…'
     error.textContent = ''
     const chosen = quote
-    const quoteKey = plan + '|' + (chosen.promo ?? '') + '|' + chosen.amount
+    const quoteKey = link + '|' + plan + '|' + (chosen.promo ?? '') + '|' + chosen.amount
     try {
       let pending = goldPending.get(quoteKey)
       if (!pending || Date.now() - pending.at > 14 * 60 * 1000) {
@@ -182,6 +186,7 @@ function openGoldUpgrade(term, plan, price) {
       }
       const order = await goldOrderApi({
         action: 'begin',
+        referralLink: link,
         plan,
         promo: chosen.promo,
         expectedAmount: chosen.amount,
@@ -208,6 +213,8 @@ function openGoldUpgrade(term, plan, price) {
         error.append(
           Object.assign(document.createElement('a'), { href: loginForPurchase(plan), textContent: 'Đăng nhập lại' })
         )
+      } else if (e.code === 'invalid_link') {
+        error.textContent = 'Đóng cửa sổ và kết nối lại bằng liên kết mời Locket hợp lệ.'
       } else if (e.code === 'rate_limit' || e.code === 'gold_not_open') {
         error.textContent =
           e.code === 'rate_limit'
@@ -237,11 +244,15 @@ async function choosePlan(button, returning = false) {
     openModDialog(product, lastLookupProfile?.username, { profile: lastLookupProfile })
     return
   }
+  if (gold && !recipient?.prepare(button, returning)) return
+  const link = gold && recipient.link
   const handle = gold ? '' : returning ? takePurchaseTarget(product) : lastLookupProfile?.username
   if (!await requireBuyer(product, handle, returning)) return
   one('#purchase-status').hidden = true
   if (gold) {
-    openGoldUpgrade(card.getAttribute('aria-label'), gold, card.querySelector('.price').textContent.trim())
+    recipient.clearReturn()
+    if (one('#original-plan').hidden) return
+    openGoldUpgrade(card.getAttribute('aria-label'), gold, card.querySelector('.price').textContent.trim(), link)
   } else {
     openModDialog(product, handle, { profile: lastLookupProfile })
   }

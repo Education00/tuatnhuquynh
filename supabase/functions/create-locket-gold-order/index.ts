@@ -1,4 +1,4 @@
-import { canSupply, provider as zio } from '../ziokatz/provider.mjs'
+import { referral, canSupply, provider as zio } from '../ziokatz/provider.mjs'
 import { buyerId, clients } from '../_shared/clients.ts'
 import { reconcile } from '../_shared/reconcile.ts'
 import { checkout } from './checkout-core.mjs'
@@ -52,6 +52,8 @@ Deno.serve(async (req) => {
         .single()
     ])
     if (starting && !owner) return reply({ error: 'session_expired' }, 401)
+    const link = starting ? referral(args.referralLink) : null
+    if (starting && !link) return reply({ error: 'invalid_link' }, 400)
     if (configError || !control) throw new Error('control')
     if (args?.action === 'availability')
       return reply({
@@ -80,7 +82,8 @@ Deno.serve(async (req) => {
         if (!available || me.account?.pricingTier !== 'member' || !prices.enabled ||
             !prices.packages.some((p:any) => 'gold-'+p.months===plan && p.priceVnd===quote.data.baseAmount))
           return {error:'gold_not_open'}
-        const { data, error } = await db.rpc('reserve_gold_qr_order_v3', {
+        const { data, error } = await db.rpc('reserve_linked_gold_order', {
+          p_link: link,
           p_owner: owner,
           p_request: requestId,
           p_plan: plan,

@@ -1,7 +1,8 @@
 // Cloud prototype only. All choices are local fixtures. No editable credentials or network requests.
 const phone = '09•• ••• 268'
 const samples = ['482671','306925','628410']
-const q = selector => document.querySelector(selector)
+export function setupDemo(root = document) {
+const q = selector => root.querySelector(selector)
 const view = q('#screen'), graphic = q('#graphic')
 const gold = '/assets/logos/gold-on-black.webp'
 const icons = {
@@ -79,6 +80,11 @@ function render(enter=true) {
       '<div class="row">'+avatar(0)+'<span><strong>Minh Anh</strong><small>@minhanh.demo</small></span><span class="tail">'+icon('check')+'</span></div>'+
       '<button class="mainbtn" data-do="restart">Thử lại từ đầu</button><a class="subbtn" href="/#pricing">Về bảng giá</a>'
   }
+  if (root !== document && step === 'done') {
+    const back = q('a.subbtn')
+    back.textContent = 'Kết nối để mua gói'
+    back.onclick = event => { event.preventDefault(); q('#real-mode').click() }
+  }
   if(enter){
     for(const el of [view,graphic]){
       el.classList.remove('enter')
@@ -86,7 +92,8 @@ function render(enter=true) {
       el.classList.add('enter')
     }
     q('h1').focus({preventScroll:true})
-    window.scrollTo(0,0)
+    if (root === document) window.scrollTo(0,0)
+    else root.host.scrollIntoView({block:'center'})
   }
 }
 function tick(){
@@ -122,3 +129,6 @@ view.addEventListener('click',e=>{
   else if(key==='restart')restart()
 })
 render(false)
+return () => { clearInterval(timer); step = 'login'; for (const key of Object.keys(values)) values[key] = false; render(false) }
+}
+if (document.querySelector('#screen') && document.querySelector('#graphic')) setupDemo()

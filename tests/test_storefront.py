@@ -152,7 +152,7 @@ def fulfill(r):
             data[k] = {"order_code":322,"title":"Sản phẩm thử","state":"ready","method":"wallet","amount":10000}
         elif body["action"] == "gold":
             assert body["code"] == 45
-            data[k] = {"state":"ready" if body.get("referralLink") else "new"}
+            data[k] = {"state":"ready" if body.get("referralLink") else "new","referralLink":"https://locket.camera/referrals/fixture"}
         elif body["action"] == "catalog":
             data[k] = {"items":[
                 {"product":body["app"],"package":"1month","label":"Gói 1 tháng","amount":21000},
@@ -188,6 +188,7 @@ def fulfill(r):
         }
     if k == "create-locket-gold-order":
         if body.get("action") == "begin" and r.request.frame.url.startswith("https://www."):
+            assert body["referralLink"] == 'https://locket.camera/referrals/fixture'
             assert "x-account-token" in r.request.headers
         if body.get("action") == "availability":
             data[k] = {"enabled": True, "walletEnabled": True}
@@ -442,7 +443,7 @@ with sync_playwright() as pw:
         history = page.locator('#orders-history')
         expect(history.locator('.order-dns')).to_have_count(2)
         history.locator('.zio-gold button').click()
-        history.locator('.zio-gold input').fill('https://locket.camera/referrals/fixture')
+        expect(history.locator('.zio-gold input')).to_have_value('https://locket.camera/referrals/fixture')
         history.locator('.zio-gold button').click()
         expect(history.locator('.zio-gold')).to_contain_text('Đã hoàn tất')
         expect(history.locator('.wallet-entry').first).to_contain_text('dùng thử')
@@ -486,6 +487,9 @@ with sync_playwright() as pw:
         count_quotes = lambda: requests.count((gold_api, "quote"))
         before = count_quotes()
         page.locator('[data-gold-plan="gold-1"]').click()
+        expect(page.locator('#gold-upgrade-dialog')).to_be_hidden()
+        page.fill('#gold-invite','https://locket.camera/referrals/fixture')
+        page.locator('#live-connect .mainbtn').click()
         price = page.locator("#gold-upgrade-price")
         confirm = page.locator("#gold-checkout-start")
         expect(price).to_contain_text("9.000")
@@ -690,6 +694,9 @@ with sync_playwright() as pw:
         gold.update(amount=0,discountAmount=10000,method="free",promo="FREE100")
         go("")
         page.locator('[data-gold-plan="gold-1"]').click()
+        expect(page.locator('#gold-upgrade-dialog')).to_be_hidden()
+        page.fill('#gold-invite','https://locket.camera/referrals/fixture')
+        page.locator('#live-connect .mainbtn').click()
         page.fill("#gold-promo-code", "FREE100")
         page.locator("#gold-promo-check").click()
         page.get_by_text("Xác nhận đơn 0đ",exact=True).click()
@@ -699,6 +706,9 @@ with sync_playwright() as pw:
         gold.update(promo=None)
         page.goto("https://payment.huuanh.shop/gold-payment.html?plan=gold-1")
         page.wait_for_url("https://www.huuanh.shop/#pricing")
+        expect(page.locator("#gold-upgrade-dialog")).to_be_hidden()
+        page.fill('#gold-invite','https://locket.camera/referrals/fixture')
+        page.locator('#live-connect .mainbtn').click()
         expect(page.locator("#gold-upgrade-dialog")).to_be_visible()
         page.get_by_text("Xác nhận đơn 0đ",exact=True).click()
         expect(page.get_by_text("Đã xác nhận đơn 0đ")).to_be_visible()

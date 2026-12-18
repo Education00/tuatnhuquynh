@@ -81,6 +81,7 @@ export function goldActivation(entry, code) {
         maxLength: 500
       })
       input.setAttribute('aria-label', 'Liên kết mời Locket')
+      if (row.referralLink) input.value = row.referralLink
       const notice = el('small', 'Kiểm tra đúng tài khoản trước khi gửi. Mỗi đơn chỉ kích hoạt một lần.')
       const send = button('Xác nhận kích hoạt', () => {
         if (

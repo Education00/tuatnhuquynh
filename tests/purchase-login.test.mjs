@@ -59,3 +59,23 @@ test('Gold overlaps control and buyer reads but gates reservation on both', asyn
   assert.equal((await response).status, 401)
   assert.equal(calls.includes('checkout'), false)
 })
+
+test('Gold checkout refuses missing, sample and off-domain links before reserving', async () => {
+  const { referral } = await import('../supabase/functions/ziokatz/provider.mjs')
+  const source = readFileSync('supabase/functions/create-locket-gold-order/index.ts','utf8').replace(/^import .*$/gm,'')
+  let serve, calls = 0
+  const db = {from:()=>db,select:()=>db,eq:()=>db,single:()=>({data:{enabled:true}})}
+  vm.runInNewContext(stripTypeScriptTypes(source), {
+    Deno: { serve: fn => { serve = fn } }, Response, referral,
+    clients: () => ({db}), buyerId: () => 'test-owner',
+    checkout: () => () => { calls++; return {status:200,data:{}} }
+  })
+  for (const referralLink of [null,'@minhanh.demo','https://locket.camera.evil.invalid/referrals/a','https://locket.camera/referrals/demo']) {
+    const res = await serve(new Request('https://edge.invalid', {
+      method:'POST', headers:{Origin:'https://huuanh.shop','X-Account-Token':'mock'},
+      body:JSON.stringify({action:'begin',referralLink})
+    }))
+    assert.equal(res.status, referralLink === 'https://locket.camera/referrals/demo' ? 200 : 400)
+  }
+  assert.equal(calls,1)
+})

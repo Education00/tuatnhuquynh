@@ -49,9 +49,9 @@
     <link rel="preconnect" href="https://kvhqzctzfaukormgtbov.supabase.co" crossorigin />
     <link rel="preconnect" href="https://payment.huuanh.shop" />
     <link href="/assets/css/storefront.css?v=vipwallet1" rel="stylesheet" />
-    <link rel="stylesheet" href="/assets/css/checkout.css?v=zio1" />
+    <link rel="stylesheet" href="/assets/css/checkout.css?v=goldconnect2" />
     <script type="module" src="/assets/js/navigation.js?v=menu2"></script>
-    <script type="module" src="/assets/js/storefront.js?v=vipwallet1"></script>
+    <script type="module" src="/assets/js/storefront.js?v=goldconnect2"></script>
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
     <link rel="stylesheet" href="/assets/css/hero-season.css?v=brand1" />
     <script defer src="/assets/js/hero-season.js"></script>
@@ -669,6 +669,47 @@
                 </div>
               </div>
               <section id="original-plan" class="official-tiers" aria-labelledby="official-gold-title">
+                <section id="gold-connect" aria-label="Kết nối tài khoản Locket" tabindex="-1">
+                  <template id="gold-inline">
+                    <link rel="stylesheet" href="/ket-noi-gold/gold.css?v=inline1" />
+                    <article>
+                      <div class="modes">
+                        <button type="button" id="real-mode" aria-pressed="true">Kết nối tài khoản</button>
+                        <button type="button" id="demo-mode" aria-pressed="false">Bản mô phỏng</button>
+                      </div>
+                      <div id="demo-controls" hidden>
+                        <button class="round" id="back" aria-label="Quay lại" hidden>←</button>
+                        <ol id="steps" aria-label="Tiến trình mô phỏng"></ol>
+                      </div>
+                      <div class="art" aria-hidden="true">
+                        <svg class="orbit" viewBox="0 0 330 126" fill="none">
+                          <ellipse cx="165" cy="66" rx="140" ry="36" stroke="#ebc261" stroke-width="1.2" stroke-dasharray="3 6" transform="rotate(-9 165 66)"/>
+                          <path fill="#ffbc13" d="M55 12Q56 26 68 27Q56 28 55 42Q54 28 42 27Q54 26 55 12M272 75Q273 90 286 91Q273 92 272 107Q271 92 258 91Q271 90 272 75"/>
+                          <path fill="#eda62b" d="M77 34Q78 40 84 41Q78 42 77 48Q76 42 70 41Q76 40 77 34M252 7Q253 15 260 16Q253 17 252 25Q251 17 244 16Q251 15 252 7"/>
+                          <circle cx="65" cy="98" r="3" fill="#ffcd42"/><circle cx="298" cy="59" r="3.5" fill="#ffe093"/>
+                        </svg>
+                        <div id="graphic"></div>
+                      </div>
+                      <div id="screen" hidden></div>
+                      <section id="live-connect">
+                        <h3>Kết nối Locket</h3>
+                        <p class="desc">Dán liên kết mời từ tài khoản Locket nhận Gold gốc.</p>
+                        <form novalidate>
+                          <label class="label" for="gold-invite">Liên kết mời Locket</label>
+                          <input id="gold-invite" class="field" type="url" autocomplete="off" spellcheck="false"
+                            autocapitalize="none" maxlength="500" placeholder="https://locket.camera/referrals/…"
+                            required aria-describedby="gold-notice" />
+                          <button class="mainbtn" type="submit">Kết nối tài khoản</button>
+                        </form>
+                        <div id="connected" hidden>
+                          <div class="row"><strong></strong><span class="tail" aria-hidden="true">✓</span></div>
+                          <button class="subbtn" type="button">Đổi tài khoản</button>
+                        </div>
+                        <p id="gold-notice" role="status"></p>
+                      </section>
+                    </article>
+                  </template>
+                </section>
                 <div class="official-tiers-head">
                   <h3 id="official-gold-title">Locket Gold</h3>
                 </div>
@@ -1420,6 +1461,7 @@
         <img class="gold-upgrade-icon" src="/assets/logos/gold-on-black.webp" alt="" width="52" height="52" />
         <h2 id="gold-upgrade-title" tabindex="-1" autofocus>Locket Gold</h2>
         <p id="gold-upgrade-term" class="gold-upgrade-term"></p>
+        <p class="gold-upgrade-term" id="gold-recipient"></p>
         <div class="gold-review-price"><span>Giá gói</span><strong id="gold-upgrade-price"></strong></div>
         <div class="gold-promo">
           <label for="gold-promo-code">Mã giảm giá <small>Không bắt buộc</small></label>
@@ -1437,7 +1479,7 @@
           </div>
           <p id="gold-promo-status" aria-live="polite"></p>
         </div>
-        <p class="gold-upgrade-term">Sau khi thanh toán, gửi liên kết mời trong Đơn hàng. Việc kích hoạt có thể cần thời gian chờ.</p>
+        <p class="gold-upgrade-term">Kiểm tra liên kết mời trước khi thanh toán. Sau đó, xác nhận kích hoạt trong Đơn hàng.</p>
         <p class="gold-modal-error" id="gold-modal-error" aria-live="polite"></p>
         <button class="gold-upgrade-done" type="button" id="gold-checkout-start">Xác nhận thanh toán</button>
       </form>
