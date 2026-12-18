@@ -1,4 +1,4 @@
-import { delivery, goldResult, referral } from './provider.mjs'
+import { delivery, goldResult, referral, supplierCost, InsufficientCredit } from './provider.mjs'
 import { paymentState } from '../_shared/payment-state.mjs'
 
 export async function startGold(db, api, owner, body) {
@@ -6,7 +6,7 @@ export async function startGold(db, api, owner, body) {
   if (!link) throw Error('invalid_link')
   const { data: gold, error } = await db
     .from('gold_qr_orders')
-    .select('request_id,plan,amount,paid_at,wallet_paid_at,order_code')
+    .select('request_id,plan,amount,list_amount,paid_at,wallet_paid_at,order_code')
     .eq('user_id', owner)
     .eq('order_code', body.code)
     .eq('zio_eligible', true)
@@ -14,8 +14,6 @@ export async function startGold(db, api, owner, body) {
   if (error || !gold || !(gold.paid_at || gold.wallet_paid_at) || !/^gold-(1|2|3|6|12)$/.test(gold.plan))
     throw Error('not_available')
   const months = Number(gold.plan.slice(5))
-  const prices = await api.goldPackages()
-  if (!prices.enabled || !prices.packages.some((p) => p.months === months)) throw Error('not_available')
   // The unique gold_id allows a single submission even across devices.
   const { data, error: conflict } = await db
     .from('zio_orders')
@@ -27,19 +25,15 @@ export async function startGold(db, api, owner, body) {
       order_code: gold.order_code,
       title: 'Locket Gold · ' + months + ' tháng',
       amount: gold.amount,
-      state: 'sending',
+      state: 'queued',
+      customer_input: link,
+      gold_list_amount: gold.list_amount,
       paid_at: gold.paid_at || gold.wallet_paid_at
     })
     .select()
     .single()
   if (conflict) throw Error('check_history')
-  let update
-  try {
-    update = goldResult(await api.goldBuy(link, months, data.id))
-  } catch {
-    update = { state: 'review' }
-  }
-  return change(db, data, update)
+  return fulfill(db, api, data)
 }
 
 async function change(db, row, values) {
@@ -61,22 +55,45 @@ export async function refresh(db, payos, api, row) {
     if (result.job_id && result.job_id !== row.job_id) throw Error('job_mismatch')
     return change(db, row, { state: result.state })
   }
+  if (row.state === 'queued') return fulfill(db, api, row)
   if (row.state !== 'unpaid' || !row.payment_link_id || !['dns', 'shop'].includes(row.kind)) return row
   const status = paymentState(row, await payos.paymentRequests.get(row.payment_link_id))
   if (status === 'closed') return change(db, row, { state: 'closed' })
   if (status !== 'paid') return row
-  // Atomically claim before any non-idempotent supplier request. Never repeat an ambiguous POST.
-  const claimed = await change(db, row, { state: 'sending', paid_at: new Date().toISOString() })
+  const paid = await change(db, row, { state: 'queued', paid_at: new Date().toISOString() })
+  return fulfill(db, api, paid)
+}
+
+// Persist payment before contacting the supplier. Only one worker may submit a paid order.
+async function fulfill(db, api, row) {
+  if (!row.paid_at || row.state !== 'queued') return row
+  try {
+    const [profile, cost] = await Promise.all([
+      api.account(),
+      supplierCost(api, { ...row, amount: row.gold_list_amount ?? row.amount })
+    ])
+    const credit = profile.account?.balanceVnd
+    if (cost == null || !Number.isSafeInteger(credit) || credit < cost) return row
+  } catch {
+    return row // Read-only preflight failed. The scheduler can safely check again.
+  }
+  const claimed = await change(db, row, { state: 'sending' })
   let values
   try {
-    const result =
-      row.kind === 'dns'
-        ? await api.dnsBuy(row.product, row.package, 'HA' + row.order_code)
-        : await api.shopBuy(row.product, row.customer_input || '')
-    values = { state: 'ready', delivery: delivery(result, row.kind) }
-  } catch {
-    values = { state: 'review' }
+    if (row.kind === 'gold') {
+      const result = await api.goldBuy(row.customer_input, Number(row.product.slice(5)), row.id)
+      values = goldResult(result)
+    } else {
+      const result =
+        row.kind === 'dns'
+          ? await api.dnsBuy(row.product, row.package, 'HA' + row.order_code)
+          : await api.shopBuy(row.product, row.customer_input || '')
+      values = { state: 'ready', delivery: delivery(result, row.kind) }
+    }
+  } catch (error) {
+    values = { state: error instanceof InsufficientCredit ? 'queued' : 'review' }
   }
+  if (row.kind === 'gold' && values.state !== 'queued') values.customer_input = null
   return change(db, claimed, values)
 }
 

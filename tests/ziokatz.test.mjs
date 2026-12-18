@@ -22,16 +22,16 @@ test('only verified retail responses for the requested app enter the catalog', (
   for (const app of ['locket', 'locket-vip', 'mod', 'constructor'])
     assert.deepEqual(packages({ ...raw, app }, app), [])
 })
-test('no order on insufficient balance, unknown cost or negative margin', async () => {
+test('checkout ignores credit but still rejects unknown costs and negative margins', async () => {
   const item = { kind: 'dns', product: 'wink', package: '1month', amount: 6000 }
   for (const [balanceVnd, priceVnd, ok] of [
-    [5000, 6000, false],
+    [0, 6000, true],
     [9000, 10000, false],
     [8000, null, false],
     [6000, 6000, true]
   ]) {
     const api = {
-      account: async () => ({ account: { balanceVnd } }),
+      account: async () => assert.fail('checkout must not query CTV credit'),
       dnsPackages: async () => ({ app: 'wink', packages: [{ id: '1month', priceVnd }] })
     }
     assert.equal(await canSupply(api, item), ok)
@@ -112,6 +112,8 @@ test('only a single verified payment can submit a DNS purchase, even on timeout'
     }
   }
   const api = {
+    account: async () => ({ account: { balanceVnd: 10000 } }),
+    dnsPackages: async (app) => ({ app, packages: [{ id: '1month', priceVnd: 10000 }] }),
     async dnsBuy() {
       calls++
       throw Error('timeout')
@@ -141,4 +143,140 @@ test('receipts omit provider data and reject unsafe install hosts', () => {
   assert.deepEqual(delivery({ key: { dohUrl: url }, secret: 'no' }, 'dns'), { dohUrl: url })
   assert.equal(receipt({ state: 'sending', delivery: { dohUrl: url }, user_id: 'private' }).delivery, null)
   assert.equal(receipt({ state: 'ready', job_id: 'private' }).job_id, undefined)
+})
+
+function storedOrder(initial) {
+  let saved = initial
+  return {
+    current: () => saved,
+    from(table) {
+      return {
+        select() {
+          return this
+        },
+        eq(k, v) {
+          if (k === 'state') this.expected = v
+          return this
+        },
+        insert(row) {
+          saved = { id: 'request-id', ...row }
+          return this
+        },
+        single() {
+          return { data: saved }
+        },
+        update(values) {
+          this.values = values
+          return this
+        },
+        maybeSingle() {
+          if (table === 'gold_qr_orders') return { data: initial }
+          if (saved.state !== this.expected) return {}
+          saved = { ...saved, ...this.values }
+          return { data: saved }
+        }
+      }
+    }
+  }
+}
+
+test('paid DNS waits with zero credit and submits once after top-up despite concurrent checks', async () => {
+  const db = storedOrder({
+    id: 'order',
+    state: 'unpaid',
+    kind: 'dns',
+    payment_link_id: 'abc',
+    order_code: 12,
+    amount: 10000,
+    product: 'youtube',
+    package: '1month'
+  })
+  const payos = {
+    paymentRequests: {
+      get: async () => ({
+        id: 'abc',
+        orderCode: 12,
+        amount: 10000,
+        status: 'PAID',
+        amountPaid: 10000,
+        amountRemaining: 0
+      })
+    }
+  }
+  let credit = 0,
+    calls = 0
+  const api = {
+    account: async () => ({ account: { balanceVnd: credit } }),
+    dnsPackages: async (app) => ({ app, packages: [{ id: '1month', priceVnd: 9000 }] }),
+    dnsBuy: async () => {
+      calls++
+      return { dohUrl: 'https://dns.ziokatzhub.online/install' }
+    }
+  }
+  const check = () => refresh(db, payos, api, db.current())
+  assert.equal((await check()).state, 'queued')
+  assert.ok(db.current().paid_at)
+  assert.equal((await check()).state, 'queued')
+  assert.equal(calls, 0)
+  credit = 9000
+  await Promise.allSettled([check(), check()])
+  assert.equal((await check()).state, 'ready')
+  assert.equal(calls, 1)
+})
+
+test('paid discounted Gold retains its link privately until funding and then polls the same job', async () => {
+  const db = storedOrder({
+    plan: 'gold-1',
+    request_id: 'gold-id',
+    order_code: 15,
+    amount: 0,
+    list_amount: 10000,
+    paid_at: 'today'
+  })
+  const link = 'https://locket.camera/referrals/abc'
+  let credit = 0,
+    calls = 0
+  const api = {
+    account: async () => ({ account: { balanceVnd: credit } }),
+    goldPackages: async () => ({ enabled: true, packages: [{ months: 1, priceVnd: 10000 }] }),
+    goldBuy: async (ref, months, id) => {
+      calls++
+      assert.deepEqual([ref, months, id], [link, 1, 'request-id'])
+      return { jobId: 'job1' }
+    },
+    goldJob: async () => ({ status: 'completed' })
+  }
+  const queued = await startGold(db, api, 'owner', { code: 15, referralLink: link })
+  assert.equal(queued.state, 'queued')
+  assert.equal(calls, 0)
+  assert.equal(receipt(queued).customer_input, undefined)
+  credit = 10000
+  const job = await refresh(db, null, api, queued)
+  assert.equal(job.state, 'pending')
+  assert.equal(job.customer_input, null)
+  assert.equal((await refresh(db, null, api, job)).state, 'ready')
+  assert.equal(calls, 1)
+})
+
+test('explicit insufficient credit after preflight returns to queue, ambiguous errors require review', async () => {
+  for (const [code, expected] of [
+    ['INSUFFICIENT_BALANCE', 'queued'],
+    ['UNKNOWN', 'review']
+  ]) {
+    const db = storedOrder({
+      id: 'order',
+      state: 'queued',
+      paid_at: 'now',
+      kind: 'shop',
+      product: 'test',
+      amount: 20000
+    })
+    const api = provider('private', async (url) => {
+      if (url.endsWith('/me')) return Response.json({ account: { balanceVnd: 20000 } })
+      if (url.endsWith('/products'))
+        return Response.json({ products: [{ id: 'test', priceVnd: 20000, stockCount: 1 }] })
+      return Response.json({ success: false, code }, { status: 400 })
+    })
+    assert.equal((await refresh(db, null, api, db.current())).state, expected)
+  }
 })

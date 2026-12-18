@@ -12,9 +12,17 @@ export function provider(key, request = fetch) {
       body: body && JSON.stringify(body),
       signal: AbortSignal.timeout(9000)
     })
-    if (!response.ok) throw Error('upstream_error')
     const result = await response.json()
-    if (!result || result.success === false || result.ok === false) throw Error('upstream_error')
+    // Only an explicit rejection is safe to retry. Never infer failure from a timeout.
+    if (
+      body &&
+      response.status < 500 &&
+      result?.success === false &&
+      ['INSUFFICIENT_BALANCE', 'INSUFFICIENT_FUNDS'].includes(result.code)
+    )
+      throw new InsufficientCredit()
+    if (!response.ok || !result || result.success === false || result.ok === false)
+      throw Error('upstream_error')
     return result.data ?? result
   }
   return {
@@ -127,18 +135,16 @@ export function delivery(data, kind) {
   return result
 }
 
-// Check spendable supplier credit before creating any local payment.
-export async function canSupply(api, item) {
-  const [profile, catalog] = await Promise.all([
-    api.account(),
+export class InsufficientCredit extends Error {}
+
+// Checkout validates the offer independently of the supplier wallet.
+export async function supplierCost(api, item) {
+  const catalog =
     item.kind === 'dns'
-      ? api.dnsPackages(item.product)
+      ? await api.dnsPackages(item.product)
       : item.kind === 'gold'
-        ? api.goldPackages()
-        : api.products()
-  ])
-  const balance = profile.account?.balanceVnd
-  if (!Number.isSafeInteger(balance)) return false
+        ? await api.goldPackages()
+        : await api.products()
   let offer
   if (item.kind === 'dns' && catalog.app === item.product)
     offer = catalog.packages.find((p) => p.id === item.package)
@@ -146,5 +152,9 @@ export async function canSupply(api, item) {
     offer = catalog.packages.find((p) => 'gold-' + p.months === item.product)
   if (item.kind === 'shop')
     offer = catalog.products.find((p) => String(p.id) === item.product && p.stockCount > 0)
-  return validPrice(offer?.priceVnd) && offer.priceVnd <= item.amount && balance >= offer.priceVnd
+  return validPrice(offer?.priceVnd) && offer.priceVnd <= item.amount ? offer.priceVnd : null
+}
+
+export async function canSupply(api, item) {
+  return (await supplierCost(api, item)) !== null
 }

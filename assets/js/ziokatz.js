@@ -27,6 +27,7 @@ async function request(body) {
 function renderReceipt(box, row) {
   const states = {
     ready: 'Đã hoàn tất',
+    queued: 'Đã thanh toán · Đang chờ xử lý. Hệ thống sẽ tự tiếp tục, bạn không cần thanh toán lại.',
     pending: 'Đang kích hoạt',
     sending: 'Đang gửi yêu cầu',
     review: 'Cần đối soát. Vui lòng gửi mã đơn cho hỗ trợ qua Zalo, đừng mua lại.',
@@ -36,13 +37,13 @@ function renderReceipt(box, row) {
   }
   box.replaceChildren(el('strong', states[row.state] || 'Đang kiểm tra'))
   if (row.order_code) box.append(el('p', row.title + ' · #' + row.order_code + ' · ' + money(row.amount)))
-  if (['review', 'manual'].includes(row.state))
+  if (['queued', 'review', 'manual'].includes(row.state))
     box.append(Object.assign(el('a', 'Hỗ trợ qua Zalo'), { href: 'https://zalo.me/0369587039' }))
   for (const item of row.delivery?.items || []) box.append(el('p', item))
   const install = row.delivery?.safariQuickInstall
   if (install) box.append(Object.assign(el('a', 'Cài DNS bằng Safari'), { href: install, rel: 'noreferrer' }))
   if (row.delivery?.dohUrl) box.append(el('p', row.delivery.dohUrl))
-  if (['pending', 'sending', 'unpaid'].includes(row.state)) {
+  if (['queued', 'pending', 'sending', 'unpaid'].includes(row.state)) {
     const check = button('Kiểm tra lại', () => loadReceipt(box, row.id))
     box.append(check)
     if (row.state === 'pending')
@@ -193,7 +194,8 @@ export function storefront(root) {
         plans.append(card)
       }
       if (items.length)
-        info.textContent = 'Thanh toán một lần qua payOS. Xem kết quả trong Tài khoản → Đơn hàng.'
+        info.textContent =
+          'Thanh toán một lần qua payOS. Đơn có thể cần chờ xử lý sau khi thanh toán. Xem kết quả trong Tài khoản → Đơn hàng.'
     } catch {
       if (v === version) {
         title.textContent = 'Chưa tải được giá. Vui lòng thử lại.'
