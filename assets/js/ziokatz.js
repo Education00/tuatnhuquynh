@@ -120,87 +120,152 @@ export function productHistory() {
 }
 
 export function storefront(root) {
-  const result = el('div'),
-    plans = el('div'),
-    info = el('p')
-  result.className = 'zio-result'
-  result.setAttribute('role', 'status')
-  plans.className = 'zio-plans'
-  const select = root.querySelector('select')
-  const buy = button('Xem bảng giá', () => load())
-  const title = el('h3')
-  const field = Object.assign(el('input'), {
-    placeholder: 'Thông tin theo yêu cầu của sản phẩm',
-    maxLength: 500,
-    hidden: true
-  })
-  const status = el('p')
-  status.setAttribute('role', 'status')
-  root.append(buy, result, title, plans, field, info, status)
+  const dialog = document.querySelector('#vip-details')
+  const title = dialog.querySelector('h2')
+  const icons = dialog.querySelector('.vip-icons')
+  const plans = dialog.querySelector('.zio-plans')
+  const field = dialog.querySelector('.vip-input')
+  const info = dialog.querySelector('.vip-info')
+  const status = dialog.querySelector('.vip-status')
+  const pay = dialog.querySelector('.vip-pay')
+  const close = dialog.querySelector('.vip-close')
+  const result = root.querySelector('.zio-result')
   const id = new URLSearchParams(location.search).get('zio')
   if (id && /^[a-f0-9-]{36}$/.test(id)) {
     loadReceipt(result, id)
     root.scrollIntoView()
   }
-  let version = 0,
-    busy = false
-  async function load() {
-    if (busy) return
-    const v = ++version,
-      app = select.value
-    buy.hidden = true
+
+  let version = 0
+  let busy = false
+  dialog.oncancel = event => {
+    if (busy) event.preventDefault()
+  }
+  dialog.onclick = event => {
+    if (!busy && event.target === dialog) dialog.close()
+  }
+  dialog.onclose = () => {
+    version++
+    field.value = ''
+    pay.onclick = null
+  }
+
+  // Reuse the same request if a customer opens a card while its price is loading.
+  const catalogs = new Map()
+  function catalog(card, refresh = false) {
+    const app = card.dataset.app
+    const cached = catalogs.get(app)
+    if (!refresh && cached && Date.now() - cached.at < 30000) return cached.items
+    const items = request({ action: 'catalog', app }).then(({ items }) => {
+      if (!Array.isArray(items)) throw Error('unavailable')
+      if (app !== 'shop') {
+        const month = items.find(item => item.package === '1month')
+        card.querySelector('.vip-bottom strong').textContent = month
+          ? 'Từ ' + money(month.amount) + ' / tháng' : items.length ? 'Xem thời hạn' : 'Tạm hết gói'
+      }
+      return items
+    }).catch(error => {
+      catalogs.delete(app)
+      throw error
+    })
+    catalogs.set(app, { items, at: Date.now() })
+    return items
+  }
+  const observer = new IntersectionObserver(entries => {
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting) continue
+      observer.unobserve(target)
+      catalog(target).catch(() => {}) // Keep the listed price until the next successful fetch.
+    }
+  })
+  root.querySelectorAll('.vip-card').forEach(card => observer.observe(card))
+
+  async function openPlans(card, notice = '') {
+    const current = ++version
+    const app = card.dataset.app
+    const shop = app === 'shop'
+    const name = shop ? 'Gian hàng số' : card.querySelector('h3').textContent
+    title.textContent = name
+    icons.replaceChildren(...Array.from(card.querySelectorAll('.vip-logos img'), img => img.cloneNode()))
     plans.replaceChildren()
-    field.hidden = true
     status.replaceChildren()
-    title.textContent = 'Đang tải giá…'
-    info.textContent = ''
+    info.textContent = 'Đang tải giá…'
+    field.hidden = pay.hidden = true
+    field.value = ''
+    if (!dialog.open) dialog.showModal()
+    dialog.scrollTop = 0
     try {
-      const { items } = await request({ action: 'catalog', app })
-      if (v !== version) return
-      title.textContent = items.length ? 'Chọn gói để thanh toán' : 'Hiện chưa có sản phẩm mở bán.'
-      field.hidden = app !== 'shop' || !items.length
+      const items = await catalog(card, Boolean(notice))
+      if (!dialog.open || current !== version) return
+      if (!items.length) {
+        info.textContent = 'Hiện chưa có gói mở bán.'
+        return
+      }
+      info.textContent = shop ? 'Chọn sản phẩm' : 'Chọn thời hạn'
+      field.hidden = !shop
+      status.textContent = notice
+      let selected
+      function select(item, option) {
+        if (busy) return
+        selected = item
+        for (const b of plans.children) b.setAttribute('aria-pressed', String(b === option))
+        pay.hidden = Boolean(status.querySelector('a'))
+        pay.textContent = 'Thanh toán ' + money(item.amount)
+      }
       for (const item of items) {
-        const card = button('', async () => {
-          if (busy || v !== version) return
-          busy = select.disabled = true
-          status.textContent = 'Đang kiểm tra giá và tạo thanh toán…'
-          try {
-            const { url } = await request({
-              action: 'begin',
-              id: crypto.randomUUID(),
-              app,
-              product: item.product,
-              package: item.package,
-              amount: item.amount,
-              customerInput: field.hidden ? '' : field.value
-            })
-            if (!validPaymentUrl(url)) throw Error()
-            location.assign(url)
-          } catch (e) {
-            if (e.message === 'login')
-              status.replaceChildren(Object.assign(el('a', 'Đăng nhập để mua gói'), { href: '/tai-khoan/' }))
-            else if (e.message === 'closed')
-              status.textContent = 'Gói này đang tạm ngừng nhận đơn. Bạn chưa bị trừ tiền.'
-            else
-              status.textContent =
-                e.message === 'price'
-                  ? 'Gói hoặc giá đã thay đổi. Tải lại bảng giá.'
-                  : 'Chưa mở được thanh toán. Kiểm tra Đơn hàng trước khi thử lại.'
-            busy = select.disabled = false
-            buy.hidden = false
+        const option = button('', () => select(item, option))
+        option.append(el('span', shop ? item.title : item.label), el('strong', money(item.amount)))
+        option.setAttribute('aria-pressed', 'false')
+        plans.append(option)
+        if (!selected && !shop) select(item, option)
+      }
+      pay.onclick = async () => {
+        if (busy || !selected || current !== version) return
+        busy = pay.disabled = close.disabled = field.disabled = true
+        pay.textContent = 'Đang tạo thanh toán…'
+        status.replaceChildren()
+        try {
+          const { url } = await request({
+            action: 'begin',
+            id: crypto.randomUUID(),
+            app,
+            product: selected.product,
+            package: selected.package,
+            amount: selected.amount,
+            customerInput: shop ? field.value : ''
+          })
+          if (!validPaymentUrl(url)) throw Error()
+          location.assign(url)
+        } catch (e) {
+          busy = pay.disabled = close.disabled = field.disabled = false
+          pay.textContent = 'Thanh toán ' + money(selected.amount)
+          if (e.message === 'login') {
+            status.replaceChildren(Object.assign(el('a', 'Đăng nhập để mua gói'), { href: '/tai-khoan/' }))
+            pay.hidden = true
+          } else if (e.message === 'closed') {
+            status.textContent = 'Gói này đang tạm ngừng nhận đơn. Bạn chưa bị trừ tiền.'
+          } else if (e.message === 'price') {
+            openPlans(card, 'Giá đã thay đổi. Vui lòng kiểm tra lại trước khi thanh toán.')
+          } else {
+            status.textContent = 'Chưa mở được thanh toán. Kiểm tra Đơn hàng trước khi thử lại.'
           }
-        })
-        card.append(el('span', app === 'shop' ? item.title : item.label), el('strong', money(item.amount)))
-        plans.append(card)
+        }
       }
-      if (items.length)
-        info.textContent = 'Thanh toán một lần qua payOS. Xem kết quả trong Tài khoản → Đơn hàng.'
     } catch {
-      if (v === version) {
-        title.textContent = 'Chưa tải được giá. Vui lòng thử lại.'
-        buy.hidden = false
-      }
+      if (!dialog.open || current !== version) return
+      info.textContent = 'Chưa tải được giá.'
+      status.replaceChildren(button('Thử lại', () => openPlans(card)))
     }
   }
-  select.onchange = load
+  for (const card of root.querySelectorAll('[data-app]')) {
+    const trigger = card.querySelector('button') || card
+    trigger.onclick = () => openPlans(card)
+  }
+  // Reset the controls when returning from payOS via the browser's back cache.
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && busy) {
+      busy = pay.disabled = close.disabled = field.disabled = false
+      dialog.close()
+    }
+  })
 }

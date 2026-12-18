@@ -144,10 +144,12 @@ def fulfill(r):
             assert body["code"] == 45
             data[k] = {"state":"ready" if body.get("referralLink") else "new"}
         elif body["action"] == "catalog":
-            assert body["app"] == "50in1"
-            data[k] = {"items":[{"product":"50in1","package":"1month","label":"Gói 1 tháng","amount":20000}]}
+            data[k] = {"items":[
+                {"product":body["app"],"package":"1month","label":"Gói 1 tháng","amount":21000},
+                {"product":body["app"],"package":"3month","label":"Gói 3 tháng","amount":45000},
+            ]}
         elif body["action"] == "begin":
-            assert body["amount"] == 20000 and body["product"] == "50in1" and body["package"] == "1month"
+            assert body["amount"] == 45000 and body["product"] == "50in1" and body["package"] == "3month"
             data[k] = {"url":"https://pay.payos.vn/web/dns"}
         else:
             raise AssertionError(body)
@@ -338,9 +340,17 @@ with sync_playwright() as pw:
         page.wait_for_url("https://pay.payos.vn/web/test")
         print("wallet, error handling and top-up OK")
         go("")
-        page.locator("#zio-product").select_option("50in1")
-        expect(page.locator(".zio-plans button")).to_contain_text("20.000")
-        page.locator(".zio-plans button").click()
+        expect(page.locator(".vip-card")).to_have_count(12)
+        expect(page.locator("#zio-product")).to_have_count(0)
+        page.locator("#vip-50in1").scroll_into_view_if_needed()
+        expect(page.locator("#vip-50in1 .vip-bottom strong")).to_contain_text("21.000")
+        page.locator("#vip-50in1 button").click()
+        expect(page.locator("#vip-product-name")).to_contain_text("50-in-1")
+        expect(page.locator(".vip-pay")).to_contain_text("21.000")
+        page.locator(".zio-plans button").nth(1).click()
+        expect(page.locator(".vip-pay")).to_contain_text("45.000")
+        assert ("ziokatz", "begin") not in requests
+        page.locator(".vip-pay").click()
         page.wait_for_url("https://pay.payos.vn/web/dns",timeout=8000)
         go("tai-khoan/#orders")
         expect(page.locator('[data-view=orders]')).to_be_visible()

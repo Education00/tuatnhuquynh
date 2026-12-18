@@ -48,10 +48,10 @@
     <link rel="canonical" href="https://www.huuanh.shop/" />
     <link rel="preconnect" href="https://kvhqzctzfaukormgtbov.supabase.co" crossorigin />
     <link rel="preconnect" href="https://payment.huuanh.shop" />
-    <link href="/assets/css/storefront.css?v=zio2" rel="stylesheet" />
+    <link href="/assets/css/storefront.css?v=cards3" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/css/checkout.css?v=zio1" />
     <script type="module" src="/assets/js/navigation.js?v=menu2"></script>
-    <script type="module" src="/assets/js/storefront.js?v=zio1"></script>
+    <script type="module" src="/assets/js/storefront.js?v=cards3"></script>
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
     <link rel="stylesheet" href="/assets/css/hero-season.css?v=brand1" />
     <script defer src="/assets/js/hero-season.js"></script>
@@ -1047,25 +1047,226 @@
               </div>
             </div>
           </section>
-        <section id="additional-products" class="wrap" aria-labelledby="zio-title">
-          <h2 id="zio-title">Ứng dụng và DNS VIP</h2>
-          <label for="zio-product">Chọn sản phẩm</label>
-          <select id="zio-product">
-            <option value="all">Combo All-in-One</option>
-            <option value="50in1">50-in-1 Apps</option>
-            <option value="spotify">Spotify Premium</option>
-            <option value="youtube">YouTube Premium</option>
-            <option value="duolingo">Duolingo MAX</option>
-            <option value="soundcloud">SoundCloud Go+</option>
-            <option value="picsart">PicsArt Gold</option>
-            <option value="camscanner">CamScanner</option>
-            <option value="wink">Wink VIP</option>
-            <option value="meitu">Meitu VIP</option>
-            <option value="hypic">Hypic VIP</option>
-            <option value="faceu">FaceU</option>
-            <option value="shop">Gian hàng số</option>
-          </select>
-        </section>
+          <section id="additional-products" aria-labelledby="vip-title">
+            <div class="wrap">
+              <div class="sec-head">
+                <p class="kicker">Dành cho iOS</p>
+                <h2 id="vip-title">Ứng dụng VIP</h2>
+              </div>
+              <div class="zio-result" role="status"></div>
+              <div class="vip-grid">
+                <article class="vip-card" data-app="all" id="vip-combo" aria-labelledby="vip-combo-title">
+                  <div class="vip-top">
+                    <span class="vip-name">
+                      <span class="vip-logos">
+                        <img src="/assets/logos/flat-yellow.webp" width="24" height="24" alt="" />
+                        <img src="/assets/logos/mod/spotify.jpg" width="24" height="24" alt="" />
+                        <img src="/assets/logos/mod/youtube.jpg" width="24" height="24" alt="" />
+                        <img src="/assets/logos/mod/duolingo.jpg" width="24" height="24" alt="" />
+                      </span>
+                      Combo All-in-One
+                    </span>
+                    <span class="vip-platform">Tất cả DNS</span>
+                  </div>
+                  <h3 id="vip-combo-title">Combo Master All-In-One (Mọi App)</h3>
+                  <p>Một gói cho <strong>toàn bộ hệ sinh thái DNS VIP</strong> gồm Locket Mod 60s, Spotify, YouTube, Duolingo MAX, SoundCloud, PicsArt, CamScanner và 50-in-1.</p>
+                  <div class="vip-bottom">
+                    <strong>Từ 25.000đ / tháng</strong>
+                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-combo-title">Chọn</button>
+                  </div>
+                </article>
+                <article class="vip-card" data-app="spotify" id="vip-spotify" aria-labelledby="vip-spotify-title">
+                  <div class="vip-top">
+                    <span class="vip-name">
+                      <span class="vip-logos">
+                        <img src="/assets/logos/mod/spotify.jpg" width="24" height="24" alt="" />
+                      </span>
+                      Spotify Premium
+                    </span>
+                    <span class="vip-platform">Chỉ iOS</span>
+                  </div>
+                  <h3 id="vip-spotify-title">Spotify Premium VIP</h3>
+                  <p>DNS riêng cho Spotify giúp chặn quảng cáo âm thanh, bỏ giới hạn trộn bài và chuyển bài không giới hạn.</p>
+                  <div class="vip-bottom">
+                    <strong>Từ 25.000đ / tháng</strong>
+                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-spotify-title">Chọn</button>
+                  </div>
+                </article>
+                <article class="vip-card" data-app="youtube" id="vip-youtube" aria-labelledby="vip-youtube-title">
+                  <div class="vip-top">
+                    <span class="vip-name">
+                      <span class="vip-logos">
+                        <img src="/assets/logos/mod/youtube.jpg" width="24" height="24" alt="" />
+                      </span>
+                      YouTube Premium
+                    </span>
+                    <span class="vip-platform">Chỉ iOS</span>
+                  </div>
+                  <h3 id="vip-youtube-title">YouTube Premium VIP (NoAds)</h3>
+                  <p>DNS chuyên biệt chặn quảng cáo trên video và Shorts, hỗ trợ nghe nhạc khi tắt màn hình và xem video trong cửa sổ nổi PiP.</p>
+                  <div class="vip-bottom">
+                    <strong>Từ 10.000đ / tháng</strong>
+                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-youtube-title">Chọn</button>
+                  </div>
+                </article>
+                <article class="vip-card" data-app="duolingo" id="vip-duolingo" aria-labelledby="vip-duolingo-title">
+                  <div class="vip-top">
+                    <span class="vip-name">
+                      <span class="vip-logos">
+                        <img src="/assets/logos/mod/duolingo.jpg" width="24" height="24" alt="" />
+                      </span>
+                      Duolingo MAX
+                    </span>
+                    <span class="vip-platform">Chỉ iOS</span>
+                  </div>
+                  <h3 id="vip-duolingo-title">Duolingo MAX VIP (Lily AI)</h3>
+                  <p>Mở khóa Roleplay và Video Call để luyện nói cùng Lily AI, xem giải thích đáp án và nhận trái tim vô hạn.</p>
+                  <div class="vip-bottom">
+                    <strong>Từ 15.000đ / tháng</strong>
+                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-duolingo-title">Chọn</button>
+                  </div>
+                </article>
+                <article class="vip-card" data-app="soundcloud" id="vip-soundcloud" aria-labelledby="vip-soundcloud-title">
+                  <div class="vip-top">
+                    <span class="vip-name">
+                      <span class="vip-logos">
+                        <img src="/assets/logos/mod/soundcloud.jpg" width="24" height="24" alt="" />
+                      </span>
+                      SoundCloud Go+
+                    </span>
+                    <span class="vip-platform">Chỉ iOS</span>
+                  </div>
+                  <h3 id="vip-soundcloud-title">SoundCloud Go+ VIP</h3>
+                  <p>Nghe nhạc SoundCloud chất lượng cao HQ mà không bị quảng cáo xen ngang.</p>
+                  <div class="vip-bottom">
+                    <strong>Từ 15.000đ / tháng</strong>
+                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-soundcloud-title">Chọn</button>
+                  </div>
+                </article>
+                <article class="vip-card" data-app="picsart" id="vip-picsart" aria-labelledby="vip-picsart-title">
+                  <div class="vip-top">
+                    <span class="vip-name">
+                      <span class="vip-logos">
+                        <img src="/assets/logos/mod/picsart.jpg" width="24" height="24" alt="" />
+                      </span>
+                      PicsArt Gold
+                    </span>
+                    <span class="vip-platform">Chỉ iOS</span>
+                  </div>
+                  <h3 id="vip-picsart-title">PicsArt Gold VIP</h3>
+                  <p>Mở trọn bộ lọc màu Pro, xóa vật thể bằng AI và dùng kho sticker, phông chữ thiết kế cao cấp không giới hạn.</p>
+                  <div class="vip-bottom">
+                    <strong>Từ 15.000đ / tháng</strong>
+                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-picsart-title">Chọn</button>
+                  </div>
+                </article>
+                <article class="vip-card" data-app="camscanner" id="vip-camscanner" aria-labelledby="vip-camscanner-title">
+                  <div class="vip-top">
+                    <span class="vip-name">
+                      <span class="vip-logos">
+                        <img src="/assets/logos/mod/camscanner.jpg" width="24" height="24" alt="" />
+                      </span>
+                      CamScanner SVIP
+                    </span>
+                    <span class="vip-platform">Chỉ iOS</span>
+                  </div>
+                  <h3 id="vip-camscanner-title">CamScanner SVIP</h3>
+                  <p>Quét tài liệu PDF sắc nét không dính watermark, nhận diện văn bản OCR và chuyển sang Word hoặc Excel.</p>
+                  <div class="vip-bottom">
+                    <strong>Từ 15.000đ / tháng</strong>
+                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-camscanner-title">Chọn</button>
+                  </div>
+                </article>
+                <article class="vip-card" data-app="wink" id="vip-wink" aria-labelledby="vip-wink-title">
+                  <div class="vip-top">
+                    <span class="vip-name">
+                      <span class="vip-logos">
+                        <img src="/assets/logos/mod/wink.jpg" width="24" height="24" alt="" />
+                      </span>
+                      Wink VIP
+                    </span>
+                    <span class="vip-platform">Chỉ iOS</span>
+                  </div>
+                  <h3 id="vip-wink-title">Wink SVIP</h3>
+                  <p>Mở khóa Wink SVIP, làm nét video bằng AI, xóa watermark và chặn quảng cáo trên iPhone, iPad.</p>
+                  <div class="vip-bottom">
+                    <strong>Từ 6.000đ / tháng</strong>
+                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-wink-title">Chọn</button>
+                  </div>
+                </article>
+                <article class="vip-card" data-app="50in1" id="vip-50in1" aria-labelledby="vip-50in1-title">
+                  <div class="vip-top">
+                    <span class="vip-name">
+                      <span class="vip-logos">
+                        <img src="/assets/logos/mod/picsart.jpg" width="24" height="24" alt="" />
+                        <img src="/assets/logos/mod/camscanner.jpg" width="24" height="24" alt="" />
+                      </span>
+                      Gói 50-in-1 Apps
+                    </span>
+                    <span class="vip-platform">Chỉ iOS</span>
+                  </div>
+                  <h3 id="vip-50in1-title">Gói 50-in-1 Apps VIP</h3>
+                  <p>Mở khóa Alight Motion, Adobe Mobile, PicsArt, CamScanner cùng hơn 50 ứng dụng tiện ích và chỉnh sửa trên iOS.</p>
+                  <div class="vip-bottom">
+                    <strong>Từ 20.000đ / tháng</strong>
+                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-50in1-title">Chọn</button>
+                  </div>
+                </article>
+                <article class="vip-card" data-app="meitu" id="vip-meitu" aria-labelledby="vip-meitu-title">
+                  <div class="vip-top">
+                    <span class="vip-name">
+                      <span class="vip-logos">
+                        <img src="/assets/logos/mod/meitu.jpg" width="24" height="24" alt="" />
+                      </span>
+                      Meitu VIP
+                    </span>
+                    <span class="vip-platform">Chỉ iOS</span>
+                  </div>
+                  <h3 id="vip-meitu-title">Meitu VIP · Chỉnh sửa ảnh</h3>
+                  <p>Chỉnh màu, làm đẹp chân dung và ghép ảnh với bộ công cụ VIP của Meitu.</p>
+                  <div class="vip-bottom">
+                    <strong>Từ 15.000đ / tháng</strong>
+                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-meitu-title">Chọn</button>
+                  </div>
+                </article>
+                <article class="vip-card" data-app="hypic" id="vip-hypic" aria-labelledby="vip-hypic-title">
+                  <div class="vip-top">
+                    <span class="vip-name">
+                      <span class="vip-logos">
+                        <img src="/assets/logos/hypic.jpg" width="24" height="24" alt="" />
+                      </span>
+                      Hypic VIP
+                    </span>
+                    <span class="vip-platform">Chỉ iOS</span>
+                  </div>
+                  <h3 id="vip-hypic-title">Hypic VIP · Chỉnh ảnh AI</h3>
+                  <p>Chỉnh sửa ảnh bằng AI, tách nền và áp dụng các bộ lọc màu trên Hypic.</p>
+                  <div class="vip-bottom">
+                    <strong>Từ 15.000đ / tháng</strong>
+                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-hypic-title">Chọn</button>
+                  </div>
+                </article>
+                <article class="vip-card" data-app="faceu" id="vip-faceu" aria-labelledby="vip-faceu-title">
+                  <div class="vip-top">
+                    <span class="vip-name">
+                      <span class="vip-logos">
+                        <img src="/assets/logos/faceu.jpg" width="24" height="24" alt="" />
+                      </span>
+                      FaceU
+                    </span>
+                    <span class="vip-platform">Chỉ iOS</span>
+                  </div>
+                  <h3 id="vip-faceu-title">FaceU · Camera làm đẹp</h3>
+                  <p>Chụp ảnh và quay video với bộ lọc, hiệu ứng làm đẹp và sticker động trên FaceU.</p>
+                  <div class="vip-bottom">
+                    <strong>Từ 15.000đ / tháng</strong>
+                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-faceu-title">Chọn</button>
+                  </div>
+                </article>
+              </div>
+              <button class="vip-shop" data-app="shop" type="button" aria-haspopup="dialog" aria-controls="vip-details">Gian hàng số →</button>
+            </div>
+          </section>
         </main>
         <footer class="relative mt-10">
           <div class="mx-auto flex max-w-[1080px] flex-col gap-8">
@@ -1167,6 +1368,23 @@
         ><span class="zalo-fab-label">Hỗ trợ qua Zalo</span></a
       >
     </div>
+    <dialog id="vip-details" aria-labelledby="vip-product-name">
+      <div class="vip-panel">
+        <form method="dialog">
+          <button aria-label="Đóng" class="vip-close">
+            <svg aria-hidden="true" class="nav-icon"><use href="/assets/menu-icons.svg#x"></use></svg>
+          </button>
+        </form>
+        <div class="vip-icons" aria-hidden="true"></div>
+        <h2 id="vip-product-name"></h2>
+        <p class="vip-info"></p>
+        <div class="zio-plans" role="group" aria-label="Lựa chọn gói"></div>
+        <input class="vip-input" type="text" maxlength="500" aria-label="Thông tin theo yêu cầu của sản phẩm"
+               placeholder="Thông tin theo yêu cầu của sản phẩm" hidden />
+        <p class="vip-status" role="status"></p>
+        <button type="button" class="vip-pay" hidden>Thanh toán</button>
+      </div>
+    </dialog>
     <dialog class="gold-upgrade-dialog" id="gold-upgrade-dialog" aria-labelledby="gold-upgrade-title">
       <form method="dialog" class="gold-upgrade-panel">
         <button class="gold-upgrade-close" type="submit" aria-label="Đóng">
