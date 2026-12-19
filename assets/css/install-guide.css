@@ -1,3 +1,6 @@
+#buoc-4 {
+  scroll-margin-top: 104px;
+}
 .site-index .lk-guide .lk-steps {
   scroll-margin-top: 104px;
   gap: 20px;
@@ -59,4 +62,87 @@
   text-underline-offset: 3px;
   color: var(--pine);
   font-weight: 800;
+}
+
+.lk-guide .dns-gallery {
+  scroll-margin-top: 90px;
+  padding: 0;
+  margin-top: 32px;
+}
+.shop-night .dns-gallery :is(h2, .dns-controls) {
+  color: #f5e9d0;
+}
+.dns-gallery h2 {
+  margin-bottom: 12px;
+  font-size: clamp(22px, 5vw, 26px);
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+.dns-slides {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  background: var(--paper);
+  border: 1px solid var(--holiday-edge);
+  border-radius: 24px;
+  color: var(--ink);
+}
+.dns-slides a {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  padding: 12px;
+  cursor: zoom-in;
+}
+.dns-slides a:focus-visible {
+  outline-offset: -5px;
+  border-radius: 22px;
+}
+.dns-slides img {
+  display: block;
+  width: 100%;
+  height: 68vh;
+  height: 68svh;
+  max-height: clamp(250px, 100svh - 222px, 760px);
+  object-fit: contain;
+}
+.dns-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.dns-controls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--pine);
+  color: white;
+  cursor: pointer;
+}
+.dns-controls button:disabled {
+  background: var(--pine-wash);
+  color: #647569;
+  cursor: default;
+}
+.dns-controls svg {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dns-slides {
+    scroll-behavior: smooth;
+  }
 }

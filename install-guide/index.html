@@ -18,6 +18,7 @@
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
     <link rel="stylesheet" href="/assets/css/shop-nav.css?v=menu2" />
     <link rel="stylesheet" href="/assets/css/install-guide.css" />
+    <script type="module" src="/assets/js/install-guide.js"></script>
   </head>
   <body class="min-h-svh antialiased holiday-secondary">
     <div class="landing-scope">
@@ -144,12 +145,61 @@
                   chứng chỉ <strong>Locket Gold</strong>.
                 </p>
               </li>
-              <li class="lk-step">
-                <h2><span class="n" aria-hidden="true">4</span>Xoá app Locket rồi tải lại</h2>
-                <p>Xoá hẳn app Locket khỏi máy, tải lại từ App Store và đăng nhập tài khoản cũ.</p>
-                <p class="dns-tip"><strong>💡 Chỉ tắt rồi mở lại app sẽ chưa nhận cấu hình DNS mới.</strong></p>
+              <li class="lk-step" id="buoc-4">
+                <h2><span class="n" aria-hidden="true">4</span>Thoát ra vào lại app Locket</h2>
+                <p>Thoát ra vào lại app locket ,nếu chưa lên gold thì có thể xoá đi tải lại thử</p>
               </li>
             </ol>
+            <section id="anh-cai-dns" class="dns-gallery" aria-labelledby="dns-gallery-title">
+              <h2 id="dns-gallery-title">Ảnh hướng dẫn cài DNS</h2>
+              <div class="dns-slides" tabindex="0" aria-label="Ảnh minh họa trên iPhone" role="group">
+                <a href="/assets/install-guide/b1.jpg" target="_blank" rel="noopener" aria-label="Mở ảnh 1 ở kích thước gốc">
+                  <img src="/assets/install-guide/b1.jpg" width="827" height="1791" loading="lazy"
+                    alt="Nút Cài đặt hồ sơ DNS ngay bên dưới thông tin gói đang hoạt động." />
+                </a>
+                <a href="/assets/install-guide/b2.jpg" target="_blank" rel="noopener" aria-label="Mở ảnh 2 ở kích thước gốc">
+                  <img src="/assets/install-guide/b2.jpg" width="827" height="1792" loading="lazy"
+                    alt="Safari hỏi có cho phép tải hồ sơ cấu hình hay không." />
+                </a>
+                <a href="/assets/install-guide/b3.jpg" target="_blank" rel="noopener" aria-label="Mở ảnh 3 ở kích thước gốc">
+                  <img src="/assets/install-guide/b3.jpg" width="828" height="1792" loading="lazy"
+                    alt="Mục Cài đặt chung trong Cài đặt của iPhone." />
+                </a>
+                <a href="/assets/install-guide/b4.jpg" target="_blank" rel="noopener" aria-label="Mở ảnh 4 ở kích thước gốc">
+                  <img src="/assets/install-guide/b4.jpg" width="811" height="1773" loading="lazy"
+                    alt="Mục Quản lý VPN và thiết bị trong Cài đặt chung." />
+                </a>
+                <a href="/assets/install-guide/b5.jpg" target="_blank" rel="noopener" aria-label="Mở ảnh 5 ở kích thước gốc">
+                  <img src="/assets/install-guide/b5.jpg" width="827" height="1749" loading="lazy"
+                    alt="Hồ sơ Locket Gold trong mục Hồ sơ đã tải về." />
+                </a>
+                <a href="/assets/install-guide/b6.jpg" target="_blank" rel="noopener" aria-label="Mở ảnh 6 ở kích thước gốc">
+                  <img src="/assets/install-guide/b6.jpg" width="794" height="1742" loading="lazy"
+                    alt="Màn hình Cài đặt hồ sơ và trạng thái Chưa xác thực." />
+                </a>
+                <a href="/assets/install-guide/b7.jpg" target="_blank" rel="noopener" aria-label="Mở ảnh 7 ở kích thước gốc">
+                  <img src="/assets/install-guide/b7.jpg" width="827" height="1792" loading="lazy"
+                    alt="Mục Giới thiệu trong Cài đặt chung." />
+                </a>
+                <a href="/assets/install-guide/b8.png" target="_blank" rel="noopener" aria-label="Mở ảnh 8 ở kích thước gốc">
+                  <img src="/assets/install-guide/b8.png" width="827" height="1789" loading="lazy"
+                    alt="Mục Cài đặt tin cậy chứng nhận ở cuối trang Giới thiệu." />
+                </a>
+                <a href="/assets/install-guide/b9.jpg" target="_blank" rel="noopener" aria-label="Mở ảnh 9 ở kích thước gốc">
+                  <img src="/assets/install-guide/b9.jpg" width="826" height="1792" loading="lazy"
+                    alt="Trạng thái tin cậy của chứng nhận gốc trên iPhone." />
+                </a>
+              </div>
+              <div class="dns-controls" hidden>
+                <button type="button" aria-label="Ảnh trước">
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>
+                </button>
+                <span aria-live="polite" aria-atomic="true"></span>
+                <button type="button" aria-label="Ảnh sau">
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+                </button>
+              </div>
+            </section>
             <section aria-labelledby="lk-faq-title" class="lk-faq">
               <h2 id="lk-faq-title">Gặp lỗi khi cài?</h2>
               <details>
