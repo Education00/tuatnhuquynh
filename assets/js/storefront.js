@@ -14,6 +14,7 @@ if (one('main[data-mod-only]')) {
   for (const button of all('[data-gold-plan], .vip-bottom button, .vip-shop')) {
     button.disabled = true
     button.hidden = true
+    if (button.matches('.vip-shop')) continue
     const contact = document.createElement('a')
     contact.className = 'maintenance-contact'
     contact.href = zalo.href
@@ -21,7 +22,6 @@ if (one('main[data-mod-only]')) {
     contact.rel = 'noopener noreferrer'
     const action = document.createElement('span')
     action.textContent = 'Lh zalo'
-    if (button.matches('.vip-shop')) contact.setAttribute('aria-description', 'Gian hàng số')
     contact.append('đang bảo trì •', action, ' để mua trực tiếp với admin')
     button.after(contact)
   }

@@ -996,14 +996,10 @@
 .maintenance-contact:hover {
   border-color: var(--night-mint, #075bbf);
 }
-[data-mod-only] .vip-bottom {
-  flex-wrap: wrap;
-  gap: 12px;
+[data-mod-only] .vip-bottom > strong,
+[data-mod-only] .vip-shop {
+  display: none;
 }
 .vip-bottom .maintenance-contact {
-  flex: 1 1 220px;
-}
-.vip-shop + .maintenance-contact {
-  width: fit-content;
-  margin: 24px auto 0;
+  width: 100%;
 }

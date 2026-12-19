@@ -403,8 +403,10 @@ with sync_playwright() as pw:
             expect(page.locator("[data-gold-plan]:disabled + .maintenance-contact")).to_have_text([maintenance] * 5)
             expect(page.locator("#gold-upgrade-dialog")).to_be_hidden()
         expect(page.locator(".vip-card button:disabled + .maintenance-contact")).to_have_text([maintenance] * 12)
-        expect(page.locator(".vip-shop:disabled + .maintenance-contact")).to_have_text(maintenance)
-        expect(page.locator('a.maintenance-contact[href="https://zalo.me/0369587039"]')).to_have_count(18)
+        expect(page.locator(".vip-bottom strong:visible")).to_have_count(0)
+        expect(page.locator(".vip-shop")).to_be_hidden()
+        expect(page.locator(".vip-shop + .maintenance-contact")).to_have_count(0)
+        expect(page.locator('a.maintenance-contact[href="https://zalo.me/0369587039"]')).to_have_count(17)
         expect(page.locator("#mod-plans button:enabled")).to_have_count(6)
         assert ("ziokatz", "gold_account") not in requests and ("create-locket-gold-order", "begin") not in requests
         activation["vip_request"] = token
@@ -418,6 +420,8 @@ with sync_playwright() as pw:
         go("")
         expect(page.locator(".maintenance-contact")).to_have_count(0)
         expect(page.locator(".vip-card")).to_have_count(12)
+        expect(page.locator(".vip-bottom strong:visible")).to_have_count(12)
+        expect(page.locator(".vip-shop")).to_be_visible()
         expect(page.locator("#zio-product")).to_have_count(0)
         page.locator("#vip-50in1").scroll_into_view_if_needed()
         expect(page.locator("#vip-50in1 .vip-bottom strong")).to_contain_text("21.000")
