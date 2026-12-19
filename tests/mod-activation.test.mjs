@@ -198,7 +198,7 @@ test('trial uses free endpoint once and receipt remains private to the guest tok
   assert.equal(calls, 1)
 })
 
-function activeTrial(overrides = {}) {
+function activeTrial(overrides = {}, paid = [], provider = {}) {
   const expiresAt = new Date(Date.now() + 3600000).toISOString()
   const row = {
     uid: profile.uid, trial_token: 'original', receipt_account_id: 'buyer', owner_id: null,
@@ -206,6 +206,17 @@ function activeTrial(overrides = {}) {
     links, ...overrides
   }
   const db = { from(table) {
+    if (table === 'locket_orders') {
+      let rows = [...paid]
+      return {
+        select() { return this },
+        eq(k, v) { rows = rows.filter(o => o[k] === v); return this },
+        not(k, op, v) { assert.equal(op,'is'); rows = rows.filter(o => o[k] !== v); return this },
+        order(k, opts) { assert.equal(opts.ascending, false); return this },
+        limit(n) { assert.equal(n, 1); return this },
+        maybeSingle() { return { data: rows[0] ?? null } }
+      }
+    }
     assert.equal(table, 'mod_trials')
     const filters = []
     return {
@@ -226,11 +237,40 @@ function activeTrial(overrides = {}) {
   const send = async url => {
     calls.push(url.split('/').pop())
     assert.ok(url.endsWith('/lookup'))
-    return Response.json({ ...profile, has_gold: true, trial_eligible: false, expires_at: expiresAt, ...links })
+    return Response.json({ ...profile, has_gold: true, trial_eligible: false, expires_at: expiresAt, ...links, ...provider })
   }
   const read = (token, account, readOnly = true) => trialMod(db, token, 'tester', 'key', send, readOnly, account)
   return { row, read, calls }
 }
+
+test('active paid Mod owner restores only the delivered DNS without another activation or a guest token', async () => {
+  const install = 'https://manhlocket.click/u/test/locketgold.mobileconfig'
+  const paid = { ...order, user_id: 'owner', mod_state: 'ready',
+    mod_links: { dns_install_url: install, vip_token: 'private', dns_guide_url: 'https://example.invalid/' } }
+  const { read, calls, row } = activeTrial({}, [paid])
+  for (const readOnly of [true, false]) {
+    assert.deepEqual(await read('fresh', 'owner', readOnly), {
+      links: { dns_install_url: install }, plan: 'year', orderCode: 42,
+      expiresAt: row.expires_at, accountReceipt: true
+    })
+  }
+  assert.deepEqual(calls, ['lookup', 'lookup'])
+  assert.equal(row.receipt_account_id, 'buyer')
+  assert.deepEqual((await read('original', null)).links, links)
+  for (const account of [null, 'stranger']) assert.equal((await read('fresh', account)).error, 'trial_active')
+  for (const patch of [
+    { mod_uid: 'other' }, { paid_at: null }, { mod_state: 'queued' }, { mod_state: 'review' },
+    { plan: 'gold-1' }, { mod_links: null }, { mod_links: result.dns_install_url },
+    { mod_links: { dns_install_url: result.dns_install_url } }
+  ]) {
+    assert.equal((await activeTrial({}, [{...paid, ...patch}]).read('fresh','owner')).error, 'trial_active')
+  }
+  const renewed = activeTrial({}, [{ ...paid, user_id: 'other', order_code: 43 }, paid])
+  assert.equal((await renewed.read('fresh', 'owner')).error, 'trial_active')
+  for (const provider of [{ has_gold: false }, { expires_at: '2020-01-01T00:00:00Z' }]) {
+    assert.equal((await activeTrial({}, [paid], provider).read('fresh', 'owner')).error, 'trial_unavailable')
+  }
+})
 
 test('an active receipt follows the verified buyer across browsers without replacing the guest token', async () => {
   const { read, row, calls } = activeTrial()

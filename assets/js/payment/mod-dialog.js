@@ -1,5 +1,6 @@
 import { dnsLinks, ordersUrl } from './dns-links.js'
 import { loginForPurchase, requireBuyer } from '../account/purchase.js'
+import { storeSession } from '../account/store-session.js'
 import { money } from '../format.js'
 import { lookupLocketProfile } from '../locket-lookup.js?v=upgrade1'
 import { paymentPlans } from './mod-plans.js'
@@ -47,9 +48,9 @@ function store(key, value) {
 
 export function openModDialog(plan, initial = '', { direct, onClose, paid, profile: initialProfile, upgrade = false } = {}) {
   if (!paymentPlans.has(plan) || document.querySelector('#mod-dialog[open]')) return
-  function planDetails() {
-    const [name, amount, duration] = paymentPlans.get(plan)
-    const trial = plan === 'trial'
+  function planDetails(id = plan) {
+    const [name, amount, duration] = paymentPlans.get(id)
+    const trial = id === 'trial'
     return { name, amount, duration, trial, title: trial ? 'Locket Mod Free 3 Days' : name }
   }
   const dialog = el('dialog')
@@ -476,9 +477,14 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     } catch (error) {
       if (!dialog.open || current !== view) return
       if (error.code === 'trial_active') {
+        const { signedIn } = await storeSession().catch(() => ({ signedIn: false }))
+        if (!dialog.open || current !== view) return
         screen('Tài khoản đang có gói còn hạn')
-        card.append(el('p', 'md-hint', 'Mở biên nhận riêng hoặc dùng Ha Account đã liên kết với @' + handle + ' để xem lại DNS.'))
-        card.append(button('Kiểm tra lại DNS', () => submitTrial(trialSession(handle, direct), true)))
+        card.append(el('p', 'md-hint', 'Dùng Ha Account đã mua gói cho @' + handle + ' hoặc mở biên nhận riêng để cài lại DNS.'))
+        const orders = el('a', 'md-action md-dark', signedIn ? 'Mở đơn hàng để cài DNS' : 'Đăng nhập để cài DNS')
+        orders.href = ordersUrl
+        orders.rel = 'noreferrer'
+        card.append(orders)
         const support = document.querySelector('a.zalo-fab')
         if (support) {
           const help = el('a', 'md-guide', 'Liên hệ hỗ trợ qua Zalo')
@@ -498,7 +504,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
   }
 
   function success(result, restored = false, session) {
-    const { trial, name, duration } = planDetails()
+    const { trial, name, duration } = planDetails(restored && paymentPlans.has(result.plan) ? result.plan : plan)
     const { install, guide } = dnsLinks(result.links)
     if (!install && !guide) {
       screen('Chưa có liên kết DNS')

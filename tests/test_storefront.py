@@ -281,8 +281,9 @@ def fulfill(r):
             if restore_by_account:
                 assert r.request.headers.get("x-account-token") == session["access_token"]
                 assert body["handle"] == "tester"
+                paid_receipt = {"plan":"month","orderCode":123} if restore_by_account == "paid" else {}
                 return r.fulfill(json={"expiresAt":"2099-01-01T00:00:00Z", "accountReceipt":True,
-                    "links":{"dns_install_url":install}}, headers={"Access-Control-Allow-Origin":"*"})
+                    **paid_receipt, "links":{"dns_install_url":install}}, headers={"Access-Control-Allow-Origin":"*"})
             if body["handle"] == "tester":
                 return r.fulfill(json={"expiresAt":"2026-12-17T10:30:00Z", "links":{"dns_install_url":install}}, headers={"Access-Control-Allow-Origin":"*"})
             assert body["trialToken"] == token
@@ -326,6 +327,9 @@ with sync_playwright() as pw:
     expect(guest.locator(".md-person span")).to_have_text("@active")
     guest.get_by_text("Xác nhận dùng thử 0đ").click()
     expect(guest.get_by_text('Tài khoản đang có gói còn hạn')).to_be_visible()
+    expect(guest.get_by_text('Kiểm tra lại DNS')).to_have_count(0)
+    expect(guest.locator('.dns-install')).to_have_count(0)
+    expect(guest.get_by_text('Đăng nhập để cài DNS')).to_have_attribute('href','https://www.huuanh.shop/tai-khoan/?view=orders')
     expect(guest.locator('#trial-receipt, #dns-url')).to_have_count(0)
     def new_tab():
         tab = guest.context.new_page()
@@ -639,6 +643,18 @@ with sync_playwright() as pw:
         expect(dialog.locator(".md-save")).to_have_count(0)
         assert not page.evaluate("localStorage.getItem('mod-trial:tester:receipt')")
         assert requests.count(("create-locket-order","trial")) == 1
+        restore_by_account = "paid"
+        go("?plan=trial")
+        dialog.locator(".md-target").fill("tester")
+        dialog.get_by_text("Kiểm tra link Locket").click()
+        expect(dialog.get_by_text("Cài đặt hồ sơ DNS ngay")).to_have_attribute("href", install)
+        expect(dialog.locator(".md-receipt")).to_contain_text("Locket Mod 1 tháng")
+        expect(dialog.locator(".md-receipt")).to_contain_text("123")
+        expect(dialog.locator(".md-receipt")).not_to_contain_text("Free 3 Days")
+        expect(dialog.locator(".md-save")).to_have_count(0)
+        assert not page.evaluate("localStorage.getItem('mod-trial:tester:receipt')")
+        assert requests.count(("create-locket-order","trial")) == 1
+        assert ("create-locket-order","begin") not in requests and ("create-locket-order","wallet") not in requests
         restore_by_account = False
         go("?plan=trial")
         dialog.locator(".md-target").fill("expired")

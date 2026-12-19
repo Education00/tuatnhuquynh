@@ -71,12 +71,35 @@ export async function fulfillMod(db, code, key = modKey(), send = fetch) {
   if (saved.error) throw saved.error
 }
 
+// Reuse only a delivered receipt. The current UID comes from the provider,
+// and an older buyer must not receive a later buyer's DNS after a renewal.
+async function activePaidReceipt(db, profile, accountId) {
+  const { data: order, error } = await db.from('locket_orders')
+    .select('user_id,plan,order_code,mod_links')
+    .eq('mod_uid', profile.uid).eq('mod_state', 'ready').not('paid_at', 'is', null)
+    .order('mod_started_at', { ascending: false, nullsFirst: false })
+    .order('order_code', { ascending: false }).limit(1).maybeSingle()
+  if (error) throw error
+  if (!order || order.user_id !== accountId || !modPlans.has(order.plan)) return null
+  const links = {}
+  for (const field of ['dns_install_url', 'dns_guide_url']) {
+    const url = order.mod_links?.[field]
+    if (typeof url === 'string' && url.startsWith('https://manhlocket.click/')) links[field] = url
+  }
+  if (!links.dns_install_url && !links.dns_guide_url) return null
+  return { links, plan: order.plan, orderCode: order.order_code, expiresAt: profile.expiresAt, accountReceipt: true }
+}
+
 /** @param {string | null} [accountId] Verified by Supabase Auth, never from the request body. */
 export async function trialMod(db, trialToken, handle, key, send = fetch, readOnly = false, accountId = null) {
   if (!trialToken || !key) throw Error('not_configured')
   const profile = await lookupMod(handle, key, send)
   const trials = () => db.from('mod_trials')
   const active = profile.membership === 'Gold' && Date.parse(profile.expiresAt) > Date.now()
+  if (active && accountId) {
+    const paid = await activePaidReceipt(db, profile, accountId)
+    if (paid) return paid
+  }
   const existing = async () => {
     const denied = active ? { error: 'trial_active', expiresAt: profile.expiresAt } : { error: 'trial_unavailable' }
     const { data, error } = await trials()
