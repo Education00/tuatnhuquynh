@@ -3,7 +3,7 @@ import json
 import mimetypes
 import shutil
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 from playwright.sync_api import sync_playwright, expect
 
 shop = "https://www.huuanh.shop"
@@ -15,6 +15,8 @@ assert any(r["has"] == [{"type":"host","value":"account.huuanh.shop"}] and
            for r in config["redirects"])
 errors = []
 oauth = []
+gold_requests = []
+invite = "https://locket.camera/referrals/fixture"
 approved = False
 redirect_www = False
 user = {"id": "fixture", "email": "fixture@example.invalid", "app_metadata": {"provider": "google"}}
@@ -22,6 +24,7 @@ user = {"id": "fixture", "email": "fixture@example.invalid", "app_metadata": {"p
 
 def route(r):
     u = urlsplit(r.request.url)
+    assert invite not in r.request.url and "/referrals/" not in unquote(r.request.url)
     if u.hostname == "www.huuanh.shop" and redirect_www:
         # Keep the follow-up request intercepted too (HTTP redirects bypass Playwright routes).
         destination = r.request.url.replace(shop, 'https://huuanh.shop')
@@ -49,6 +52,17 @@ def route(r):
     if u.path.endswith("/token"):
         assert r.request.post_data_json["code_verifier"]
         oauth.append("exchange")
+    if u.path.endswith("/rest/v1/gold_recipients") and r.request.method == "GET":
+        return r.fulfill(json=[], headers={"Access-Control-Allow-Origin":"*"})
+    if u.path.endswith("/create-locket-gold-order"):
+        body = r.request.post_data_json
+        action = body["action"]
+        gold_requests.append(action)
+        assert action in ("availability", "catalog", "quote") and "referralLink" not in body
+        price = {"plan":"gold-3", "baseAmount":30000, "amount":30000, "discountAmount":0, "promo":None}
+        # An older backend may support normal payments but not linked recipients.
+        payload = {"availability":{"enabled":True, "walletEnabled":True}, "catalog":{"plans":[price]}, "quote":price}
+        return r.fulfill(json=payload[action], headers={"Access-Control-Allow-Origin":"*"})
     data = {"settings":{"external":{"google":approved}}, "token":{"access_token":"mock", "refresh_token":"mock",
             "user":user, "expires_in":3600, "token_type":"bearer"}, "user":user,
             "customer_accounts":{"display_name":"Test", "username":"test"}, "my_order_history":{"orders":[],"trials":[]},
@@ -277,25 +291,18 @@ with sync_playwright() as pw:
     assert not p.evaluate("async()=> (await (await import('/assets/js/account/store-session.js')).storeSession()).signedIn")
     expect(p.locator("[data-account-label] span")).to_have_text("Đăng nhập")
     p.locator('[aria-controls=original-plan]').click()
-    expect(p.locator('#gold-connect .demo')).to_be_visible()
-    expect(p.locator('#gold-connect input, #gold-connect form, #real-mode, #demo-mode')).to_have_count(0)
-    expect(p.locator('#gold-connect #steps li')).to_have_count(3)
-    expect(p.locator('#gold-connect .tile')).to_have_count(2)
-    login = p.locator('#gold-connect [data-do=login]')
-    expect(login).to_be_disabled()
-    for action in ['email','password']:
-        field = p.locator('#gold-connect [data-do="'+action+'"]')
-        field.click()
-        expect(field).to_have_attribute('aria-pressed','true')
-    expect(p.locator('#gold-connect .field')).to_have_count(2)
-    expect(p.locator('#gold-notice')).to_contain_text('Bản mô phỏng')
-    expect(login).to_be_enabled()
-    for action in ['login','phone','send','fill','verify']:
-        p.locator('#gold-connect [data-do="'+action+'"]').first.click()
-    expect(p.locator('#gold-connect #screen')).to_contain_text('mô phỏng xác thực OTP')
-    expect(p.locator('#gold-connect input, #gold-connect form')).to_have_count(0)
-    p.locator('[data-gold-plan="gold-3"]').click()
-    expect(p.locator('#gold-connect [data-do=email]')).to_be_focused()
+    connect = p.locator('#gold-connect')
+    field = connect.locator('#gold-invite')
+    submit = connect.locator('form .mainbtn')
+    expect(field).to_be_visible()
+    expect(connect.locator('[type=password], [type=email], [type=tel], [autocomplete=one-time-code]')).to_have_count(0)
+    for invalid in ('@tester', 'http://locket.camera/referrals/a', 'https://locket.camera.evil.invalid/referrals/a',
+                    'https://locket.camera@evil.invalid/referrals/a', 'https://locket.camera/referrals/'):
+        field.fill(invalid)
+        field.press('Enter')
+        expect(connect.locator('#connected')).to_be_hidden()
+        expect(field).to_be_visible()
+    expect(connect.locator('#gold-notice')).to_contain_text('https://locket.camera/referrals/')
     expect(p.locator('#gold-upgrade-dialog')).to_be_hidden()
     p.locator('[aria-controls=mod-plans]').click()
     expect(p.locator('#gold-connect')).to_be_hidden()
@@ -314,6 +321,49 @@ with sync_playwright() as pw:
     expect(p.locator('[data-view=orders]')).to_be_visible()
     assert p.url == 'https://huuanh.shop/tai-khoan/'
     assert oauth[-2:] == ["redirect", "exchange"]
+
+    # A plan-first guest must resume on the same apex tab after the www PKCE callback.
+    p.evaluate("localStorage.removeItem('huuanh-shop-session')")
+    p.goto('https://huuanh.shop/#pricing')
+    p.locator('[data-gold-plan="gold-3"]').click()
+    expect(field).to_be_focused()
+    field.fill(invite)
+    submit.click()
+    p.wait_for_url('https://huuanh.shop/tai-khoan/?purchase=gold-3')
+    assert invite in p.evaluate("sessionStorage.getItem('ha-gold-return')")
+    assert not p.evaluate("JSON.stringify(localStorage).includes('/referrals/')")
+    gold_requests.clear()
+    p.locator('#google').click()
+    p.wait_for_url('https://huuanh.shop/#pricing')
+    expect(p.locator('#gold-upgrade-dialog')).to_be_visible()
+    expect(p.locator('#gold-upgrade-term')).to_contain_text('3 tháng')
+    expect(p.locator('#gold-recipient')).to_contain_text('fixture')
+    expect(p.locator('#gold-modal-error')).to_be_visible()
+    expect(p.locator('#gold-checkout-start')).to_be_disabled()
+    assert not p.evaluate("sessionStorage.getItem('ha-gold-return')")
+    assert 'availability' in gold_requests and 'begin' not in gold_requests
+    p.keyboard.press('Escape')
+    p.evaluate("localStorage.removeItem('huuanh-shop-session')")
+    p.goto('https://huuanh.shop/ket-noi-gold/')
+    p.wait_for_url('https://huuanh.shop/#gold-connect')
+    field.fill(invite)
+    submit.click()
+    connect.locator('#gold-save').click()
+    p.wait_for_url('https://huuanh.shop/tai-khoan/?connect=gold')
+    p.locator('#google').click()
+    p.wait_for_url('https://huuanh.shop/#gold-connect')
+    expect(connect.locator('#connected strong')).to_contain_text('fixture')
+    expect(connect.locator('#gold-save')).to_have_text('Lưu vào tài khoản shop')
+    assert not p.evaluate("sessionStorage.getItem('ha-gold-return')")
+    expect(p.locator('#gold-upgrade-dialog')).to_be_hidden()
+    other = p.context.new_page()
+    other.route('**/*',route)
+    other.goto('https://huuanh.shop/')
+    other.evaluate("localStorage.removeItem('huuanh-shop-session')")
+    expect(field).to_be_visible()
+    expect(connect.locator('#connected strong')).to_have_text('')
+    other.close()
+    print("PASS Gold invitation validation, private login handoff, sign-out and checkout gate")
     assert not errors, errors
     print("PASS new/old entry, deep links, error, gated Google PKCE, profile and storefront session")
     browser.close()

@@ -334,6 +334,10 @@ async function loadProfile(message = '', afterSignup = false) {
       show('setup', message)
       return
     }
+    if (intent.connectGold === true) {
+      location.replace('/?connect=gold#gold-connect')
+      return
+    }
     if (purchase) {
       location.replace('/?resume=' + encodeURIComponent(purchase) + '#pricing')
       return
@@ -718,6 +722,7 @@ const params = new URLSearchParams(location.search)
 const activeToken = new URLSearchParams(location.hash.slice(1)).get('goldWallet')
 let intent = {
   purchase: purchasePlan(params.get('purchase')),
+  connectGold: params.get('connect') === 'gold',
   token: isOrderToken(activeToken) ? activeToken : null,
   wallet: location.hash === '#wallet' || params.get('view') === 'wallet',
   orders: location.hash === '#orders' || params.get('view') === 'orders'
@@ -755,6 +760,7 @@ for (const id of ['to-login', 'to-signup']) {
   const url = new URL(link.href)
   if (walletRequested || ordersRequested)
     url.searchParams.set('view', ordersRequested ? 'orders' : 'wallet')
+  if (intent.connectGold === true) url.searchParams.set('connect', 'gold')
   if (purchase) url.searchParams.set('purchase', purchase)
   if (goldWalletToken) url.hash = 'goldWallet=' + goldWalletToken
   link.href = url.href

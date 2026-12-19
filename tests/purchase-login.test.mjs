@@ -66,7 +66,7 @@ test('Gold checkout refuses missing, sample and off-domain links before reservin
   let serve, calls = 0
   const db = {from:()=>db,select:()=>db,eq:()=>db,single:()=>({data:{enabled:true}})}
   vm.runInNewContext(stripTypeScriptTypes(source), {
-    Deno: { serve: fn => { serve = fn } }, Response, referral,
+    Deno: { serve: fn => { serve = fn }, env: { get: () => 'true' } }, Response, referral,
     clients: () => ({db}), buyerId: () => 'test-owner',
     checkout: () => () => { calls++; return {status:200,data:{}} }
   })
@@ -78,4 +78,25 @@ test('Gold checkout refuses missing, sample and off-domain links before reservin
     assert.equal(res.status, referralLink === 'https://locket.camera/referrals/demo' ? 200 : 400)
   }
   assert.equal(calls,1)
+})
+
+test('an invitation cannot reserve a Gold order while supplier support is unconfirmed', async () => {
+  const { referral } = await import('../supabase/functions/ziokatz/provider.mjs')
+  const source = readFileSync('supabase/functions/create-locket-gold-order/index.ts','utf8').replace(/^import .*$/gm,'')
+  let serve
+  const db = { from:()=>db,select:()=>db,eq:()=>db,single:()=>({ data:{ enabled:true } }) }
+  vm.runInNewContext(stripTypeScriptTypes(source), {
+    Deno: { serve: fn => { serve = fn }, env: { get: () => undefined } }, Response, referral,
+    clients: () => ({ db }), buyerId: () => 'owner', checkout: () => assert.fail('must not reserve')
+  })
+  const request = action => serve(new Request('https://edge.invalid', {
+    method:'POST',headers:{Origin:'https://huuanh.shop','X-Account-Token':'mock'},
+    body:JSON.stringify({ action, referralLink: 'https://locket.camera/referrals/fixture' })
+  }))
+  const status = await (await request('availability')).json()
+  assert.equal(status.enabled, true)
+  assert.equal(status.referralEnabled, false)
+  const result = await request('begin')
+  assert.equal(result.status, 503)
+  assert.equal((await result.json()).error, 'gold_not_open')
 })

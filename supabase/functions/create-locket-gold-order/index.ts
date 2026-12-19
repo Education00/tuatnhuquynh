@@ -55,9 +55,14 @@ Deno.serve(async (req) => {
     const link = starting ? referral(args.referralLink) : null
     if (starting && !link) return reply({ error: 'invalid_link' }, 400)
     if (configError || !control) throw new Error('control')
+    // The documented Gold API requires accountToken. Enable invitation orders
+    // only when the supplier confirms support for referralLink for this shop.
+    const referralEnabled = Deno.env.get('ZIOKATZ_GOLD_REFERRAL_ENABLED') === 'true'
+    if (starting && !referralEnabled) return reply({ error: 'gold_not_open' }, 503)
     if (args?.action === 'availability')
       return reply({
         enabled: control.enabled === true,
+        referralEnabled: control.enabled === true && referralEnabled,
         walletEnabled: control.enabled === true && control.wallet_enabled === true,
         discountsEnabled: control.discounts_enabled === true
       })

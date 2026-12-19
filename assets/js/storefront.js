@@ -1,6 +1,6 @@
-import { setupGoldRecipient } from './payment/gold-recipient.js?v=steps4'
+import { setupGoldRecipient } from './payment/gold-recipient.js?v=invite1'
 import { storefront } from './ziokatz.js?v=vipwallet1'
-import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js'
+import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js?v=invite1'
 import { openModDialog, modCatalog } from './payment/mod-dialog.js?v=modrules1'
 import { goldOrderApi } from './payment/gold-order-client.mjs'
 import { money as goldCurrency } from './format.js'
@@ -50,8 +50,13 @@ one('.shop-receive')?.addEventListener('click', event => {
 })
 one('[aria-label="Cuộn xuống"]')?.addEventListener('click', () => one('#pricing')?.scrollIntoView())
 const goldUpgrade = one('#gold-upgrade-dialog')
-const recipient = setupGoldRecipient()
+const recipient = setupGoldRecipient(choosePlan)
 const goldPending = new Map()
+if (recipient) {
+  goldOrderApi({ action: 'availability' }).then(data => {
+    if (data.referralEnabled === true) one('#gold-availability').hidden = true
+  }).catch(() => {})
+}
 const goldPaymentOrigin = 'https://payment.huuanh.shop'
 const goldPrices = { 'gold-1': 10000, 'gold-2': 20000, 'gold-3': 30000, 'gold-6': 50000, 'gold-12': 90000 }
 const goldPath = /^\/gold-payment\.html#[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -110,13 +115,18 @@ function openGoldUpgrade(term, plan, price, link) {
   const priceNode = goldUpgrade.querySelector('#gold-upgrade-price')
   const key = Symbol()
   goldUpgrade.checkoutRequest = key
-  const current = () => goldUpgrade.open && goldUpgrade.checkoutRequest === key
+  const current = () => goldUpgrade.open && goldUpgrade.checkoutRequest === key && recipient.link === link
+  const availability = goldOrderApi({ action: 'availability' })
+    .then(data => data.enabled === true && data.referralEnabled === true).catch(() => false)
+  const note = goldUpgrade.querySelector('#gold-review-note')
+  note.hidden = true
+  let active = false
   const code = () => input.value.trim().toUpperCase()
   let quote = null,
     count = 0,
     submitting = false
   goldUpgrade.querySelector('#gold-upgrade-term').textContent = term
-  goldUpgrade.querySelector('#gold-recipient').textContent = 'Liên kết nhận Gold · ' + new URL(link).pathname.slice(11)
+  goldUpgrade.querySelector('#gold-recipient').textContent = 'Liên kết nhận Gold · ' + link.slice('https://'.length)
   input.value = ''
   status.textContent = ''
   error.textContent = ''
@@ -131,13 +141,22 @@ function openGoldUpgrade(term, plan, price, link) {
     error.textContent = ''
     status.textContent = 'Đang kiểm tra giá…'
     try {
-      const q = await goldQuote(plan, promo, Boolean(notice))
+      const [q, available] = await Promise.all([goldQuote(plan, promo, Boolean(notice)), availability])
       if (!current() || version !== count || code() !== promo) return
       if (!quoteValid(q) || q.plan !== plan || (q.promo ?? '') !== promo) throw Error('quote')
       if (!promo && publicQuotes.get(plan)?.quote !== q) rememberPrice(q)
+      active = available
+      note.hidden = !active
+      priceNode.textContent = goldCurrency(q.amount)
+      if (!active) {
+        input.disabled = apply.disabled = true
+        confirm.textContent = 'Chưa mở thanh toán'
+        status.textContent = ''
+        error.textContent = 'Gói này chưa hỗ trợ kích hoạt bằng liên kết mời. Bạn có thể lưu liên kết và quay lại sau.'
+        return
+      }
       quote = q
       confirm.textContent = q.amount === 0 ? 'Xác nhận đơn 0đ' : 'Xác nhận thanh toán'
-      priceNode.textContent = goldCurrency(q.amount)
       status.textContent =
         notice ||
         (q.discountAmount
@@ -171,7 +190,7 @@ function openGoldUpgrade(term, plan, price, link) {
     }
   }
   confirm.onclick = async () => {
-    if (confirm.disabled || submitting || !current() || !quote || (quote.promo ?? '') !== code()) return
+    if (!active || confirm.disabled || submitting || !current() || !quote || (quote.promo ?? '') !== code()) return
     submitting = true
     confirm.disabled = apply.disabled = input.disabled = true
     confirm.textContent = 'Đang tạo đơn…'
@@ -211,7 +230,7 @@ function openGoldUpgrade(term, plan, price, link) {
       if (e.code === 'session_expired') {
         error.textContent = 'Phiên đăng nhập đã hết hạn. '
         error.append(
-          Object.assign(document.createElement('a'), { href: loginForPurchase(plan), textContent: 'Đăng nhập lại' })
+          Object.assign(document.createElement('a'), { href: loginForPurchase(plan), textContent: 'Đăng nhập lại', onclick: () => recipient.saveReturn(plan) })
         )
       } else if (e.code === 'invalid_link') {
         error.textContent = 'Đóng cửa sổ và kết nối lại bằng liên kết mời Locket hợp lệ.'
@@ -233,6 +252,10 @@ function openGoldUpgrade(term, plan, price, link) {
   goldUpgrade.showModal()
   reload()
 }
+goldUpgrade?.addEventListener('close', () => {
+  goldUpgrade.querySelector('#gold-recipient').textContent = ''
+  goldUpgrade.querySelector('#gold-checkout-start').onclick = null
+})
 goldUpgrade?.addEventListener('click', (event) => {
   if (event.target === goldUpgrade) goldUpgrade.close()
 })
@@ -244,10 +267,10 @@ async function choosePlan(button, returning = false) {
     openModDialog(product, lastLookupProfile?.username, { profile: lastLookupProfile })
     return
   }
-  if (gold && !recipient?.prepare(button, returning)) return
+  if (gold && !recipient?.prepare(button)) return
   const link = gold && recipient.link
   const handle = gold ? '' : returning ? takePurchaseTarget(product) : lastLookupProfile?.username
-  if (!await requireBuyer(product, handle, returning)) return
+  if (!await requireBuyer(product, handle, returning, gold ? () => recipient.saveReturn(gold) : undefined)) return
   one('#purchase-status').hidden = true
   if (gold) {
     recipient.clearReturn()

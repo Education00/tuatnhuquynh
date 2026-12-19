@@ -48,6 +48,8 @@ google_enabled = False
 restore_by_account = False
 
 
+saved_recipients = []
+
 def fulfill(r):
     global needs_profile
     u = urlsplit(r.request.url)
@@ -81,6 +83,17 @@ def fulfill(r):
         )
     body = r.request.post_data_json or {}
     requests.append((k, body.get("action")))
+    if u.path == "/rest/v1/gold_recipients":
+        assert r.request.headers["authorization"] == "Bearer " + session["access_token"]
+        if r.request.method == "GET":
+            return r.fulfill(json=saved_recipients, headers={"Access-Control-Allow-Origin":"*"})
+        if r.request.method == "POST":
+            assert body["user_id"] == user["id"]
+            saved_recipients[:] = [{"referral_link": body["referral_link"]}]
+        else:
+            assert r.request.method == "DELETE" and "user_id=eq." + user["id"] in u.query
+            saved_recipients.clear()
+        return r.fulfill(status=204, headers={"Access-Control-Allow-Origin":"*"})
     data = {
         "settings": {"external": {"google": google_enabled}},
         "user": user,
@@ -191,7 +204,7 @@ def fulfill(r):
             assert body["referralLink"] == 'https://locket.camera/referrals/fixture'
             assert "x-account-token" in r.request.headers
         if body.get("action") == "availability":
-            data[k] = {"enabled": True, "walletEnabled": True}
+            data[k] = {"enabled": True, "referralEnabled": True, "walletEnabled": True}
         elif body.get("action") == "catalog":
             data[k] = {"plans": [gold]}
         elif body.get("action") == "confirm_qr":
@@ -484,26 +497,59 @@ with sync_playwright() as pw:
         page.locator("#shop-toggle").click()
         page.keyboard.press("Escape")
         gold_api = "create-locket-gold-order"
+        invite = 'https://locket.camera/referrals/fixture'
+        connect = page.locator('#gold-connect')
+        field = connect.locator('#gold-invite')
+        submit = connect.locator('form .mainbtn')
+        review = page.locator('#gold-upgrade-dialog')
+
+        # Corrupt or missing session state must not let a deep link skip recipient selection.
         page.evaluate("sessionStorage.setItem('ha-gold-return','old')")
         go("?resume=gold-1#pricing")
-        expect(page.locator('#gold-connect .demo')).to_be_visible()
+        expect(field).to_be_focused()
         assert not page.evaluate("sessionStorage.getItem('ha-gold-return')")
-        page.locator('#gold-connect [data-do=email]').click()
-        page.locator('#gold-connect [data-do=password]').click()
         for plan in ['1','2','3','6','12']:
             page.locator('[data-gold-plan="gold-'+plan+'"]').click()
-            expect(page.locator('#gold-upgrade-dialog')).to_be_hidden()
-            expect(page.locator('#gold-connect [data-do=email]')).to_be_focused()
+            expect(review).to_be_hidden()
+            expect(field).to_be_focused()
+        field.fill('https://locket.camera.evil.invalid/referrals/fixture')
+        submit.click()
+        expect(connect.locator('#gold-notice')).to_contain_text('https://locket.camera/referrals/')
+        expect(review).to_be_hidden()
         assert (gold_api,'begin') not in requests
-        # Exercise the existing checkout module in isolation with a fixture recipient.
-        def fixture_recipient(route):
-            route.fulfill(content_type='text/javascript',body="""
-                export function setupGoldRecipient() {
-                  return { prepare: () => true, clearReturn: () => {}, link: 'https://locket.camera/referrals/fixture' }
-                }
-            """)
-        page.route("**/payment/gold-recipient.js*",fixture_recipient)
+
+        # The signed-in buyer can select and change the recipient before choosing a plan.
         go("")
+        field.fill('https://locket.camera/referrals/first')
+        submit.click()
+        expect(connect.locator('#connected')).to_be_visible()
+        expect(review).to_be_hidden()
+        connect.locator('#gold-change').click()
+        expect(field).to_be_focused()
+        expect(connect.locator('#connected')).to_be_hidden()
+        field.fill(invite)
+        submit.click()
+        expect(connect.locator('#connected')).to_be_visible()
+        expect(review).to_be_hidden()
+        # Only save on explicit consent. Verify reload, replacement and deletion.
+        assert not saved_recipients
+        connect.locator('#gold-save').click()
+        expect(connect.locator('#gold-info')).to_contain_text('Đã lưu')
+        assert saved_recipients == [{'referral_link': invite}]
+        go("")
+        expect(connect.locator('#connected strong')).to_contain_text('fixture')
+        connect.locator('#gold-change').click()
+        field.fill(invite + '2')
+        submit.click()
+        assert saved_recipients == [{'referral_link': invite}]
+        connect.locator('#gold-save').click()
+        expect(connect.locator('#gold-info')).to_contain_text('Đã lưu')
+        assert saved_recipients == [{'referral_link': invite + '2'}]
+        connect.locator('#gold-remove').click()
+        expect(field).to_be_focused()
+        assert not saved_recipients
+        field.fill(invite)
+        submit.click()
         count_quotes = lambda: requests.count((gold_api, "quote"))
         before = count_quotes()
         page.locator('[data-gold-plan="gold-1"]').click()
@@ -511,6 +557,9 @@ with sync_playwright() as pw:
         confirm = page.locator("#gold-checkout-start")
         expect(price).to_contain_text("9.000")
         expect(confirm).to_be_enabled()
+        expect(page.locator('#gold-recipient')).to_contain_text('fixture')
+        assert not page.evaluate("sessionStorage.getItem('ha-gold-return')")
+        assert (gold_api, "availability") in requests and (gold_api, "begin") not in requests
         assert count_quotes() == before
 
         # A private coupon must not replace the public price, even when free.
@@ -711,6 +760,10 @@ with sync_playwright() as pw:
         gold.update(amount=0,discountAmount=10000,method="free",promo="FREE100")
         go("")
         page.locator('[data-gold-plan="gold-1"]').click()
+        expect(field).to_be_focused()
+        field.fill(invite)
+        submit.click()
+        expect(review).to_be_visible()
         page.fill("#gold-promo-code", "FREE100")
         page.locator("#gold-promo-check").click()
         page.get_by_text("Xác nhận đơn 0đ",exact=True).click()
@@ -720,11 +773,13 @@ with sync_playwright() as pw:
         gold.update(promo=None)
         page.goto("https://payment.huuanh.shop/gold-payment.html?plan=gold-1")
         page.wait_for_url("https://www.huuanh.shop/#pricing")
+        expect(field).to_be_focused()
+        field.fill(invite)
+        submit.click()
         expect(page.locator("#gold-upgrade-dialog")).to_be_visible()
         page.get_by_text("Xác nhận đơn 0đ",exact=True).click()
         expect(page.get_by_text("Đã xác nhận đơn 0đ")).to_be_visible()
-        page.unroute("**/payment/gold-recipient.js*",fixture_recipient)
-        print("Gold sample gate, isolated Gold checkout and Mod checkout OK")
+        print("Gold recipient selection, linked checkout and Mod checkout OK")
         def check_auth_step(step):
             expect(page.locator('body')).to_have_attribute('data-account-stage',step)
             expect(page.locator('[data-pane="'+step+'"]')).to_be_visible()
