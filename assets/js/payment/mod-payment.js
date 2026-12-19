@@ -2,7 +2,7 @@ import { requireBuyer } from '../account/purchase.js'
 import { money } from '../format.js'
 import { checkoutSkeleton } from '../loading.js'
 import { orderApi, checkoutTokenPattern, paymentOrigin } from './mod-client.js?v=modwallet1'
-import { openCheckout } from './mod-checkout.js?v=modrules1'
+import { openCheckout } from './mod-checkout.js?v=retailprices1'
 import { paymentPlans } from './mod-plans.js'
 
 const chosenPlan = new URLSearchParams(location.search).get('plan')
@@ -16,7 +16,7 @@ const content = document.querySelector('#checkout-content')
 
 function showCheckout(plan, handle, order) {
   const [title, listPrice, duration] = paymentPlans.get(plan)
-  const price = order ? money(order.amount) : listPrice ? money(listPrice) : 'Miễn phí'
+  const price = order ? money(order.amount) : listPrice ? 'Xem giá' : 'Miễn phí'
   document.querySelector('#order-name').textContent = title
   document.querySelector('#order-duration').textContent = duration
   document.querySelector('#order-price').textContent = price

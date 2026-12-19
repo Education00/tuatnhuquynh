@@ -531,6 +531,8 @@ with sync_playwright() as pw:
         linked = True
         go("")
         expect(connect).to_be_hidden()
+        expect(page.locator('[aria-controls=mod-plans]')).to_have_attribute('aria-pressed','true')
+        page.locator('[aria-controls=original-plan]').click()
         expect(page.locator('#official-gold-title')).to_be_visible()
         expect(review).to_be_hidden()
         assert requests.count(("ziokatz","gold_account")) == before_checks
@@ -694,6 +696,8 @@ with sync_playwright() as pw:
         page.locator('[aria-controls="mod-plans"]').click()
         expect(page.locator('#mod-plans .plan:has([data-plan=month]) .price')).to_contain_text('9.500')
         page.locator('#mod-plans .plan:has([data-plan=month]) button').click()
+        assert '9.500' in dialog.locator('.md-plan b').inner_text()
+        expect(dialog.locator('.md-coupon summary')).to_have_text('+ Bạn có mã giảm giá?')
         dialog.locator(".md-target").fill("tester")
         dialog.locator(".md-coupon summary").click()
         dialog.locator(".md-code input").fill("invalid")
@@ -743,6 +747,7 @@ with sync_playwright() as pw:
         assert requests.count(("create-locket-order","wallet")) == 1
         gold.update(amount=0,discountAmount=10000,method="free",promo="FREE100")
         go("")
+        page.locator('[aria-controls=original-plan]').click()
         page.locator('[data-gold-plan="gold-1"]').click()
         expect(review).to_be_visible()
         page.fill("#gold-promo-code", "FREE100")

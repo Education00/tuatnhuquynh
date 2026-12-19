@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
       const plans = await Promise.all([...modPlans.keys()].map(async plan => {
         const { data, error } = await db.rpc('mod_price_quote', { p_plan: plan, p_coupon: null, p_owner: null })
         if (error || !data || data.error) throw Error('price_unavailable')
-        return { plan, amount: data.amount, discountAmount: data.discountAmount }
+        return { plan, baseAmount: data.baseAmount ?? data.amount + data.discountAmount, amount: data.amount, discountAmount: data.discountAmount }
       }))
       return reply({ plans })
     } catch {
@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
     if (creating && (!owner || (wallet && owner !== body.expectedOwner))) return reply({ error: 'session_expired' }, 401)
     const table = c.db.from('locket_orders')
     if (creating && (!Number.isSafeInteger(body.expectedAmount) || (body.expectedAmount < 2000 && (body.expectedAmount !== 0 || action !== 'begin')) ||
-        body.expectedAmount > modPlans.get(body.plan)!.price))
+        body.expectedAmount > 100000000))
       return reply({ error: 'price_changed' }, 409)
     const find = () =>
       c.db.from('locket_orders')

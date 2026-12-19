@@ -1,3 +1,4 @@
+import { goldBase } from '../_shared/retail-prices.mjs'
 import { goldAccount, canSupply, provider as zio } from '../ziokatz/provider.mjs'
 import { buyerId, clients } from '../_shared/clients.ts'
 import { reconcile } from '../_shared/reconcile.ts'
@@ -86,7 +87,7 @@ Deno.serve(async (req) => {
           retail.goldPackages(), retail.account()
         ])
         if (!available || me.account?.pricingTier !== 'member' || !prices.enabled ||
-            !prices.packages.some((p:any) => 'gold-'+p.months===plan && p.priceVnd===quote.data.baseAmount))
+            !prices.packages.some((p:any) => 'gold-'+p.months===plan && p.priceVnd===goldBase[plan as keyof typeof goldBase]))
           return {error:'gold_not_open'}
         const { data, error } = await db.rpc('reserve_account_gold_order', {
           p_connection: args.connectionId,

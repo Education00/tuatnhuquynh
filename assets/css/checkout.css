@@ -959,3 +959,16 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+
+/* Keep the price row in place until its current quote is available. */
+#pricing [data-price-pending], .vip-bottom [data-price-pending] {
+  display: inline-block;
+  min-inline-size: 5.5em;
+  color: transparent !important;
+  border-radius: 0.45rem;
+  background: var(--price-placeholder, #8b776044);
+  user-select: none;
+  font-size: 0.85rem !important;
+}
+.shop-night { --price-placeholder: #fff7e033; }
+.price[data-price-pending] { min-block-size: 1.2em; }

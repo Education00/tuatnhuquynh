@@ -1,26 +1,15 @@
-import { clients } from '../_shared/clients.ts'
+import { clients, shopDatabase } from '../_shared/clients.ts'
 import { checkoutUrl } from '../_shared/payment-state.mjs'
-import { apps, goldAccount, canSupply, packages, products, provider } from './provider.mjs'
+import { goldAccount, canSupply, provider } from './provider.mjs'
+import { priceMap, retailCatalog, retailKey } from '../_shared/retail-prices.mjs'
 import { receipt, refresh, startGold } from './orders.mjs'
 
 const stores = ['https://www.huuanh.shop', 'https://huuanh.shop']
-const retail = () => provider(Deno.env.get('ZIOKATZ_RETAIL_API_KEY'))
 const supplier = () => provider(Deno.env.get('ZIOKATZ_API_KEY'))
-const cache = new Map<string, { time: number; items: any[] }>()
-
-async function catalog(code: string, fresh = false) {
-  if (code !== 'shop' && !Object.hasOwn(apps, code)) throw Error('invalid_product')
-  const saved = cache.get(code)
-  if (!fresh && saved && Date.now() - saved.time < 60000) return saved.items
-  const api = retail()
-  let items
-  if (code === 'shop') {
-    const { account } = await api.account()
-    if (account.isCtv !== false || account.pricingTier !== 'member') throw Error('pricing')
-    items = products(await api.products())
-  } else items = packages(await api.dnsPackages(code), code)
-  cache.set(code, { time: Date.now(), items })
-  return items
+async function catalog(db: any, code: string, fresh = false) {
+  const items = await retailCatalog(code, Deno.env.get('ZIOKATZ_RETAIL_API_KEY'), fresh)
+  const overrides = await priceMap(db, items.map(retailKey))
+  return items.map(item => ({ ...item, amount: overrides.get(retailKey(item))?.amount ?? item.amount }))
 }
 
 Deno.serve(async (req) => {
@@ -47,7 +36,7 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return reply({}, 405)
   try {
     const body = await req.json()
-    if (body.action === 'catalog') return reply({ items: await catalog(body.app) })
+    if (body.action === 'catalog') return reply({ items: await catalog(shopDatabase(), body.app) })
     const token = req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1]
     if (!token) return reply({}, 401)
     const c = clients()
@@ -111,7 +100,7 @@ Deno.serve(async (req) => {
       return reply({ error: 'account_changed' }, 409)
     const input = String(body.customerInput ?? '').trim()
     if (input.length > 500) return reply({}, 400)
-    const items = await catalog(body.app, begin)
+    const items = await catalog(db, body.app, begin)
     const item = items.find((p: { product: string; package?: string }) => p.product === body.product && p.package === body.package)
     if (!item || item.amount !== (body.listAmount ?? body.amount)) return reply({ error: 'price_changed' }, 409)
     const params = {

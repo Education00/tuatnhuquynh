@@ -322,6 +322,7 @@ with sync_playwright() as pw:
     p.goto('https://huuanh.shop/#pricing')
     expect(connect).to_be_hidden()
     gold_requests.clear()
+    p.locator('[aria-controls=original-plan]').click()
     p.locator('[data-gold-plan="gold-3"]').click()
     p.wait_for_url('https://huuanh.shop/tai-khoan/?purchase=gold-3')
     assert "gold_account" not in gold_requests
@@ -341,7 +342,7 @@ with sync_playwright() as pw:
         p.goto('https://huuanh.shop' + path)
         p.wait_for_url('https://huuanh.shop/#pricing')
         expect(connect).to_be_hidden()
-        expect(p.locator('#official-gold-title')).to_be_visible()
+        expect(p.locator('[aria-controls=mod-plans]')).to_have_attribute('aria-pressed','true')
         expect(p.locator('#gold-upgrade-dialog')).to_be_hidden()
     assert 'gold_account' not in gold_requests and 'begin' not in gold_requests
     other = p.context.new_page()

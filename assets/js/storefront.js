@@ -1,7 +1,7 @@
 import { setupGoldRecipient } from './payment/gold-recipient.js?v=goldhidden1'
-import { storefront } from './ziokatz.js?v=linked1'
+import { storefront } from './ziokatz.js?v=retailprices1'
 import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js?v=linked1'
-import { openModDialog, modCatalog } from './payment/mod-dialog.js?v=modrules1'
+import { openModDialog, modCatalog } from './payment/mod-dialog.js?v=retailprices1'
 import { goldOrderApi } from './payment/gold-order-client.mjs?v=linked1'
 import { money as goldCurrency } from './format.js'
 import { lastLookupProfile } from './locket-lookup.js?v=upgrade1'
@@ -12,9 +12,14 @@ const modTab = one('[aria-controls="mod-plans"]')
 async function refreshModPrices() {
   const prices = await modCatalog()
   for (const name of all('#mod-plans [data-plan]')) {
+    if (name.dataset.plan === 'trial') continue
     const amount = prices.get(name.dataset.plan)
-    if (amount == null) continue
     const price = name.closest('.plan').querySelector('.price')
+    price.removeAttribute('data-price-pending')
+    if (amount == null) {
+      if (!price.hasAttribute('aria-label')) price.textContent = 'Xem giá'
+      continue
+    }
     price.textContent = goldCurrency(amount)
     price.setAttribute('aria-label', amount + ' đồng')
   }
@@ -62,7 +67,7 @@ const goldPath = /^\/gold-payment\.html#[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89
 const quoteValid = (q) =>
   q &&
   Object.hasOwn(goldPrices, q.plan) &&
-  q.baseAmount === goldPrices[q.plan] &&
+  Number.isSafeInteger(q.baseAmount) && q.baseAmount >= 2000 && q.baseAmount <= 100000000 &&
   Number.isSafeInteger(q.amount) &&
   Number.isSafeInteger(q.discountAmount) &&
   q.discountAmount >= 0 &&
@@ -76,6 +81,7 @@ function rememberPrice(q) {
   const card = one('[data-gold-plan="' + q.plan + '"]')?.closest('.plan')
   if (!card) return
   const price = card.querySelector('.price')
+  price.removeAttribute('data-price-pending')
   price.textContent = goldCurrency(q.amount)
   price.setAttribute('aria-label', q.amount + ' đồng')
   card.querySelector('.official-tier-price-note').textContent = q.discountAmount
@@ -90,7 +96,13 @@ if (one('#original-plan')) {
       if (Array.isArray(plans)) plans.forEach(rememberPrice)
     })
     .catch(() => {}) // A missing price falls back to an individual quote.
-    .finally(() => { loadingCatalog = null })
+    .finally(() => {
+      for (const price of all('#original-plan [data-price-pending]')) {
+        price.removeAttribute('data-price-pending')
+        price.textContent = 'Xem giá'
+      }
+      loadingCatalog = null
+    })
 }
 
 async function goldQuote(plan, promo, refresh) {

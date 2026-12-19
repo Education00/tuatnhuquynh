@@ -70,6 +70,14 @@ def fixture(route):
         if body.get('trialHandles'):
             return route.fulfill(json={'handles':{'TR-XYZ':'legacy_handle'}},headers=headers)
         return route.fulfill(json={'rows':[{'username':'@sample','cost':0}]},headers=headers)
+    if key == 'owner-pricing':
+        assert write
+        actions.append(body['action'])
+        row = {'key':'gold:gold-1','group':'Locket Gold gốc','label':'1 tháng','amount':10000,'baseAmount':10000,'updatedAt':None}
+        if body['action']=='admin_list_prices':
+            return route.fulfill(json={'items':[row,{**row,'key':'mod:trial','amount':0,'label':'Dùng thử 3 ngày','group':'Locket Mod','available':False}], 'writeEnabled':True},headers=headers)
+        assert body == {'action':'admin_set_price','key':'gold:gold-1','amount':12500,'expectedUpdatedAt':None}
+        return route.fulfill(json={'item':{**row,'amount':12500,'updatedAt':now}},headers=headers)
     if key == 'owner-admin':
         assert set(req.headers) & {'x-supabase-api-version'} == set()
         action = body['action']
@@ -314,6 +322,20 @@ with sync_playwright() as pw:
     rule.locator('button').click()
     page.locator('dialog').get_by_role('button',name='Lưu giảm giá').click()
     expect(rule).to_contain_text('Đã lưu bản nháp')
+    click('Giá bán')
+    editor=page.locator('.ha-admin-rule').filter(has_text='Giá gốc hiện tại').first
+    expect(editor).to_contain_text('10.000')
+    expect(page.locator('.ha-admin-rule').filter(has_text='Dùng thử 3 ngày').locator('input')).to_be_disabled()
+    editor.locator('input').fill('12500')
+    editor.get_by_role('button',name='Lưu giá').click()
+    expect(page.locator('dialog[open]')).to_contain_text('12.500')
+    click('Hủy')
+    assert 'admin_set_price' not in actions
+    editor.get_by_role('button',name='Lưu giá').click()
+    page.locator('dialog[open]').get_by_role('button',name='Lưu giá').click()
+    expect(editor.get_by_role('status')).to_contain_text('12.500')
+    assert actions.count('admin_set_price')==1
+    click('Ưu đãi')
     click('Mã ưu đãi')
     pct = page.locator('.ha-admin-coupon-form input[type=number]').first
     pct.fill('101')

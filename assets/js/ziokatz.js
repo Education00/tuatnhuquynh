@@ -162,6 +162,7 @@ export function storefront(root) {
       if (!Array.isArray(items)) throw Error('unavailable')
       if (app !== 'shop') {
         const month = items.find(item => item.package === '1month')
+        card.querySelector('.vip-bottom strong').removeAttribute('data-price-pending')
         card.querySelector('.vip-bottom strong').textContent = month
           ? 'Từ ' + money(month.amount) + ' / tháng' : items.length ? 'Xem thời hạn' : 'Tạm hết gói'
       }
@@ -177,7 +178,13 @@ export function storefront(root) {
     for (const { isIntersecting, target } of entries) {
       if (!isIntersecting) continue
       observer.unobserve(target)
-      catalog(target).catch(() => {}) // Keep the listed price until the next successful fetch.
+      catalog(target).catch(() => {
+        const price = target.querySelector('[data-price-pending]')
+        if (price) {
+          price.removeAttribute('data-price-pending')
+          price.textContent = 'Xem giá'
+        }
+      })
     }
   })
   root.querySelectorAll('.vip-card').forEach(card => observer.observe(card))

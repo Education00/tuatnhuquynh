@@ -11,12 +11,13 @@ export function modCatalog() {
   if (!catalog || performance.now() - catalog.at > 60000) {
     const prices = orderApi({ action: 'catalog' }).then(({ plans }) => {
       const amounts = new Map()
-      for (const { plan, amount, discountAmount } of plans) {
-        const base = paymentPlans.get(plan)?.[1]
-        if (base && Number.isSafeInteger(amount) && (amount === 0 || amount >= 2000) &&
+      for (const { plan, amount, discountAmount, baseAmount } of plans) {
+        const base = baseAmount ?? paymentPlans.get(plan)?.[1]
+        if (paymentPlans.get(plan)?.[1] && Number.isSafeInteger(base) && base >= 2000 && base <= 100000000 && Number.isSafeInteger(amount) && (amount === 0 || amount >= 2000) &&
             Number.isSafeInteger(discountAmount) && discountAmount >= 0 && amount + discountAmount === base)
           amounts.set(plan, amount)
       }
+      if (catalog?.prices === prices) catalog.amounts = amounts
       return amounts
     }).catch(() => new Map())
     catalog = { at: performance.now(), prices }
@@ -106,9 +107,9 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
         plan = id
         confirmProfile(profile)
       }, 'md-option')
-      const total = el('strong', '', money(price))
+      const total = el('strong', '', 'Đang tải giá…')
       option.append(el('span', '', label), total)
-      modCatalog().then(prices => { if (prices.has(id)) total.textContent = money(prices.get(id)) })
+      modCatalog().then(prices => { total.textContent = prices.has(id) ? money(prices.get(id)) : 'Xem giá' })
       list.append(option)
     }
     card.append(list, button('Đổi tài khoản', () => {
@@ -127,7 +128,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
   }
 
   let pricing = null
-  function couponField(changed) {
+  function couponField(changed, simple = false) {
     const { amount } = planDetails()
     const field = el('details', 'md-coupon')
     const label = el('summary', '', '+ Bạn có mã giảm giá?')
@@ -151,14 +152,14 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       const automatic = pricing?.applied === 'plan'
       note.textContent = automatic && active ? 'Ưu đãi theo gói có lợi hơn hoặc bằng mã này. Mã chưa bị trừ lượt.' :
         active ? 'Đã giảm ' + money(pricing.discountAmount) + ' · Còn ' + money(pricing.amount) : ''
-      label.textContent = automatic ? 'Giảm theo gói ' + money(pricing.discountAmount) + ' · Mã ưu đãi' :
+      label.textContent = automatic && !simple ? 'Giảm theo gói ' + money(pricing.discountAmount) + ' · Mã ưu đãi' :
         active ? 'Mã ' + pricing.promo + ' · Giảm ' + money(pricing.discountAmount) : '+ Bạn có mã giảm giá?'
     }
     function edited() {
       status.textContent = ''
       if (pricing?.promo) {
         const saved = pricing.planDiscountAmount ?? 0
-        pricing = { ...pricing, promo: null, amount: amount - saved, discountAmount: saved, applied: saved ? 'plan' : 'none' }
+        pricing = { ...pricing, promo: null, amount: pricing.baseAmount - saved, discountAmount: saved, applied: saved ? 'plan' : 'none' }
       }
       render()
       changed()
@@ -179,20 +180,26 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       try {
         const q = await orderApi({ action: 'quote', plan, promo })
         if (!field.isConnected) return
-        if (!Number.isSafeInteger(q.amount) || (q.amount !== 0 && q.amount < 2000) || q.amount + q.discountAmount !== amount ||
+        const base = q.baseAmount ?? amount
+        if (!Number.isSafeInteger(base) || base < 2000 || base > 100000000 ||
+            !Number.isSafeInteger(q.amount) || (q.amount !== 0 && q.amount < 2000) || q.amount + q.discountAmount !== base ||
             q.promo !== promo || !Number.isSafeInteger(q.discountAmount) || q.discountAmount < 0 ||
             !Number.isSafeInteger(q.planDiscountAmount ?? 0) || (q.planDiscountAmount ?? 0) < 0 ||
             (q.planDiscountAmount ?? 0) > q.discountAmount ||
             (q.applied === 'plan' ? q.planDiscountAmount !== q.discountAmount || !q.discountAmount :
               Boolean(promo) !== (q.discountAmount > 0))) throw Error()
-        pricing = q
+        pricing = { ...q, baseAmount: base }
         code.value = promo || ''
         render()
       } catch (e) {
         if (!field.isConnected) return
         note.textContent = e.code === 'invalid_promo' ? 'Mã không hợp lệ, đã hết lượt hoặc không áp dụng cho gói này.' :
-          promo ? 'Chưa kiểm tra được mã. Vui lòng thử lại.' : ''
+          promo ? 'Chưa kiểm tra được mã. Vui lòng thử lại.' : 'Chưa tải được giá. '
         if (promo) field.open = true
+        else {
+          field.open = true
+          note.append(button('Thử lại', () => refresh(true), 'md-apply'))
+        }
       } finally {
         loading = code.disabled = apply.disabled = false
         if (field.isConnected) changed()
@@ -208,11 +215,13 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     row.append(code, apply)
     field.append(label, row, note)
     render()
-    return { field, refresh, valid: () => !loading && value() === (pricing?.promo || null) }
+    return { field, refresh, valid: () => !loading && !!pricing && value() === (pricing.promo || null) }
   }
 
   function enter(value) {
-    const { title, amount, duration, trial } = planDetails()
+    const { title, duration, trial } = planDetails()
+    const hintedPrice = catalog && performance.now() - catalog.at < 60000 ? catalog.amounts?.get(plan) : null
+    const priceText = () => pricing ? money(pricing.amount) : hintedPrice != null ? money(hintedPrice) : 'Đang tải giá…'
     trialWatch?.abort()
     screen('Dán link Locket của bạn')
     const form = el('form')
@@ -229,13 +238,13 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     const planRow = el('div', 'md-box md-plan')
     const detail = el('div')
     detail.append(el('strong', '', title), el('span', '', trial ? '3 ngày · Mỗi tài khoản 1 lần' : duration))
-    planRow.append(detail, el('b', '', trial ? 'Miễn phí' : money(amount)))
+    planRow.append(detail, el('b', '', trial ? 'Miễn phí' : priceText()))
     const check = el('button', 'md-action', 'Kiểm tra link Locket')
     check.type = 'submit'
     const coupon = !trial && couponField(() => {
-      planRow.lastChild.textContent = money(pricing?.amount ?? amount)
+      planRow.lastChild.textContent = priceText()
       check.disabled = !coupon.valid()
-    })
+    }, true)
     form.append(input, planRow)
     if (coupon) form.append(coupon.field)
     form.append(status, check)
@@ -373,14 +382,14 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     account.href = 'https://www.huuanh.shop/tai-khoan/#wallet'
     account.target = '_blank'
     account.rel = 'noopener'
-    const reload = button('Cập nhật số dư', () => coupon.refresh(true), 'md-refresh')
+    const reload = button('Cập nhật giá và số dư', () => coupon.refresh(true), 'md-refresh')
     methods.append(funds, account, reload)
     function update() {
       const total = pricing?.amount ?? amount
       if (!pending) {
         description.replaceChildren(el('strong', '', title), document.createTextNode(' · '))
-        if (total !== amount) description.append(el('s', '', money(amount)), document.createTextNode(' '))
-        description.append(el('b', '', money(total)))
+        if (pricing?.discountAmount) description.append(el('s', '', money(pricing.baseAmount)), document.createTextNode(' '))
+        description.append(el('b', '', pricing ? money(total) : 'Đang tải giá…'))
       }
       const loggedIn = !!pricing?.owner
       const low = loggedIn && pricing.balance < total
@@ -393,7 +402,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       account.hidden = !!pricing && (!pricing.walletEnabled || (loggedIn && !low))
       account.textContent = loggedIn ? 'Nạp tiền' : 'Đăng nhập'
       create.disabled = !coupon.valid()
-      create.textContent = total === 0 ? 'Xác nhận kích hoạt 0đ' : wallet.checked ? 'Thanh toán bằng ví (' + money(total) + ')' :
+      create.textContent = !pricing ? 'Đang tải giá…' : total === 0 ? 'Xác nhận kích hoạt 0đ' : wallet.checked ? 'Thanh toán bằng ví (' + money(total) + ')' :
         pending ? 'Tạo mã QR mới (' + money(total) + ')' : 'Tiếp tục thanh toán (' + money(total) + ')'
     }
 
@@ -426,7 +435,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
         status.textContent = ({
           mod_unavailable: 'Gói này đang tạm ngừng. Bạn chưa cần chuyển tiền.',
           session_expired: 'Phiên đăng nhập đã thay đổi. Hãy đăng nhập và cập nhật số dư.',
-          price_changed: 'Giá đã thay đổi. Hãy tải lại trang để kiểm tra.',
+          price_changed: 'Giá đã thay đổi. Kiểm tra lại số tiền trước khi xác nhận.',
           invalid_promo: 'Mã đã hết hiệu lực. Vui lòng gỡ mã hoặc nhập mã khác.',
           insufficient: 'Số dư không đủ. Hãy nạp thêm hoặc chọn VietQR.',
           wallet_disabled: 'Ví đang tạm ngừng. Hãy chọn VietQR.',
@@ -441,6 +450,10 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
         create.disabled = false
         card.inert = false
         dialog.oncancel = null
+        if (e.code === 'price_changed') {
+          pricing = null
+          await coupon.refresh(true)
+        }
       }
     }, pending ? 'md-action md-secondary' : 'md-action')
     card.append(coupon.field, methods, status, create)

@@ -27,7 +27,7 @@ export function checkout({ orders, provider, enabled = false, now = Date.now }) 
   const validOrder = (o) =>
     o &&
     validPlan(o.plan) &&
-    (catalog[o.plan].amount === o.baseAmount || ({ 'gold-3': 25000, 'gold-12': 85000 })[o.plan] === o.baseAmount && o.baseAmount != null) &&
+    Number.isSafeInteger(o.baseAmount) && o.baseAmount >= 2000 && o.baseAmount <= 100000000 &&
     Number.isSafeInteger(o.amount) &&
     Number.isSafeInteger(o.discountAmount) &&
     (o.amount >= 2000 || (o.amount === 0 && o.paidAt && !o.payment && !o.walletPaid)) &&
@@ -39,7 +39,7 @@ export function checkout({ orders, provider, enabled = false, now = Date.now }) 
   return async function handle(a) {
     if (!a || !['begin', 'quote', 'catalog', 'read', 'confirm_qr'].includes(a.action))
       return fail(400, 'invalid_action')
-    if (!enabled && a.action !== 'read') return fail(503, 'gold_not_open')
+    if (!enabled && a.action !== 'read' && a.action !== 'catalog') return fail(503, 'gold_not_open')
     try {
       if (a.action === 'catalog') {
         const plans = await Promise.all(
@@ -62,7 +62,7 @@ export function checkout({ orders, provider, enabled = false, now = Date.now }) 
           typeof a.requestId !== 'string' ||
           !uuid.test(a.requestId) ||
           (a.expectedAmount != null &&
-            (!Number.isSafeInteger(a.expectedAmount) || (a.expectedAmount !== 0 && a.expectedAmount < 2000) || a.expectedAmount > 90000))
+            (!Number.isSafeInteger(a.expectedAmount) || (a.expectedAmount !== 0 && a.expectedAmount < 2000) || a.expectedAmount > 100000000))
         )
           return fail(400, 'invalid_order')
         const res = await orders.reserve({

@@ -1027,6 +1027,86 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     return load('')
   }
 
+  function pricesTab(data, token) {
+    const card = section('Giá bán từng gói', 'Giá gốc mới chỉ áp dụng cho đơn tạo sau khi lưu. Đơn cũ và cấu hình mã giảm giá giữ nguyên.')
+    const missing = array(data?.unavailableGroups).filter(x => typeof x === 'string')
+    if (missing.length) card.append(status('Chưa tải được: ' + missing.join(', ') + '. Bấm Làm mới để thử lại.'))
+    const groups = new Map()
+    const seen = new Set()
+    const valid = (item) =>
+      typeof item?.key === 'string' && item.key.length > 0 &&
+      typeof item.label === 'string' && item.label.length > 0 &&
+      Number.isSafeInteger(item.amount) && (item.amount === 0 || item.amount >= 2000) &&
+      item.amount <= 100000000 &&
+      (item.updatedAt === null || typeof item.updatedAt === 'string')
+    for (const item of array(data?.items)) {
+      if (!valid(item) || seen.has(item.key)) continue
+      seen.add(item.key)
+      const group = asText(item.group).trim() || 'Sản phẩm khác'
+      if (!groups.has(group)) groups.set(group, [])
+      groups.get(group).push(item)
+    }
+    if (!groups.size) card.append(status('Chưa tải được giá bán từ hệ thống. Bấm Làm mới để thử lại.'))
+    for (const [group, items] of groups) {
+      card.append(el('h3', '', group))
+      for (let item of items) {
+        const row = el('form', 'ha-admin-rule')
+        const locked = item.available === false || item.amount === 0 || data?.writeEnabled !== true
+        const currentPrice = el('strong', '', money(item.amount))
+        const amountInput = input('number', { min: '2000', max: '100000000', step: '1', inputmode: 'numeric', value: item.amount, required: '' })
+        const save = restrict(button('Lưu giá', 'primary'))
+        save.type = 'submit'
+        if (locked || !ownerWrite(snapshot)) amountInput.disabled = save.disabled = true
+        const msg = status(item.amount === 0 ? 'Gói miễn phí · Chỉ xem' : locked ? 'Gói này hiện chưa chỉnh được giá' : '')
+        const displayed = el('div', 'ha-admin-field')
+        displayed.append(el('span', '', 'Giá gốc hiện tại'), currentPrice)
+        row.append(el('strong', '', item.label), displayed, field('Giá mới (đồng)', amountInput), save, msg)
+        row.addEventListener('submit', (event) => {
+          event.preventDefault()
+          if (locked || !live(token)) return
+          const amount = amountInput.valueAsNumber
+          if (!Number.isSafeInteger(amount) || amount < 2000 || amount > 100000000) {
+            resultMessage(msg, 'Nhập giá nguyên từ 2.000 đến 100.000.000 đồng', true)
+            return
+          }
+          if (amount === item.amount) {
+            resultMessage(msg, 'Giá chưa thay đổi')
+            return
+          }
+          void perform(save, msg, async () => {
+            if (!(await confirmAction(root, 'Xác nhận lưu giá bán',
+              item.label + '\n' + money(item.amount) + ' → ' + money(amount) + '\nChỉ áp dụng cho đơn mới.', 'Lưu giá')) || !live(token)) return
+            let saved
+            try {
+              saved = await request('admin_set_price', { key: item.key, amount, expectedUpdatedAt: item.updatedAt })
+            } catch (error) {
+              if (error?.code === 'price_conflict') {
+                resultMessage(msg, 'Giá vừa thay đổi ở nơi khác. Bấm Làm mới trước khi lưu lại.', true)
+                return
+              }
+              if (error?.code === 'invalid_price') {
+                resultMessage(msg, 'Giá này không nằm trong mức cho phép của gói.', true)
+                return
+              }
+              throw error
+            }
+            if (!live(token)) return
+            if (!valid(saved?.item) || saved.item.key !== item.key || saved.item.amount !== amount) {
+              resultMessage(msg, 'Chưa xác nhận được giá đã lưu. Bấm Làm mới để kiểm tra.', true)
+              return
+            }
+            item = saved.item
+            amountInput.value = String(item.amount)
+            currentPrice.textContent = money(item.amount)
+            resultMessage(msg, 'Đã lưu giá ' + money(item.amount))
+          })
+        })
+        card.append(row)
+      }
+    }
+    pane.append(card)
+  }
+
   function discountTab(data, token) {
     const card = section('Giảm giá theo gói', 'Gold và Mod trả phí dùng ưu đãi cao hơn giữa giảm theo gói và mã giảm giá. Không cộng dồn.')
     const enabled = data?.enabled === true
@@ -1254,6 +1334,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     ],
     ['wallet', 'Ví số dư', 'M20 8H5a2 2 0 010-4h13v4M3 6v12q0 2 2 2h15V8M21 12h-5a2 2 0 000 4h5z'],
     ['orders', 'Đơn hàng', 'M5 7h14l2 14H3zM9 10V6a3 3 0 016 0v4'],
+    ...(standalone ? [['prices', 'Giá bán', 'M4 7h16v12H4zM4 10h16M8 15h4']] : []),
     ['discounts', 'Ưu đãi', 'M3 3h9l10 10-9 9L3 12zM8 8h.1'],
     ['security', 'Bảo mật', 'M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6']
   ]
@@ -1294,6 +1375,19 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     if (dest === 'security') return showSecurity()
     if (dest === 'wallet') return showWallet()
     if (dest === 'dns') return showDns(pane, token)
+    if (dest === 'prices') {
+      const pending = status('Đang tải giá bán…')
+      pane.append(pending)
+      try {
+        const data = await request('admin_list_prices', {})
+        if (!live(token)) return
+        pane.replaceChildren()
+        pricesTab(data, token)
+      } catch (error) {
+        if (live(token)) resultMessage(pending, errorMessage(error), true)
+      }
+      return
+    }
     if (parent === 'orders') {
       const rows = recentOrders().filter((o) => {
         if (dest === 'orders') return true
@@ -1358,7 +1452,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     b.onclick = () => route(tab)
   }
   const initial = standalone && new URLSearchParams(location.search).get('view')
-  const direct = initial === 'users' || orderViews.some(([id]) => id === initial)
+  const direct = (standalone && initial === 'prices') || initial === 'users' || orderViews.some(([id]) => id === initial)
   await route(initial === 'mod-test' ? 'security' : direct ? initial : 'overview')
   heading.focus({ preventScroll: true })
   return { close: () => close(false) }

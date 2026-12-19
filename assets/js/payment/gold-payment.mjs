@@ -13,7 +13,6 @@ if (hosts.includes(location.hostname)) {
 }
 function renderGoldPayment() {
   const priceByPlan = { 'gold-1': 10000, 'gold-2': 20000, 'gold-3': 30000, 'gold-6': 50000, 'gold-12': 90000 }
-  const legacyPrices = { 'gold-1': 10000, 'gold-3': 25000, 'gold-6': 50000, 'gold-12': 85000 }
   const tokenPattern = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i
   const panel = document.createElement('section')
   panel.className = 'gold-checkout'
@@ -142,7 +141,7 @@ function renderGoldPayment() {
   const validPrice = (o) =>
     o &&
     Object.hasOwn(priceByPlan, o.plan) &&
-    (o.baseAmount === priceByPlan[o.plan] || o.baseAmount === legacyPrices[o.plan]) &&
+    Number.isSafeInteger(o.baseAmount) && o.baseAmount >= 2000 && o.baseAmount <= 100000000 &&
     Number.isSafeInteger(o.discountAmount) &&
     o.discountAmount >= 0 &&
     Number.isSafeInteger(o.amount) &&
