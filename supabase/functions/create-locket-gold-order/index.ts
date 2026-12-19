@@ -1,4 +1,4 @@
-import { referral, canSupply, provider as zio } from '../ziokatz/provider.mjs'
+import { goldAccount, canSupply, provider as zio } from '../ziokatz/provider.mjs'
 import { buyerId, clients } from '../_shared/clients.ts'
 import { reconcile } from '../_shared/reconcile.ts'
 import { checkout } from './checkout-core.mjs'
@@ -52,17 +52,18 @@ Deno.serve(async (req) => {
         .single()
     ])
     if (starting && !owner) return reply({ error: 'session_expired' }, 401)
-    const link = starting ? referral(args.referralLink) : null
-    if (starting && !link) return reply({ error: 'invalid_link' }, 400)
     if (configError || !control) throw new Error('control')
-    // The documented Gold API requires accountToken. Enable invitation orders
-    // only when the supplier confirms support for referralLink for this shop.
-    const referralEnabled = Deno.env.get('ZIOKATZ_GOLD_REFERRAL_ENABLED') === 'true'
-    if (starting && !referralEnabled) return reply({ error: 'gold_not_open' }, 503)
+    if (starting) {
+      if (!args.connectionId || Object.keys(args).some(k =>
+        !['action','plan','promo','expectedAmount','requestId','connectionId'].includes(k)))
+        return reply({ error: 'account_changed' }, 409)
+      const account = await goldAccount(db, owner)
+      if (account.state !== 'ready' || args.connectionId !== account.connectionId)
+        return reply({ error: 'account_changed' }, 409)
+    }
     if (args?.action === 'availability')
       return reply({
         enabled: control.enabled === true,
-        referralEnabled: control.enabled === true && referralEnabled,
         walletEnabled: control.enabled === true && control.wallet_enabled === true,
         discountsEnabled: control.discounts_enabled === true
       })
@@ -87,8 +88,8 @@ Deno.serve(async (req) => {
         if (!available || me.account?.pricingTier !== 'member' || !prices.enabled ||
             !prices.packages.some((p:any) => 'gold-'+p.months===plan && p.priceVnd===quote.data.baseAmount))
           return {error:'gold_not_open'}
-        const { data, error } = await db.rpc('reserve_linked_gold_order', {
-          p_link: link,
+        const { data, error } = await db.rpc('reserve_account_gold_order', {
+          p_connection: args.connectionId,
           p_owner: owner,
           p_request: requestId,
           p_plan: plan,

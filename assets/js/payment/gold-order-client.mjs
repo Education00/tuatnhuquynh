@@ -7,7 +7,7 @@ export async function goldOrderApi(payload) {
     const known = [
       'session_expired',
       'invalid_promo',
-      'invalid_link',
+      'account_changed',
       'price_changed',
       'order_conflict',
       'rate_limit',

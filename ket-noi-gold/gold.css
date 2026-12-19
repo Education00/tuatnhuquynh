@@ -22,28 +22,13 @@ article {
 h3,p{margin:0;text-align:center}
 h3{font-size:28px;font-weight:850;letter-spacing:-.8px;line-height:1.2}
 .desc{color:var(--muted);margin:8px auto 18px;max-width:320px;text-wrap:balance}
-label{display:block;margin:0 0 6px 2px;font-size:14px;font-weight:700}
-button,input{font:inherit;color:inherit}
-input,.recipient{width:100%;background:var(--field);border:1px solid var(--line);border-radius:15px;padding:14px}
-input::placeholder{color:var(--muted);font-size:14px}
-input[aria-invalid=true]{border-color:var(--error)}
-button,summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:14px}
-button{border:0;background:none;min-height:42px;padding:0 6px}
-:focus-visible{outline:3px solid #d3931c;outline-offset:3px}
-summary{padding:12px 2px}
-details p,.note{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
-details p{text-align:left;padding:0 2px 13px}
+#gold-status{font-size:16px;font-weight:700;margin-top:12px;color:var(--accent);overflow-wrap:anywhere}
+.note{font-size:13px;color:var(--muted);margin:14px auto 0;text-wrap:balance}
+button{border:0;cursor:pointer;font:inherit;padding:0 10px}
+button:focus-visible{outline:3px solid #d3931c;outline-offset:3px}
 .mainbtn{display:flex;width:100%;align-items:center;justify-content:center;gap:10px;color:#271b08;background:linear-gradient(105deg,#ffd556,#ffbb20);min-height:52px;font-weight:800;font-size:17px;border-radius:16px;box-shadow:0 5px 15px -7px #e69600a3}
 .mainbtn:hover{filter:brightness(.97)}
 button:disabled{opacity:.6;cursor:wait}
-.recipient{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;font-size:15px}
-.recipient span{background:#dcf6e8;color:#19603f;padding:4px 8px;border-radius:50%}
-.actions{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
-#gold-remove{color:var(--error)}
-#connected .note{margin:12px 0}
-#gold-notice:not(:empty){font-size:14px;font-weight:650;color:var(--ok);margin-top:10px;overflow-wrap:anywhere}
-#gold-notice[data-error]{color:var(--error)}
-#gold-info{margin-top:12px;font-size:13px}
 :host-context(.shop-night) article {
   background:radial-gradient(ellipse at top,#473813,#282119 62%);border-color:#62523e;
   --muted:#ddcfba;--line:#766750;--accent:#ffd469;--field:#221e18;

@@ -26,26 +26,32 @@ export function provider(key, request = fetch) {
     return result.data ?? result
   }
   return {
+    dnsKeys: () => call('/dns/keys'),
     account: () => call('/me'),
     products: () => call('/shop/products'),
     shopBuy: (productId, customerInput) =>
       call('/shop/buy', { productId, quantity: 1, customerInput, voucherCode: '' }),
     goldPackages: () => call('/gold/packages'),
-    goldBuy: (referralLink, months, id) => call('/gold/buy', { referralLink, months }, id),
+    goldBuy: (accountToken, months, id) => {
+      if (typeof accountToken !== 'string' || !/^acc_[!-~]+$/.test(accountToken) ||
+          ![1,2,3,6,12].includes(months) || !id) throw Error('invalid_gold_order')
+      return call('/gold/buy', { accountToken, months }, id)
+    },
     goldJob: (jobId) => call('/gold/jobs/' + encodeURIComponent(jobId)),
     dnsPackages: (app) => call('/dns/packages?app=' + encodeURIComponent(app)),
     dnsBuy: (app, packageId, name) => call('/dns/buy', { app, packageId, name })
   }
 }
 
-export function referral(value) {
-  if (typeof value !== 'string' || value.length > 500) return null
-  const link = value.trim()
-  return /^https:\/\/locket\.camera\/referrals\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\/?(?:\?[a-zA-Z0-9_.%=&-]+)?$/.test(
-    link
-  )
-    ? link
-    : null
+// The browser only receives a shop-local id and the public display handle.
+export async function goldAccount(db, owner) {
+  const { data, error } = await db.rpc('gold_account_status', { p_owner: owner })
+  if (error || !data) throw Error('account_unavailable')
+  if (data.state !== 'ready' || typeof data.connectionId !== 'string' ||
+      !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(data.connectionId) ||
+      typeof data.username !== 'string' || !/^[a-z0-9_.-]{1,64}$/i.test(data.username))
+    return { state: 'unlinked' }
+  return { state: 'ready', connectionId: data.connectionId, username: data.username }
 }
 
 export function goldResult(result) {
@@ -120,7 +126,7 @@ export function delivery(data, kind) {
   const key = data.key ?? data
   const result = {}
   for (const field of ['safariQuickInstall', 'dohUrl']) {
-    const value = key[field] ?? data[field]
+    const value = key.links?.[field] ?? data.links?.[field] ?? key[field] ?? data[field]
     if (typeof value !== 'string') continue
     const u = new URL(value)
     if (

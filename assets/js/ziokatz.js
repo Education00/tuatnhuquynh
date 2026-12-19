@@ -67,35 +67,30 @@ async function loadReceipt(box, id) {
   }
 }
 
+export function goldAccountStatus() {
+  return request({ action: 'gold_account' })
+}
+
 export function goldActivation(entry, code) {
   const box = el('div')
   box.className = 'zio-gold'
-  async function check(referralLink) {
+  async function check(connectionId) {
     box.replaceChildren(el('p', 'Đang kiểm tra đơn…'))
     try {
-      const row = await request({ action: 'gold', code: Number(code), referralLink })
+      const row = await request({ action: 'gold', code: Number(code), connectionId })
+      if (row.state === 'unlinked') {
+        box.replaceChildren(el('p', 'Kết nối Locket đã hết hạn hoặc thay đổi. Hãy liên hệ hỗ trợ và giữ lại mã đơn.'),
+          Object.assign(el('a', 'Hỗ trợ qua Zalo'), { href: 'https://zalo.me/0369587039' }))
+        return
+      }
       if (row.state !== 'new') return renderReceipt(box, row)
-      const input = Object.assign(el('input'), {
-        type: 'url',
-        placeholder: 'https://locket.camera/referrals/…',
-        maxLength: 500
-      })
-      input.setAttribute('aria-label', 'Liên kết mời Locket')
-      if (row.referralLink) input.value = row.referralLink
-      const notice = el('small', 'Kiểm tra đúng tài khoản trước khi gửi. Mỗi đơn chỉ kích hoạt một lần.')
+      if (!row.connectionId || !row.username) throw Error('unavailable')
       const send = button('Xác nhận kích hoạt', () => {
-        if (
-          !/^https:\/\/locket\.camera\/referrals\/[\w-]+(?:\/[\w-]+)*\/?(?:\?[\w.%=&-]+)?$/.test(
-            input.value.trim()
-          )
-        ) {
-          notice.textContent = 'Dán liên kết mời dạng https://locket.camera/referrals/…'
-          return
-        }
         send.disabled = true
-        check(input.value.trim())
+        check(row.connectionId)
       })
-      box.replaceChildren(el('strong', 'Liên kết mời Locket của bạn'), input, notice, send)
+      box.replaceChildren(el('strong', 'Tài khoản nhận Gold · @' + row.username),
+        el('small', 'Kiểm tra đúng tài khoản. Mỗi đơn chỉ kích hoạt một lần.'), send)
     } catch {
       box.replaceChildren(button('Chưa có kết quả. Kiểm tra lại', () => check()))
     }

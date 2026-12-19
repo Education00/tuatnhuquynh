@@ -1,17 +1,16 @@
-import { delivery, goldResult, referral, supplierCost, InsufficientCredit } from './provider.mjs'
+import { delivery, goldResult, supplierCost, InsufficientCredit } from './provider.mjs'
 import { paymentState } from '../_shared/payment-state.mjs'
 
 export async function startGold(db, api, owner, body) {
-  const link = referral(body.referralLink)
-  if (!link) throw Error('invalid_link')
   const { data: gold, error } = await db
     .from('gold_qr_orders')
-    .select('request_id,plan,amount,list_amount,paid_at,wallet_paid_at,order_code')
+    .select('request_id,plan,amount,list_amount,paid_at,wallet_paid_at,order_code,gold_connection_id')
     .eq('user_id', owner)
     .eq('order_code', body.code)
     .eq('zio_eligible', true)
     .maybeSingle()
-  if (error || !gold || !(gold.paid_at || gold.wallet_paid_at) || !/^gold-(1|2|3|6|12)$/.test(gold.plan))
+  if (error || !gold || !gold.gold_connection_id || gold.gold_connection_id !== body.connectionId ||
+      !(gold.paid_at || gold.wallet_paid_at) || !/^gold-(1|2|3|6|12)$/.test(gold.plan))
     throw Error('not_available')
   const months = Number(gold.plan.slice(5))
   // The unique gold_id allows a single submission even across devices.
@@ -26,7 +25,7 @@ export async function startGold(db, api, owner, body) {
       title: 'Locket Gold · ' + months + ' tháng',
       amount: gold.amount,
       state: 'queued',
-      customer_input: link,
+      customer_input: gold.gold_connection_id,
       gold_list_amount: gold.list_amount,
       paid_at: gold.paid_at || gold.wallet_paid_at
     })
@@ -64,6 +63,18 @@ export async function refresh(db, payos, api, row) {
   return fulfill(db, api, paid)
 }
 
+// A DNS buy may succeed even if the response timed out. Never repeat the purchase.
+export async function existingDnsDelivery(api, row) {
+  if (row.kind !== 'dns' || !row.paid_at || !Number.isSafeInteger(row.order_code)) throw Error('order')
+  const { keys } = await api.dnsKeys()
+  const matches = keys.filter(k => k.name === 'HA' + row.order_code)
+  const key = matches[0]
+  if (matches.length !== 1 || key.status !== 'active' || key.packageId !== row.package ||
+      !Array.isArray(key.targetApps) || key.targetApps.length !== 1 ||
+      String(key.targetApps[0]).toLowerCase() !== row.product) throw Error('dns_mismatch')
+  return delivery({ key }, 'dns')
+}
+
 // Persist payment before contacting the supplier. Only one worker may submit a paid order.
 async function fulfill(db, api, row) {
   if (!row.paid_at || row.state !== 'queued') return row
@@ -73,15 +84,26 @@ async function fulfill(db, api, row) {
       supplierCost(api, { ...row, amount: row.gold_list_amount ?? row.list_amount ?? row.amount })
     ])
     const credit = profile.account?.balanceVnd
-    if (cost == null || !Number.isSafeInteger(credit) || credit < cost) return row
+    // Only log fixed reasons. Keep supplier responses and customer details private.
+    if (cost == null || !Number.isSafeInteger(credit) || credit < cost) {
+      if (cost == null) console.warn('zio_queue: offer_unavailable')
+      else if (!Number.isSafeInteger(credit)) console.warn('zio_queue: invalid_balance')
+      else console.warn('zio_queue: insufficient_credit')
+      return row
+    }
   } catch {
+    console.warn('zio_queue: supplier_read_failed')
     return row // Read-only preflight failed. The scheduler can safely check again.
   }
   const claimed = await change(db, row, { state: 'sending' })
   let values
   try {
     if (row.kind === 'gold') {
-      const result = await api.goldBuy(row.customer_input, Number(row.product.slice(5)), row.id)
+      // Never accept a supplier token from the browser, receipt or queue.
+      const { data: accountToken, error } = await db.rpc('gold_fulfillment_token', { p_order: claimed.id })
+      if (error || typeof accountToken !== 'string' || !/^acc_[!-~]+$/.test(accountToken))
+        throw Error('connection_unavailable')
+      const result = await api.goldBuy(accountToken, Number(claimed.product.slice(5)), claimed.id)
       values = goldResult(result)
     } else {
       const result =
@@ -92,6 +114,11 @@ async function fulfill(db, api, row) {
     }
   } catch (error) {
     values = { state: error instanceof InsufficientCredit ? 'queued' : 'review' }
+    if (values.state === 'queued') console.warn('zio_queue: credit_rejected')
+    if (row.kind === 'dns' && values.state === 'review') {
+      const recovered = await existingDnsDelivery(api, row).catch(() => null)
+      if (recovered) values = { state: 'ready', delivery: recovered }
+    }
   }
   if (row.kind === 'gold' && values.state !== 'queued') values.customer_input = null
   return change(db, claimed, values)

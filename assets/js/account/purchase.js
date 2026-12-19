@@ -25,7 +25,7 @@ export function takePurchaseTarget(plan) {
 }
 
 let checking = false
-export async function requireBuyer(plan, handle = '', returning = false, beforeLogin) {
+export async function requireBuyer(plan, handle = '', returning = false) {
   if (checking || !purchasePlan(plan)) return false
   checking = true
   try {
@@ -42,7 +42,6 @@ export async function requireBuyer(plan, handle = '', returning = false, beforeL
     message.textContent = 'Chưa xác nhận được phiên đăng nhập. Hãy tải lại trang rồi chọn lại gói.'
     message.focus()
   } else {
-    beforeLogin?.()
     location.assign(loginForPurchase(plan, handle))
   }
   return false

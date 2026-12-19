@@ -1,6 +1,6 @@
 import { clients } from '../_shared/clients.ts'
 import { checkoutUrl } from '../_shared/payment-state.mjs'
-import { apps, canSupply, packages, products, provider } from './provider.mjs'
+import { apps, goldAccount, canSupply, packages, products, provider } from './provider.mjs'
 import { receipt, refresh, startGold } from './orders.mjs'
 
 const stores = ['https://www.huuanh.shop', 'https://huuanh.shop']
@@ -59,6 +59,10 @@ Deno.serve(async (req) => {
     } = await db.auth.getUser(token)
     if (error || !user?.email_confirmed_at) return reply({}, 401)
     const owner = user.id
+    if (body.action === 'gold_account') {
+      if (Object.keys(body).length !== 1) return reply({}, 400)
+      return reply(await goldAccount(db, owner))
+    }
     const rows = () => db.from('zio_orders').select('*').eq('user_id', owner)
     if (body.action === 'history') {
       const { data, error } = await rows()
@@ -69,21 +73,25 @@ Deno.serve(async (req) => {
       return reply({ items: data.map(receipt) })
     }
     if (body.action === 'gold') {
-      if (!Number.isSafeInteger(body.code)) return reply({}, 400)
+      if (!Number.isSafeInteger(body.code) ||
+          Object.keys(body).some(k => !['action', 'code', 'connectionId'].includes(k))) return reply({}, 400)
       const { data, error } = await rows().eq('kind', 'gold').eq('order_code', body.code).maybeSingle()
       if (error) throw error
       if (data) return reply(receipt(await refresh(db, payos, supplier(), data)))
-      if (!body.referralLink) {
-        const q = await db
-          .from('gold_qr_orders')
-          .select('zio_eligible,paid_at,wallet_paid_at,recipient_link')
-          .eq('order_code', body.code)
-          .eq('user_id', owner)
-          .maybeSingle()
-        if (q.error) throw q.error
-        if (!q.data?.zio_eligible || !(q.data.paid_at || q.data.wallet_paid_at)) return reply({ state: 'manual' })
-        return reply({ state: 'new', referralLink: q.data.recipient_link ?? null })
-      }
+      const q = await db
+        .from('gold_qr_orders')
+        .select('zio_eligible,paid_at,wallet_paid_at,gold_connection_id')
+        .eq('order_code', body.code)
+        .eq('user_id', owner)
+        .maybeSingle()
+      if (q.error) throw q.error
+      if (!q.data?.zio_eligible || !(q.data.paid_at || q.data.wallet_paid_at) || !q.data.gold_connection_id)
+        return reply({ state: 'manual' })
+      const account = await goldAccount(db, owner)
+      if (account.state !== 'ready' || account.connectionId !== q.data.gold_connection_id)
+        return reply({ state: 'unlinked' })
+      if (!Object.hasOwn(body, 'connectionId')) return reply({ ...account, state: 'new' })
+      if (body.connectionId !== account.connectionId) return reply({ state: 'unlinked' })
       return reply(receipt(await startGold(db, supplier(), owner, body)))
     }
     if (body.action === 'refresh') {
@@ -157,10 +165,7 @@ Deno.serve(async (req) => {
       .single()
     if (saved.error) throw saved.error
     return reply({ url: checkoutUrl(link.paymentLinkId) })
-  } catch (e) {
-    return reply(
-      { error: e instanceof Error && e.message === 'invalid_link' ? 'invalid_link' : 'unavailable' },
-      503
-    )
+  } catch {
+    return reply({ error: 'unavailable' }, 503)
   }
 })

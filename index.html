@@ -51,7 +51,7 @@
     <link href="/assets/css/storefront.css?v=vipwallet1" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/css/checkout.css?v=goldconnect2" />
     <script type="module" src="/assets/js/navigation.js?v=menu2"></script>
-    <script type="module" src="/assets/js/storefront.js?v=goldinvite1"></script>
+    <script type="module" src="/assets/js/storefront.js?v=linked1"></script>
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
     <link rel="stylesheet" href="/assets/css/hero-season.css?v=brand1" />
     <script defer src="/assets/js/hero-season.js"></script>
@@ -671,7 +671,7 @@
               <section id="original-plan" class="official-tiers" aria-labelledby="official-gold-title">
                 <section id="gold-connect" aria-label="Kết nối tài khoản Locket" tabindex="-1">
                   <template id="gold-inline">
-                    <link rel="stylesheet" href="/ket-noi-gold/gold.css?v=invite1" />
+                    <link rel="stylesheet" href="/ket-noi-gold/gold.css?v=linked1" />
                     <article>
                       <div class="art" aria-hidden="true">
                         <svg class="orbit" viewBox="0 0 330 126" fill="none">
@@ -687,34 +687,13 @@
                         </div>
                       </div>
                       <h3>Kết nối Locket</h3>
-                      <form novalidate>
-                        <p class="desc">Dán liên kết mời từ tài khoản bạn muốn nâng cấp lên Gold.</p>
-                        <label for="gold-invite">Liên kết mời Locket</label>
-                        <input id="gold-invite" type="url" inputmode="url" maxlength="500" required
-                          autocomplete="off" autocapitalize="none" spellcheck="false"
-                          aria-describedby="gold-notice" placeholder="https://locket.camera/referrals/…" />
-                        <details>
-                          <summary>Cách lấy liên kết mời</summary>
-                          <p>Mở Locket trên tài khoản nhận Gold, tìm mục mời bạn bè rồi chọn sao chép liên kết. Dùng đường dẫn bắt đầu bằng <b>https://locket.camera/referrals/</b>.</p>
-                        </details>
-                        <button class="mainbtn" type="submit">Chọn liên kết nhận Gold <span aria-hidden="true">→</span></button>
-                      </form>
-                      <div id="connected" hidden>
-                        <p class="desc">Đã chọn liên kết nhận Gold</p>
-                        <div class="recipient"><span aria-hidden="true">✓</span><strong dir="ltr"></strong></div>
-                        <p class="note">Hãy kiểm tra đúng tài khoản. Shop chỉ kiểm tra định dạng liên kết.</p>
-                        <button id="gold-save" class="mainbtn" type="button">Lưu vào tài khoản shop</button>
-                        <div class="actions">
-                          <button id="gold-change" type="button">Đổi liên kết</button>
-                          <button id="gold-remove" type="button" hidden>Xóa liên kết đã lưu</button>
-                        </div>
-                      </div>
-                      <p id="gold-notice" role="status"></p>
-                      <p class="note" id="gold-info">Không cần mật khẩu hoặc OTP Locket.</p>
+                      <p id="gold-status" role="status">Đang kiểm tra kết nối</p>
+                      <p class="desc" id="gold-info"></p>
+                      <button class="mainbtn" id="gold-check" type="button" disabled>Đang kiểm tra…</button>
+                      <p class="note">Không gửi mật khẩu hoặc mã OTP Locket cho shop.</p>
                     </article>
                   </template>
                 </section>
-                <p id="gold-availability" style="text-align:center;margin:0 auto 18px;max-width:440px;font-size:15px">Bạn có thể lưu liên kết và xem giá. Thanh toán bằng liên kết mời hiện chưa mở.</p>
                 <div class="official-tiers-head">
                   <h3 id="official-gold-title">Locket Gold</h3>
                 </div>
@@ -1484,7 +1463,7 @@
           </div>
           <p id="gold-promo-status" aria-live="polite"></p>
         </div>
-        <p class="gold-upgrade-term" id="gold-review-note">Kiểm tra liên kết mời trước khi thanh toán. Sau đó, xác nhận kích hoạt trong Đơn hàng.</p>
+        <p class="gold-upgrade-term" id="gold-review-note">Kiểm tra tài khoản Locket nhận Gold trước khi thanh toán. Sau đó, xác nhận kích hoạt trong Đơn hàng.</p>
         <p class="gold-modal-error" id="gold-modal-error" aria-live="polite"></p>
         <button class="gold-upgrade-done" type="button" id="gold-checkout-start">Xác nhận thanh toán</button>
       </form>

@@ -5,7 +5,7 @@ import {
   apps,
   canSupply,
   provider,
-  referral,
+  goldAccount,
   goldResult,
   delivery
 } from '../supabase/functions/ziokatz/provider.mjs'
@@ -37,24 +37,41 @@ test('checkout ignores credit but still rejects unknown costs and negative margi
     assert.equal(await canSupply(api, item), ok)
   }
 })
-test('Gold sends only the referral and duration with a stable idempotency key', async () => {
-  const link = 'https://locket.camera/referrals/valid'
-  assert.equal(referral(link), link)
-  assert.equal(referral('https://locket.camera.evil.example/referrals/abc'), null)
+const connectionId = 'a1234567-1234-4567-8123-0123456789ab'
+test('Gold status only exposes the connection handle and local id', async () => {
+  const result = { connectionId, username: 'fixture', state: 'ready' }
+  const db = { rpc: async (name, args) => {
+    assert.equal(name,'gold_account_status')
+    assert.deepEqual(args, {p_owner:'owner'})
+    return {data:{...result, accountToken:'acc_private', sessionToken:'private'}}
+  }}
+  assert.deepEqual(await goldAccount(db,'owner'),result)
+  for (const state of ['unlinked','expired','verification_required']) {
+    result.state = state
+    assert.deepEqual(await goldAccount(db,'owner'),{state:'unlinked'})
+  }
+})
+
+test('Gold sends only the provider-issued account token and duration with a stable idempotency key', async () => {
+  const accountToken = 'acc_fixture'
   const api = provider('private', async (url, opt) => {
     assert.equal(url, 'https://ziokatzhub.online/api/v1/gold/buy')
     assert.equal(opt.headers['Idempotency-Key'], 'stable')
     assert.equal(opt.headers['X-Api-Key'], 'private')
     assert.equal(opt.redirect, 'error')
-    assert.deepEqual(JSON.parse(opt.body), { referralLink: link, months: 2 })
+    assert.deepEqual(JSON.parse(opt.body), { accountToken, months: 2 })
     return Response.json({ success: true, jobId: 123 })
   })
-  assert.deepEqual(goldResult(await api.goldBuy(link, 2, 'stable')), { job_id: '123', state: 'pending' })
+  for (const value of ['https://locket.camera/referrals/test', 'lkt_secret', connectionId, 'acc_', null])
+    assert.throws(() => api.goldBuy(value, 2, 'stable'), /invalid_gold_order/)
+  assert.deepEqual(goldResult(await api.goldBuy(accountToken, 2, 'stable')), { job_id: '123', state: 'pending' })
   assert.equal(goldResult({ job: { status: 'completed' } }).state, 'ready')
   assert.equal(goldResult({ job: { status: 'failed' } }).state, 'review')
 })
 test('unpaid Gold or an unrelated plan cannot be activated', async () => {
-  for (const data of [null, { plan: 'gold-1' }, { plan: 'month', paid_at: 'now' }]) {
+  for (const data of [null, { plan: 'gold-1', gold_connection_id: connectionId },
+    { plan: 'month', paid_at: 'now', gold_connection_id: connectionId },
+    { plan: 'gold-1', paid_at: 'now', gold_connection_id: 'other' }]) {
     const db = {
       from(table) {
         assert.equal(table, 'gold_qr_orders')
@@ -71,7 +88,7 @@ test('unpaid Gold or an unrelated plan cannot be activated', async () => {
       }
     }
     await assert.rejects(
-      startGold(db, {}, 'owner', { code: 123, referralLink: 'https://locket.camera/referrals/user' }),
+      startGold(db, {}, 'owner', { code: 123, connectionId }),
       /not_available/
     )
   }
@@ -224,16 +241,22 @@ test('paid DNS waits with zero credit and submits once after top-up despite conc
   assert.equal(calls, 1)
 })
 
-test('paid discounted Gold retains its link privately until funding and then polls the same job', async () => {
+test('paid Gold resolves a server token only after claiming, then polls the same job', async () => {
   const db = storedOrder({
     plan: 'gold-1',
     request_id: 'gold-id',
+    gold_connection_id: connectionId,
     order_code: 15,
     amount: 0,
     list_amount: 10000,
     paid_at: 'today'
   })
-  const link = 'https://locket.camera/referrals/abc'
+  db.rpc = async (name,args) => {
+    assert.equal(name,'gold_fulfillment_token')
+    assert.deepEqual(args,{p_order:'request-id'})
+    assert.equal(db.current().state, 'sending')
+    return { data: 'acc_fixture' }
+  }
   let credit = 0,
     calls = 0
   const api = {
@@ -241,14 +264,15 @@ test('paid discounted Gold retains its link privately until funding and then pol
     goldPackages: async () => ({ enabled: true, packages: [{ months: 1, priceVnd: 10000 }] }),
     goldBuy: async (ref, months, id) => {
       calls++
-      assert.deepEqual([ref, months, id], [link, 1, 'request-id'])
+      assert.deepEqual([ref, months, id], ['acc_fixture', 1, 'request-id'])
       return { jobId: 'job1' }
     },
     goldJob: async () => ({ status: 'completed' })
   }
-  const queued = await startGold(db, api, 'owner', { code: 15, referralLink: link })
+  const queued = await startGold(db, api, 'owner', { code: 15, connectionId })
   assert.equal(queued.state, 'queued')
   assert.equal(calls, 0)
+  assert.equal(queued.customer_input, connectionId)
   assert.equal(receipt(queued).customer_input, undefined)
   credit = 10000
   const job = await refresh(db, null, api, queued)
@@ -305,4 +329,66 @@ test('wallet and free orders use the retail snapshot for fulfillment, never payO
     assert.equal(summary.state, 'ready')
     assert.equal(calls, 1)
   }
+})
+
+test('queued supplier checks log only a fixed reason and never submit when blocked', async t => {
+  const log = t.mock.method(console, 'warn', () => {})
+  const row = { kind: 'dns', state: 'queued', paid_at: 'now', product: 'spotify', package: '1month',
+    amount: 25000, customer_input: 'private' }
+  const api = {
+    dnsPackages: async app => ({ app, packages: [{ id: '1month', priceVnd: 20000 }] }),
+    account: async () => ({ account: { balanceVnd: 0 } })
+  }
+  const check = async reason => {
+    assert.equal(await refresh(null, null, api, row), row)
+    assert.deepEqual(log.mock.calls.at(-1).arguments, ['zio_queue: ' + reason])
+  }
+  await check('insufficient_credit')
+  api.account = async () => ({ account: {} })
+  await check('invalid_balance')
+  api.dnsPackages = async () => ({ app: 'spotify', packages: [] })
+  await check('offer_unavailable')
+  api.account = async () => { throw Error('sensitive error') }
+  await check('supplier_read_failed')
+  assert.equal(log.mock.callCount(), 4)
+})
+
+test('recover one matching active DNS key after timeout without buying again', async () => {
+  const row = { id: 'x', kind: 'dns', state: 'queued', paid_at: 'now', product: 'spotify',
+    package: '1month', amount: 25000, order_code: 12 }
+  const dohUrl = 'https://dns.ziokatzhub.online/test'
+  const key = { name: 'HA12', status: 'active', packageId: '1month', targetApps: ['Spotify'], links: { dohUrl } }
+  let buys = 0
+  for (const keys of [[key], [key,key], [{ ...key, name: 'HA13' }], [{ ...key, status: 'expired' }]]) {
+    const db = storedOrder(row)
+    const api = {
+      dnsPackages: async app => ({ app, packages: [{ id: '1month', priceVnd: 20000 }] }),
+      account: async () => ({ account: { balanceVnd: 20000 } }),
+      dnsBuy: async () => { buys++; throw Error('timeout') },
+      dnsKeys: async () => ({ keys })
+    }
+    const result = await refresh(db, null, api, row)
+    const match = keys.length === 1 && keys[0] === key
+    assert.equal(result.state, match ? 'ready' : 'review')
+    assert.deepEqual(receipt(result).delivery, match ? { dohUrl } : null)
+    await refresh(db, null, api, result)
+  }
+  assert.equal(buys, 4)
+})
+
+
+test('revoked Gold connection never submits or falls back to the client', async () => {
+  const db = storedOrder({id:'order', kind:'gold', product:'gold-1', amount:10000, paid_at:'today',
+    state:'queued', customer_input:connectionId})
+  db.rpc = async () => ({data:null})
+  let calls = 0
+  const api = {
+    account:async () => ({account:{balanceVnd:10000}}),
+    goldPackages:async () => ({enabled:true,packages:[{months:1,priceVnd:6000}]}),
+    goldBuy:async () => { calls++ }
+  }
+  const response = await refresh(db,null,api,db.current())
+  assert.equal(response.state,'review')
+  assert.equal(calls,0)
+  assert.equal(response.customer_input,null)
 })

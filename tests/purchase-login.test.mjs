@@ -60,43 +60,33 @@ test('Gold overlaps control and buyer reads but gates reservation on both', asyn
   assert.equal(calls.includes('checkout'), false)
 })
 
-test('Gold checkout refuses missing, sample and off-domain links before reserving', async () => {
-  const { referral } = await import('../supabase/functions/ziokatz/provider.mjs')
+test('Gold checkout only accepts a confirmed connection owned by the authenticated buyer', async () => {
+  const { goldAccount } = await import('../supabase/functions/ziokatz/provider.mjs')
   const source = readFileSync('supabase/functions/create-locket-gold-order/index.ts','utf8').replace(/^import .*$/gm,'')
-  let serve, calls = 0
-  const db = {from:()=>db,select:()=>db,eq:()=>db,single:()=>({data:{enabled:true}})}
+  const connectionId = crypto.randomUUID()
+  let serve, calls = 0, state = 'unlinked'
+  const db = {from:()=>db,select:()=>db,eq:()=>db,single:()=>({data:{enabled:true}}),
+    rpc: async (name, args) => {
+      assert.equal(name, 'gold_account_status')
+      assert.equal(args.p_owner, 'test-owner')
+      return {data:{state,username:'fixture',connectionId}}
+    }}
   vm.runInNewContext(stripTypeScriptTypes(source), {
-    Deno: { serve: fn => { serve = fn }, env: { get: () => 'true' } }, Response, referral,
+    Deno: { serve: fn => { serve = fn } }, Response, goldAccount,
     clients: () => ({db}), buyerId: () => 'test-owner',
     checkout: () => () => { calls++; return {status:200,data:{}} }
   })
-  for (const referralLink of [null,'@minhanh.demo','https://locket.camera.evil.invalid/referrals/a','https://locket.camera/referrals/demo']) {
-    const res = await serve(new Request('https://edge.invalid', {
-      method:'POST', headers:{Origin:'https://huuanh.shop','X-Account-Token':'mock'},
-      body:JSON.stringify({action:'begin',referralLink})
-    }))
-    assert.equal(res.status, referralLink === 'https://locket.camera/referrals/demo' ? 200 : 400)
-  }
-  assert.equal(calls,1)
-})
-
-test('an invitation cannot reserve a Gold order while supplier support is unconfirmed', async () => {
-  const { referral } = await import('../supabase/functions/ziokatz/provider.mjs')
-  const source = readFileSync('supabase/functions/create-locket-gold-order/index.ts','utf8').replace(/^import .*$/gm,'')
-  let serve
-  const db = { from:()=>db,select:()=>db,eq:()=>db,single:()=>({ data:{ enabled:true } }) }
-  vm.runInNewContext(stripTypeScriptTypes(source), {
-    Deno: { serve: fn => { serve = fn }, env: { get: () => undefined } }, Response, referral,
-    clients: () => ({ db }), buyerId: () => 'owner', checkout: () => assert.fail('must not reserve')
-  })
-  const request = action => serve(new Request('https://edge.invalid', {
-    method:'POST',headers:{Origin:'https://huuanh.shop','X-Account-Token':'mock'},
-    body:JSON.stringify({ action, referralLink: 'https://locket.camera/referrals/fixture' })
+  const begin = fields => serve(new Request('https://edge.invalid', {
+    method:'POST', headers:{Origin:'https://huuanh.shop','X-Account-Token':'mock'},
+    body:JSON.stringify({action:'begin', ...fields})
   }))
-  const status = await (await request('availability')).json()
-  assert.equal(status.enabled, true)
-  assert.equal(status.referralEnabled, false)
-  const result = await request('begin')
-  assert.equal(result.status, 503)
-  assert.equal((await result.json()).error, 'gold_not_open')
+  assert.equal((await begin({connectionId})).status,409)
+  state = 'ready'
+  for (const fields of [{}, {connectionId:crypto.randomUUID()}, {connectionId,accountToken:'acc_fake'},
+    {connectionId,referralLink:'https://locket.camera/referrals/test'}]) {
+    assert.equal((await begin(fields)).status,409)
+  }
+  assert.equal(calls,0)
+  assert.equal((await begin({connectionId})).status,200)
+  assert.equal(calls,1)
 })
