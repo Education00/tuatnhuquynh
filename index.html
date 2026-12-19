@@ -51,7 +51,7 @@
     <link href="/assets/css/storefront.css?v=vipwallet1" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/css/checkout.css?v=goldconnect2" />
     <script type="module" src="/assets/js/navigation.js?v=menu2"></script>
-    <script type="module" src="/assets/js/storefront.js?v=goldsample3"></script>
+    <script type="module" src="/assets/js/storefront.js?v=goldsteps4"></script>
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
     <link rel="stylesheet" href="/assets/css/hero-season.css?v=brand1" />
     <script defer src="/assets/js/hero-season.js"></script>
@@ -671,15 +671,23 @@
               <section id="original-plan" class="official-tiers" aria-labelledby="official-gold-title">
                 <section id="gold-connect" aria-label="Kết nối Locket · Bản mô phỏng" tabindex="-1">
                   <template id="gold-inline">
-                    <link rel="stylesheet" href="/ket-noi-gold/gold.css?v=sample3" />
+                    <link rel="stylesheet" href="/ket-noi-gold/gold.css?v=steps4" />
                     <article>
-                      <div id="screen">
-                        <span class="demo">Bản mô phỏng</span>
-                        <h3>Kết nối Locket</h3>
-                        <p class="desc">Chạm vào từng ô để thử với dữ liệu mẫu.</p>
-                        <div id="sample-fields"></div>
-                        <p id="gold-notice" role="status">Gold gốc chưa hỗ trợ đăng nhập và thanh toán tại đây.</p>
+                      <div id="demo-controls">
+                        <button class="round" type="button" id="back" aria-label="Quay lại" hidden>←</button>
+                        <ol id="steps" aria-label="Tiến trình mô phỏng"></ol>
                       </div>
+                      <div class="art" aria-hidden="true">
+                        <svg class="orbit" viewBox="0 0 330 126" fill="none">
+                          <ellipse cx="165" cy="66" rx="140" ry="36" stroke="#ebc261" stroke-width="1.2" stroke-dasharray="3 6" transform="rotate(-9 165 66)"/>
+                          <path fill="#ffbc13" d="M55 12Q56 26 68 27Q56 28 55 42Q54 28 42 27Q54 26 55 12M272 75Q273 90 286 91Q273 92 272 107Q271 92 258 91Q271 90 272 75"/>
+                          <path fill="#eda62b" d="M77 34Q78 40 84 41Q78 42 77 48Q76 42 70 41Q76 40 77 34M252 7Q253 15 260 16Q253 17 252 25Q251 17 244 16Q251 15 252 7"/>
+                          <circle cx="65" cy="98" r="3" fill="#ffcd42"/><circle cx="298" cy="59" r="3.5" fill="#ffe093"/>
+                        </svg>
+                        <div id="graphic"></div>
+                      </div>
+                      <div id="screen"></div>
+                      <p id="gold-notice" class="demo">Bản mô phỏng · Không gửi SMS hay tạo đơn.</p>
                     </article>
                   </template>
                 </section>

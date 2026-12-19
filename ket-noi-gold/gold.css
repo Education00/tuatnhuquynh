@@ -144,19 +144,35 @@ h2{font-size:21px}
   display:block; width:min(100%,468px); margin:0 auto 32px; scroll-margin-top:88px;
   color:var(--ink); font:500 16px/1.4 'ShopRound',system-ui,sans-serif; text-align:left;
 }
-:host #screen {padding:24px clamp(15px, 5vw, 26px)}
-:host .demo {
-  display:table; margin:0 auto 12px; color:#77530a; background:#ffedb2; border:0;
-  font-size:13px; letter-spacing:.15px; padding:5px 12px;
-}
-:host h3 {font:inherit;font-weight:850;font-size:28px;text-align:center;letter-spacing:-.8px;margin:0}
-:host .desc {margin-bottom:18px}
+:host #demo-controls {position:relative}
+:host #back {position:absolute;top:65px;left:12px;z-index:1}
+:host .art {height:112px;margin:8px 0}
+:host .tile {width:68px;height:68px}
+:host .mainbtn {margin-top:16px}
+:host #steps {padding:18px 15px 0;gap:4px}
+:host #steps li {font-size:13px;gap:4px;white-space:nowrap}
 :host #gold-notice {
-  font-size:14px; line-height:1.4; color:var(--muted); text-align:center;
-  padding-top:14px; margin:20px auto 0; border-top:1px solid var(--hair); text-wrap:balance;
+  background:none;border:0;white-space:normal;padding:0 14px 18px;
+  font-size:13px;color:var(--muted);text-align:center;font-weight:500;
 }
 :host-context(.shop-night) article {
   background:radial-gradient(ellipse at top,#473813,#282119 62%);
-  border-color:#62523e; color:#fff6dd; --muted:#ddcfba; --hair:#62523e;
+  border-color:#62523e;color:#fff6dd;--ink:#fff6dd;--muted:#ddcfba;
 }
-:host-context(.shop-night) .field {color:#211d17}
+:host-context(.shop-night) :is(.field,.row,.code-fill,.digits,.link) {
+  color:#211d17;--ink:#211d17;--muted:#746f65;
+}
+:host-context(.shop-night) li {color:#e7deca}
+:host-context(.shop-night) li b {color:#211d17;background:#f4e8cd}
+:host-context(.shop-night) :is(li.active,li.done) b {background:var(--gold)}
+:host-context(.shop-night) .status {color:#8ce1b6}
+@media(max-width:380px){
+  :host #screen {padding:0 14px 18px}
+  :host #steps {padding-inline:10px}
+  :host #steps li {font-size:11px;gap:3px}
+}
+@media(max-width:345px){
+  :host #steps li {font-size:10px;gap:2px}
+  :host #steps li b {width:18px;height:18px;font-size:10px}
+  :host #steps li + li:before {margin-right:0}
+}

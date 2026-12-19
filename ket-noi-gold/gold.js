@@ -50,20 +50,6 @@ function field(key) {
       <b>${chosen ? icon('check') : 'Điền mẫu'}</b>
     </button>`
 }
-// The storefront only displays the two fixed examples, never a login form.
-if (root !== document) {
-  const box = q('#sample-fields')
-  const draw = () => { box.innerHTML = field('email') + field('password') }
-  draw()
-  box.addEventListener('click', event => {
-    const key = event.target.closest('button')?.dataset.do
-    if (key !== 'email' && key !== 'password') return
-    values[key] = !values[key]
-    draw()
-    q('[data-do="' + key + '"]').focus({ preventScroll: true })
-  })
-  return
-}
 function render(enter=true) {
   clearInterval(timer)
   const idx = ['login','phone','otp','done'].indexOf(step)
@@ -100,8 +86,9 @@ function render(enter=true) {
       void el.offsetWidth
       el.classList.add('enter')
     }
-    q('h1').focus({preventScroll:true})
-    window.scrollTo(0,0)
+    view.querySelector('h1').focus({preventScroll:true})
+    if (root === document) window.scrollTo(0,0)
+    else root.host.scrollIntoView({block:'center'})
   }
 }
 function tick(){
@@ -137,5 +124,9 @@ view.addEventListener('click',e=>{
   else if(key==='restart')restart()
 })
 render(false)
+return () => {
+  if (step !== 'login') restart()
+  q('[data-do="email"]').focus({preventScroll:true})
+}
 }
 if (document.querySelector('#screen') && document.querySelector('#graphic')) setupDemo()
