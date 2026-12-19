@@ -510,7 +510,7 @@ with sync_playwright() as pw:
         page.keyboard.press("Escape")
         gold_api = "create-locket-gold-order"
         connect = page.locator('#gold-connect')
-        status = connect.locator('#gold-status')
+        status = page.locator('#purchase-status')
         review = page.locator('#gold-upgrade-dialog')
 
         # Only the authenticated account response may enable the review, including on deep links.
@@ -526,14 +526,14 @@ with sync_playwright() as pw:
             expect(review).to_be_hidden()
         assert (gold_api,'begin') not in requests
 
-        # Refreshing the provider state never submits an order.
+        # Opening pricing alone never requests the linked account or submits an order.
         before_checks = requests.count(("ziokatz","gold_account"))
         linked = True
-        connect.locator('#gold-check').click()
-        expect(connect).to_contain_text('@fixture')
-        assert requests.count(("ziokatz","gold_account")) > before_checks
-        expect(review).to_be_hidden()
         go("")
+        expect(connect).to_be_hidden()
+        expect(page.locator('#official-gold-title')).to_be_visible()
+        expect(review).to_be_hidden()
+        assert requests.count(("ziokatz","gold_account")) == before_checks
         count_quotes = lambda: requests.count((gold_api, "quote"))
         before = count_quotes()
         page.locator('[data-gold-plan="gold-1"]').click()

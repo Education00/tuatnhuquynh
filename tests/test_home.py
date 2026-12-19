@@ -295,8 +295,7 @@ with sync_playwright() as pw:
     expect(p.locator("[data-account-label] span")).to_have_text("Đăng nhập")
     p.locator('[aria-controls=original-plan]').click()
     connect = p.locator('#gold-connect')
-    check = connect.locator('#gold-check')
-    expect(check).to_contain_text('Đăng nhập')
+    expect(connect).to_be_hidden()
     expect(connect.locator('input, form')).to_have_count(0)
     expect(connect).not_to_contain_text('@fixture')
     expect(p.locator('#gold-upgrade-dialog')).to_be_hidden()
@@ -321,7 +320,7 @@ with sync_playwright() as pw:
     # A plan-first guest must resume on the same apex tab after the www PKCE callback.
     p.evaluate("localStorage.removeItem('huuanh-shop-session')")
     p.goto('https://huuanh.shop/#pricing')
-    expect(check).to_contain_text('Đăng nhập')
+    expect(connect).to_be_hidden()
     gold_requests.clear()
     p.locator('[data-gold-plan="gold-3"]').click()
     p.wait_for_url('https://huuanh.shop/tai-khoan/?purchase=gold-3')
@@ -335,26 +334,21 @@ with sync_playwright() as pw:
     assert 'gold_account' in gold_requests and 'begin' not in gold_requests
     p.keyboard.press('Escape')
 
-    # Requesting a connection alone must return to the account panel without opening checkout.
-    p.evaluate("localStorage.removeItem('huuanh-shop-session')")
-    p.goto('https://huuanh.shop/ket-noi-gold/')
-    p.wait_for_url('https://huuanh.shop/#gold-connect')
-    expect(check).to_contain_text('Đăng nhập')
+    # Legacy links lead to pricing without triggering a recipient lookup.
     gold_requests.clear()
-    check.click()
-    p.wait_for_url('https://huuanh.shop/tai-khoan/?connect=gold')
-    assert "gold_account" not in gold_requests
-    p.locator('#google').click()
-    p.wait_for_url('https://huuanh.shop/#gold-connect')
-    expect(connect).to_contain_text('@fixture')
-    expect(connect.locator('input, form')).to_have_count(0)
-    assert 'gold_account' in gold_requests and 'begin' not in gold_requests
-    expect(p.locator('#gold-upgrade-dialog')).to_be_hidden()
+    for path in ['/ket-noi-gold/', '/#gold-connect', '/?connect=gold']:
+        p.goto('https://huuanh.shop/tai-khoan/')
+        p.goto('https://huuanh.shop' + path)
+        p.wait_for_url('https://huuanh.shop/#pricing')
+        expect(connect).to_be_hidden()
+        expect(p.locator('#official-gold-title')).to_be_visible()
+        expect(p.locator('#gold-upgrade-dialog')).to_be_hidden()
+    assert 'gold_account' not in gold_requests and 'begin' not in gold_requests
     other = p.context.new_page()
     other.route('**/*',route)
     other.goto('https://huuanh.shop/')
     other.evaluate("localStorage.removeItem('huuanh-shop-session')")
-    expect(check).to_contain_text('Đăng nhập')
+    expect(connect).to_be_hidden()
     expect(connect).not_to_contain_text('@fixture')
     other.close()
     print("PASS Gold shop login, provider account check, sign-out and checkout review")

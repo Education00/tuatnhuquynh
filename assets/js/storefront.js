@@ -1,4 +1,4 @@
-import { setupGoldRecipient } from './payment/gold-recipient.js?v=linked1'
+import { setupGoldRecipient } from './payment/gold-recipient.js?v=goldhidden1'
 import { storefront } from './ziokatz.js?v=linked1'
 import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js?v=linked1'
 import { openModDialog, modCatalog } from './payment/mod-dialog.js?v=modrules1'

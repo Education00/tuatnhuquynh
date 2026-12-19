@@ -4,15 +4,20 @@ import { goldAccountStatus } from '../ziokatz.js?v=linked1'
 export function setupGoldRecipient() {
   const host = document.querySelector('#gold-connect')
   if (!host) return null
-  const root = host.attachShadow({ mode: 'open' })
-  root.append(host.querySelector('template').content.cloneNode(true))
+  // Keep the panel inert while hidden. Checkout still validates the recipient on demand.
+  const panel = host.querySelector('template').content.cloneNode(true)
+  const root = host.hidden ? panel : host.attachShadow({ mode: 'open' })
+  if (!host.hidden) root.append(panel)
   const status = root.querySelector('#gold-status')
   const description = root.querySelector('#gold-info')
   const button = root.querySelector('#gold-check')
   let account = null, version = 0, guest = false, subscription
   try { sessionStorage.removeItem('ha-gold-return') } catch {}
-  if (new URLSearchParams(location.search).get('connect') === 'gold')
-    history.replaceState(history.state, '', '/#gold-connect')
+  if (new URLSearchParams(location.search).get('connect') === 'gold' ||
+      (host.hidden && location.hash === '#gold-connect')) {
+    history.replaceState(history.state, '', host.hidden ? '/#pricing' : '/#gold-connect')
+    if (host.hidden) document.querySelector('#pricing')?.scrollIntoView()
+  }
 
   function disconnected() {
     ++version
@@ -78,22 +83,31 @@ export function setupGoldRecipient() {
     const userId = value => { try { return JSON.parse(value)?.user?.id } catch { return null } }
     if (userId(event.newValue) && userId(event.newValue) === userId(event.oldValue)) return
     disconnected()
-    if (event.newValue) check()
+    if (!host.hidden && event.newValue) check()
   })
   window.addEventListener('pageshow', event => {
     if (event.persisted) {
       disconnected()
-      check()
+      if (!host.hidden) check()
     }
   })
-  check()
+  if (!host.hidden) check()
   return {
     get current() { return account },
     async prepare() {
-      const result = await check()
-      if (!result && !button.disabled) {
-        host.scrollIntoView({ block: 'center' })
-        button.focus({ preventScroll: true })
+      const pending = check()
+      const run = version
+      const result = await pending
+      if (!result && !button.disabled && (run === version || guest)) {
+        const target = host.hidden ? document.querySelector('#purchase-status') : button
+        if (host.hidden) {
+          target.textContent = guest
+            ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+            : status.textContent + '. ' + description.textContent
+          target.hidden = false
+        }
+        target.scrollIntoView({ block: 'center' })
+        target.focus({ preventScroll: true })
       }
       return result
     }
