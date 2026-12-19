@@ -138,34 +138,25 @@ h2{font-size:21px}
   .field[aria-pressed=true] b{padding:3px}
 }
 
-/* The original Gold tab shares the standalone artwork inside a shadow root. */
+/* The original Gold tab shares the standalone fields inside a shadow root. */
 :host {
   --muted:#70685a; --ink:#211d17; --hair:#eae6dd; --gold:#ffc32a; --green:#207451;
   display:block; width:min(100%,468px); margin:0 auto 32px; scroll-margin-top:88px;
   color:var(--ink); font:500 16px/1.4 'ShopRound',system-ui,sans-serif; text-align:left;
 }
-:host .modes {display:flex; padding:5px; gap:4px; background:#f6edd9; border-radius:18px; margin:18px 18px 0}
-:host .modes button {flex:1; padding:10px 4px; font-size:14px; font-weight:750; border-radius:14px}
-:host .modes [aria-pressed=true] {background:white; box-shadow:0 2px 6px #60400018}
-:host .art {height:112px;margin:8px 0}
-:host .tile {width:68px;height:68px}
-:host #live-connect {padding:0 24px 24px}
-:host h3 {font:inherit;font-weight:850;font-size:28px;text-align:center;letter-spacing:-.8px;margin:0}
-:host label {display:block}
-:host input {font:inherit;font-size:16px;color:var(--ink);min-width:0}
-:host .mainbtn {margin-top:16px}
-:host #gold-notice:not(:empty) {color:#943225;margin-top:12px;text-align:center;font-size:14px}
-:host #connected strong {overflow-wrap:anywhere;min-width:0}
-:host #demo-controls {position:relative}
-:host #back {position:absolute;top:63px;left:12px;z-index:1}
-:host #steps {padding:18px 15px 0;gap:4px}
-:host #steps li {font-size:13px;gap:4px}
-:host-context(.shop-night) article {background:radial-gradient(ellipse at top,#473813,#282119 62%);border-color:#62523e;color:#fff6dd;--ink:#fff6dd;--muted:#ddcfba}
-:host-context(.shop-night) :is(.modes,.field,.row,.code-fill,.digits) {color:#211d17;--ink:#211d17;--muted:#746f65}
-:host-context(.shop-night) #gold-notice:not(:empty) {color:#ffd491}
-@media(max-width:380px){
-  :host .modes {margin:12px 10px 0}
-  :host .modes button {font-size:13px}
-  :host #live-connect,:host #screen {padding:0 14px 18px}
-  :host #steps li {font-size:11px}
+:host #screen {padding:24px clamp(15px, 5vw, 26px)}
+:host .demo {
+  display:table; margin:0 auto 12px; color:#77530a; background:#ffedb2; border:0;
+  font-size:13px; letter-spacing:.15px; padding:5px 12px;
 }
+:host h3 {font:inherit;font-weight:850;font-size:28px;text-align:center;letter-spacing:-.8px;margin:0}
+:host .desc {margin-bottom:18px}
+:host #gold-notice {
+  font-size:14px; line-height:1.4; color:var(--muted); text-align:center;
+  padding-top:14px; margin:20px auto 0; border-top:1px solid var(--hair); text-wrap:balance;
+}
+:host-context(.shop-night) article {
+  background:radial-gradient(ellipse at top,#473813,#282119 62%);
+  border-color:#62523e; color:#fff6dd; --muted:#ddcfba; --hair:#62523e;
+}
+:host-context(.shop-night) .field {color:#211d17}

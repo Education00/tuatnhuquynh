@@ -484,12 +484,29 @@ with sync_playwright() as pw:
         page.locator("#shop-toggle").click()
         page.keyboard.press("Escape")
         gold_api = "create-locket-gold-order"
+        page.evaluate("sessionStorage.setItem('ha-gold-return','old')")
+        go("?resume=gold-1#pricing")
+        expect(page.locator('#gold-connect .demo')).to_be_visible()
+        assert not page.evaluate("sessionStorage.getItem('ha-gold-return')")
+        page.locator('#gold-connect [data-do=email]').click()
+        page.locator('#gold-connect [data-do=password]').click()
+        for plan in ['1','2','3','6','12']:
+            page.locator('[data-gold-plan="gold-'+plan+'"]').click()
+            expect(page.locator('#gold-upgrade-dialog')).to_be_hidden()
+            expect(page.locator('#gold-connect [data-do=email]')).to_be_focused()
+        assert (gold_api,'begin') not in requests
+        # Exercise the existing checkout module in isolation with a fixture recipient.
+        def fixture_recipient(route):
+            route.fulfill(content_type='text/javascript',body="""
+                export function setupGoldRecipient() {
+                  return { prepare: () => true, clearReturn: () => {}, link: 'https://locket.camera/referrals/fixture' }
+                }
+            """)
+        page.route("**/payment/gold-recipient.js*",fixture_recipient)
+        go("")
         count_quotes = lambda: requests.count((gold_api, "quote"))
         before = count_quotes()
         page.locator('[data-gold-plan="gold-1"]').click()
-        expect(page.locator('#gold-upgrade-dialog')).to_be_hidden()
-        page.fill('#gold-invite','https://locket.camera/referrals/fixture')
-        page.locator('#live-connect .mainbtn').click()
         price = page.locator("#gold-upgrade-price")
         confirm = page.locator("#gold-checkout-start")
         expect(price).to_contain_text("9.000")
@@ -694,9 +711,6 @@ with sync_playwright() as pw:
         gold.update(amount=0,discountAmount=10000,method="free",promo="FREE100")
         go("")
         page.locator('[data-gold-plan="gold-1"]').click()
-        expect(page.locator('#gold-upgrade-dialog')).to_be_hidden()
-        page.fill('#gold-invite','https://locket.camera/referrals/fixture')
-        page.locator('#live-connect .mainbtn').click()
         page.fill("#gold-promo-code", "FREE100")
         page.locator("#gold-promo-check").click()
         page.get_by_text("Xác nhận đơn 0đ",exact=True).click()
@@ -706,13 +720,11 @@ with sync_playwright() as pw:
         gold.update(promo=None)
         page.goto("https://payment.huuanh.shop/gold-payment.html?plan=gold-1")
         page.wait_for_url("https://www.huuanh.shop/#pricing")
-        expect(page.locator("#gold-upgrade-dialog")).to_be_hidden()
-        page.fill('#gold-invite','https://locket.camera/referrals/fixture')
-        page.locator('#live-connect .mainbtn').click()
         expect(page.locator("#gold-upgrade-dialog")).to_be_visible()
         page.get_by_text("Xác nhận đơn 0đ",exact=True).click()
         expect(page.get_by_text("Đã xác nhận đơn 0đ")).to_be_visible()
-        print("100% Gold and Mod checkout OK")
+        page.unroute("**/payment/gold-recipient.js*",fixture_recipient)
+        print("Gold sample gate, isolated Gold checkout and Mod checkout OK")
         def check_auth_step(step):
             expect(page.locator('body')).to_have_attribute('data-account-stage',step)
             expect(page.locator('[data-pane="'+step+'"]')).to_be_visible()

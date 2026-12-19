@@ -50,6 +50,20 @@ function field(key) {
       <b>${chosen ? icon('check') : 'Điền mẫu'}</b>
     </button>`
 }
+// The storefront only displays the two fixed examples, never a login form.
+if (root !== document) {
+  const box = q('#sample-fields')
+  const draw = () => { box.innerHTML = field('email') + field('password') }
+  draw()
+  box.addEventListener('click', event => {
+    const key = event.target.closest('button')?.dataset.do
+    if (key !== 'email' && key !== 'password') return
+    values[key] = !values[key]
+    draw()
+    q('[data-do="' + key + '"]').focus({ preventScroll: true })
+  })
+  return
+}
 function render(enter=true) {
   clearInterval(timer)
   const idx = ['login','phone','otp','done'].indexOf(step)
@@ -80,11 +94,6 @@ function render(enter=true) {
       '<div class="row">'+avatar(0)+'<span><strong>Minh Anh</strong><small>@minhanh.demo</small></span><span class="tail">'+icon('check')+'</span></div>'+
       '<button class="mainbtn" data-do="restart">Thử lại từ đầu</button><a class="subbtn" href="/#pricing">Về bảng giá</a>'
   }
-  if (root !== document && step === 'done') {
-    const back = q('a.subbtn')
-    back.textContent = 'Kết nối để mua gói'
-    back.onclick = event => { event.preventDefault(); q('#real-mode').click() }
-  }
   if(enter){
     for(const el of [view,graphic]){
       el.classList.remove('enter')
@@ -92,8 +101,7 @@ function render(enter=true) {
       el.classList.add('enter')
     }
     q('h1').focus({preventScroll:true})
-    if (root === document) window.scrollTo(0,0)
-    else root.host.scrollIntoView({block:'center'})
+    window.scrollTo(0,0)
   }
 }
 function tick(){
@@ -129,6 +137,5 @@ view.addEventListener('click',e=>{
   else if(key==='restart')restart()
 })
 render(false)
-return () => { clearInterval(timer); step = 'login'; for (const key of Object.keys(values)) values[key] = false; render(false) }
 }
 if (document.querySelector('#screen') && document.querySelector('#graphic')) setupDemo()

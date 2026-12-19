@@ -51,7 +51,7 @@
     <link href="/assets/css/storefront.css?v=vipwallet1" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/css/checkout.css?v=goldconnect2" />
     <script type="module" src="/assets/js/navigation.js?v=menu2"></script>
-    <script type="module" src="/assets/js/storefront.js?v=goldconnect2"></script>
+    <script type="module" src="/assets/js/storefront.js?v=goldsample3"></script>
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
     <link rel="stylesheet" href="/assets/css/hero-season.css?v=brand1" />
     <script defer src="/assets/js/hero-season.js"></script>
@@ -669,44 +669,17 @@
                 </div>
               </div>
               <section id="original-plan" class="official-tiers" aria-labelledby="official-gold-title">
-                <section id="gold-connect" aria-label="Kết nối tài khoản Locket" tabindex="-1">
+                <section id="gold-connect" aria-label="Kết nối Locket · Bản mô phỏng" tabindex="-1">
                   <template id="gold-inline">
-                    <link rel="stylesheet" href="/ket-noi-gold/gold.css?v=inline1" />
+                    <link rel="stylesheet" href="/ket-noi-gold/gold.css?v=sample3" />
                     <article>
-                      <div class="modes">
-                        <button type="button" id="real-mode" aria-pressed="true">Kết nối tài khoản</button>
-                        <button type="button" id="demo-mode" aria-pressed="false">Bản mô phỏng</button>
-                      </div>
-                      <div id="demo-controls" hidden>
-                        <button class="round" id="back" aria-label="Quay lại" hidden>←</button>
-                        <ol id="steps" aria-label="Tiến trình mô phỏng"></ol>
-                      </div>
-                      <div class="art" aria-hidden="true">
-                        <svg class="orbit" viewBox="0 0 330 126" fill="none">
-                          <ellipse cx="165" cy="66" rx="140" ry="36" stroke="#ebc261" stroke-width="1.2" stroke-dasharray="3 6" transform="rotate(-9 165 66)"/>
-                          <path fill="#ffbc13" d="M55 12Q56 26 68 27Q56 28 55 42Q54 28 42 27Q54 26 55 12M272 75Q273 90 286 91Q273 92 272 107Q271 92 258 91Q271 90 272 75"/>
-                          <path fill="#eda62b" d="M77 34Q78 40 84 41Q78 42 77 48Q76 42 70 41Q76 40 77 34M252 7Q253 15 260 16Q253 17 252 25Q251 17 244 16Q251 15 252 7"/>
-                          <circle cx="65" cy="98" r="3" fill="#ffcd42"/><circle cx="298" cy="59" r="3.5" fill="#ffe093"/>
-                        </svg>
-                        <div id="graphic"></div>
-                      </div>
-                      <div id="screen" hidden></div>
-                      <section id="live-connect">
+                      <div id="screen">
+                        <span class="demo">Bản mô phỏng</span>
                         <h3>Kết nối Locket</h3>
-                        <p class="desc">Dán liên kết mời từ tài khoản Locket nhận Gold gốc.</p>
-                        <form novalidate>
-                          <label class="label" for="gold-invite">Liên kết mời Locket</label>
-                          <input id="gold-invite" class="field" type="url" autocomplete="off" spellcheck="false"
-                            autocapitalize="none" maxlength="500" placeholder="https://locket.camera/referrals/…"
-                            required aria-describedby="gold-notice" />
-                          <button class="mainbtn" type="submit">Kết nối tài khoản</button>
-                        </form>
-                        <div id="connected" hidden>
-                          <div class="row"><strong></strong><span class="tail" aria-hidden="true">✓</span></div>
-                          <button class="subbtn" type="button">Đổi tài khoản</button>
-                        </div>
-                        <p id="gold-notice" role="status"></p>
-                      </section>
+                        <p class="desc">Chạm vào từng ô để thử với dữ liệu mẫu.</p>
+                        <div id="sample-fields"></div>
+                        <p id="gold-notice" role="status">Gold gốc chưa hỗ trợ đăng nhập và thanh toán tại đây.</p>
+                      </div>
                     </article>
                   </template>
                 </section>
@@ -761,7 +734,7 @@
                       <li>Không cần cài DNS</li>
                     </ul>
                     <button type="button" class="btn btn-block official-upgrade-btn" data-gold-plan="gold-1">
-                      Chọn gói
+                      Xem bản mẫu
                     </button>
                   </article>
                   <article class="plan official-tier" aria-label="Gói 2 tháng">
@@ -806,7 +779,7 @@
                       <li>Không cần cài DNS</li>
                     </ul>
                     <button type="button" class="btn btn-block official-upgrade-btn" data-gold-plan="gold-2">
-                      Chọn gói
+                      Xem bản mẫu
                     </button>
                   </article>
                   <article class="plan official-tier" aria-label="Gói 3 tháng">
@@ -851,7 +824,7 @@
                       <li>Không cần cài DNS</li>
                     </ul>
                     <button type="button" class="btn btn-block official-upgrade-btn" data-gold-plan="gold-3">
-                      Chọn gói
+                      Xem bản mẫu
                     </button>
                   </article>
                   <article class="plan official-tier" aria-label="Gói 6 tháng">
@@ -896,7 +869,7 @@
                       <li>Không cần cài DNS</li>
                     </ul>
                     <button type="button" class="btn btn-block official-upgrade-btn" data-gold-plan="gold-6">
-                      Chọn gói
+                      Xem bản mẫu
                     </button>
                   </article>
                   <article class="plan official-tier hot" aria-label="Gói 12 tháng">
@@ -943,7 +916,7 @@
                       <li>Không cần cài DNS</li>
                     </ul>
                     <button type="button" class="btn btn-block official-upgrade-btn" data-gold-plan="gold-12">
-                      Chọn gói
+                      Xem bản mẫu
                     </button>
                   </article>
                 </div>
