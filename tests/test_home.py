@@ -19,6 +19,7 @@ gold_requests = []
 connection = {"connectionId":"a1234567-1234-4567-8123-0123456789ab", "username":"fixture"}
 approved = False
 redirect_www = False
+reopen_products = False
 user = {"id": "fixture", "email": "fixture@example.invalid", "app_metadata": {"provider": "google"}}
 
 
@@ -37,6 +38,9 @@ def route(r):
         assert f.resolve().is_relative_to(Path.cwd()) and f.is_file(), f
         csp = next((h["value"] for group in config["headers"] if group["source"] == u.path
                     for h in group["headers"] if h["key"] == "Content-Security-Policy"), "")
+        if f == Path("index.html") and reopen_products:
+            return r.fulfill(body=f.read_text().replace(" data-mod-only", ""), content_type="text/html",
+                             headers={"Content-Security-Policy": csp})
         return r.fulfill(path=f, content_type=mimetypes.guess_type(f)[0], headers={"Content-Security-Policy": csp})
     assert u.hostname == "kvhqzctzfaukormgtbov.supabase.co", u.hostname
     if u.path.endswith("/authorize"):
@@ -318,6 +322,7 @@ with sync_playwright() as pw:
     assert oauth[-2:] == ["redirect", "exchange"]
 
     # A plan-first guest must resume on the same apex tab after the www PKCE callback.
+    reopen_products = True
     p.evaluate("localStorage.removeItem('huuanh-shop-session')")
     p.goto('https://huuanh.shop/#pricing')
     expect(connect).to_be_hidden()

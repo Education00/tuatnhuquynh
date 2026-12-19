@@ -49,6 +49,7 @@ restore_by_account = False
 connection = {"connectionId":"a1234567-1234-4567-8123-0123456789ab", "username":"fixture"}
 linked = False
 gold_activations = []
+mod_only = True
 
 
 def check_gold_begin(request):
@@ -77,6 +78,11 @@ def fulfill(r):
         if path.is_dir():
             path = path / "index.html"
         if path.is_file() and path.resolve().is_relative_to(Path.cwd()):
+            if path == Path("index.html"):
+                html = path.read_text().replace(" data-mod-only", "")
+                if mod_only:
+                    html = html.replace("<main>", "<main data-mod-only>")
+                return r.fulfill(body=html, content_type="text/html")
             return r.fulfill(
                 path=path, content_type=mimetypes.guess_type(path)[0] or "application/octet-stream"
             )
@@ -386,6 +392,23 @@ with sync_playwright() as pw:
         page.locator("#wallet-form button").click()
         page.wait_for_url("https://pay.payos.vn/web/test")
         print("wallet, error handling and top-up OK")
+        for link in ("?buy=gold-3", "?resume=gold-1"):
+            go(link)
+            expect(page.locator("#original-plan")).to_be_visible()
+            expect(page.locator("[data-gold-plan]:disabled")).to_have_text(["Đang bảo trì"] * 5)
+            expect(page.locator("#gold-upgrade-dialog")).to_be_hidden()
+        expect(page.locator(".vip-card button:disabled")).to_have_text(["Đang bảo trì"] * 12)
+        expect(page.locator(".vip-shop:disabled")).to_have_text("Gian hàng số · Đang bảo trì")
+        expect(page.locator("#mod-plans button:enabled")).to_have_count(6)
+        assert ("ziokatz", "gold_account") not in requests and ("create-locket-gold-order", "begin") not in requests
+        activation["vip_request"] = token
+        go("?zio=" + token)
+        expect(page.locator(".zio-result")).to_contain_text("#322")
+        print("Mod-only sales, disabled Gold/VIP/shop, deep links and existing receipts OK")
+
+        # Keep checking all checkout paths with the storefront reopened.
+        mod_only = False
+        requests.clear()
         go("")
         expect(page.locator(".vip-card")).to_have_count(12)
         expect(page.locator("#zio-product")).to_have_count(0)

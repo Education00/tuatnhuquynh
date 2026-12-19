@@ -972,3 +972,16 @@
 }
 .shop-night { --price-placeholder: #fff7e033; }
 .price[data-price-pending] { min-block-size: 1.2em; }
+
+#pricing #original-plan .official-tier button[data-gold-plan]:disabled,
+#additional-products .vip-bottom button:disabled,
+#additional-products .vip-shop:disabled {
+  cursor: not-allowed;
+  background: var(--night-field, #f0f2f5);
+  border: 1px solid var(--night-border, #dce1e7);
+  color: var(--night-muted, #495568);
+  box-shadow: none;
+  transform: none;
+  opacity: 1;
+  padding-inline: 12px;
+}

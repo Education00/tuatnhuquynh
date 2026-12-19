@@ -8,6 +8,16 @@ import { lastLookupProfile } from './locket-lookup.js?v=upgrade1'
 
 const one = (selector) => document.querySelector(selector)
 const all = (selector) => [...document.querySelectorAll(selector)]
+// Remove data-mod-only from <main> to reopen the other products.
+if (one('main[data-mod-only]')) {
+  for (const button of all('[data-gold-plan], .vip-bottom button, .vip-shop')) {
+    button.disabled = true
+    button.textContent = button.matches('.vip-shop') ? 'Gian hàng số · Đang bảo trì' : 'Đang bảo trì'
+    button.removeAttribute('aria-haspopup')
+    button.removeAttribute('aria-controls')
+  }
+}
+
 const modTab = one('[aria-controls="mod-plans"]')
 async function refreshModPrices() {
   const prices = await modCatalog()
@@ -256,6 +266,8 @@ goldUpgrade?.addEventListener('click', (event) => {
   if (event.target === goldUpgrade) goldUpgrade.close()
 })
 async function choosePlan(button, returning = false) {
+  // Direct buy and login return links also enter here without clicking a button.
+  if (button.disabled) return
   const card = button.closest('.plan')
   const gold = button.dataset.goldPlan
   const product = gold || card.querySelector('.pname').dataset.plan
