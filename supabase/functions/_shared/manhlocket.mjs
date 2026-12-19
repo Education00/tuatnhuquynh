@@ -106,12 +106,24 @@ export async function trialHandles(key, trials, send = fetch) {
   return Object.fromEntries([...handles].filter(([, handle]) => handle))
 }
 
+// Some paid responses and the CTV ledger use amount_vnd instead of cost_vnd.
+function charge(data) {
+  const cost = integer(data.cost_vnd ?? data.amount_vnd)
+  return data.amount_vnd != null && cost !== integer(data.amount_vnd) ? null : cost
+}
+
+// The monthly CTV tariff can also settle at 5,000 VND. Avoid treating
+// an arbitrary lower charge as evidence of a successful activation.
+function validPaidCharge(cost, plan) {
+  return cost === plan.cost || (plan.months === 1 && cost === 5000)
+}
+
 export async function historyMod(key, limit = 50, send = fetch) {
   return (await historyRows(key, limit, send)).map(row => ({
     username: typeof row.username === 'string' && /^@?[a-z0-9_.-]{1,64}$/i.test(row.username) ? row.username : null,
     plan: typeof row.package_name === 'string' ? row.package_name.slice(0, 100) : null,
-    cost: integer(row.cost_vnd), status: typeof row.status === 'string' ? row.status.slice(0, 40) : null,
-    created: typeof row.created_at === 'string' ? row.created_at.slice(0, 40) : null
+    cost: charge(row), status: typeof row.status === 'string' ? row.status.slice(0, 40) : null,
+    created: typeof (row.activated_at ?? row.created_at) === 'string' ? (row.activated_at ?? row.created_at).slice(0, 40) : null
   }))
 }
 
@@ -127,9 +139,13 @@ export async function issueMod(profile, planId, key, send = fetch, note = '') {
   }
   if (note) body.note = note.slice(0, 120)
   const data = await request(trial ? 'trial' : 'activate', key, body, send)
+  const cost = charge(data)
   if (data.success !== true || data.is_trial !== trial || typeof data.username !== 'string' ||
       normalizeTarget(data.username).toLowerCase() !== target.toLowerCase() || data.uid !== profile.uid ||
-      integer(data.cost_vnd) !== (trial ? 0 : plan.cost)) throw Error('unexpected_activation')
+      (trial ? cost !== 0 : !validPaidCharge(cost, plan)) ||
+      (!trial && data.months != null && plan.months && integer(data.months) !== plan.months) ||
+      (!trial && data.is_lifetime != null && data.is_lifetime !== (plan.package === 'lifetime')))
+    throw Error('unexpected_activation')
   return dnsLinks(data, key)
 }
 
@@ -151,5 +167,33 @@ export async function recoverMod(profile, key, send = fetch, latestEnd = Infinit
   if (data.uid !== profile.uid || data.has_gold !== true || !(Date.parse(data.expires_at) > Date.now()))
     throw Error('inactive_profile')
   if (Date.parse(data.expires_at) > latestEnd) throw Error('trial_mismatch')
+  return dnsLinks(data, key)
+}
+
+// Only restore a missing receipt for the same activation. A current Gold
+// subscription on its own does not identify which purchase funded it.
+export async function paidModLinks(order, key, send = fetch) {
+  const plan = modPlans.get(order.plan)
+  const start = Date.parse(order.mod_started_at)
+  if (!plan?.months || !Number.isSafeInteger(order.order_code) || !Number.isFinite(start))
+    throw Error('invalid_order')
+  const matches = (await historyRows(key, 50, send)).filter(r => r.note === 'Don #' + order.order_code)
+  if (matches.length !== 1) throw Error('ambiguous_history')
+  const row = matches[0]
+  const target = normalizeTarget(order.locket_handle)
+  const at = Date.parse(row.activated_at)
+  const expires = Date.parse(row.expires_at)
+  const cost = charge(row)
+  if (row.uid !== order.mod_uid || typeof row.username !== 'string' ||
+      normalizeTarget(row.username).toLowerCase() !== target.toLowerCase() ||
+      row.is_trial === true || row.is_lifetime !== false || integer(row.months) !== plan.months ||
+      !validPaidCharge(cost, plan) || !Number.isFinite(at) || Math.abs(at - start) > 60000 ||
+      !(expires > Date.now()) || row.success === false ||
+      (row.status != null && !['active','success','completed'].includes(row.status)))
+    throw Error('history_mismatch')
+  const data = await request('lookup', key, { target }, send)
+  if (data.uid !== order.mod_uid || data.has_gold !== true ||
+      (data.username != null && normalizeTarget(data.username).toLowerCase() !== target.toLowerCase()) ||
+      Date.parse(data.expires_at) !== expires) throw Error('profile_mismatch')
   return dnsLinks(data, key)
 }

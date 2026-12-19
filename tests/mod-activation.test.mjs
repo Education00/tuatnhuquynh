@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activateMod, checkModOrder, fulfillMod, modFunded, trialMod } from '../supabase/functions/_shared/mod-activation.mjs'
+import { activateMod, checkModOrder, fulfillMod, modFunded, recoverPaidMod, trialMod } from '../supabase/functions/_shared/mod-activation.mjs'
 import { trialHandles, historyMod, lookupMod, issueMod, modPlans } from '../supabase/functions/_shared/manhlocket.mjs'
 import { paymentPlans } from '../assets/js/payment/mod-plans.js'
 
@@ -13,6 +13,102 @@ const result = {
   dns_install_url: 'https://manhlocket.click.invalid/x'
 }
 const links = { dns_guide_url: result.dns_guide_url }
+
+test('paid monthly Mod accepts the quoted or discounted provider charge and requires a valid paid receipt', async () => {
+  const receipt = { ...result }
+  delete receipt.cost_vnd
+  const issue = charge => issueMod(profile, 'month', 'key', async () => Response.json({ ...receipt, ...charge }))
+  for (const charge of [{ cost_vnd: 6000 }, { cost_vnd: 5000 }, { amount_vnd: 5000 }])
+    assert.deepEqual(await issue(charge), links)
+  for (const charge of [
+    {}, { cost_vnd: 0 }, { amount_vnd: 0 }, { cost_vnd: -1 }, { cost_vnd: 5000.5 },
+    { cost_vnd: 6001 }, { cost_vnd: 1 }, { amount_vnd: 7000 }, { amount_vnd: 'unknown' }, { cost_vnd: 5000, amount_vnd: 6000 },
+    { cost_vnd: 5000, is_trial: true }, { amount_vnd: 5000, uid: 'another' },
+    { cost_vnd: 5000, months: 3 }, { cost_vnd: 5000, is_lifetime: true }
+  ]) await assert.rejects(issue(charge))
+})
+
+function paidRecovery(mod_state = 'review') {
+  const started = Date.now() - 120000
+  const expires = new Date(started + 30 * 86400000).toISOString()
+  const paid = {
+    ...order, plan: 'month', amount: 8500, discount_amount: 1500, plan_discount_percent: 15,
+    paid_at: new Date(started - 1000).toISOString(), mod_started_at: new Date(started).toISOString(),
+    mod_state, mod_links: null
+  }
+  const row = {
+    note: 'Don #' + paid.order_code, uid: paid.mod_uid, username: paid.locket_handle, months: 1,
+    amount_vnd: 5000, is_trial: false, is_lifetime: false,
+    activated_at: new Date(started + 59000).toISOString(), expires_at: expires, vip_token: 'history-secret'
+  }
+  const active = {
+    ...profile, has_gold: true, expires_at: expires, ...links, vip_token: 'lookup-secret',
+    dns_install_url: 'https://manhlocket.click.invalid/private'
+  }
+  const calls = []
+  const run = (history, lookup = active) => recoverPaidMod(paid, 'key', async (url, init) => {
+    const path = url.replace('https://manhlocket.click/api/v1/ctv/', '')
+    calls.push(init.method + ' ' + path)
+    assert.equal(init.headers['X-API-Key'], 'key')
+    if (path === 'history?limit=50') return Response.json({ history })
+    assert.equal(path, 'lookup')
+    assert.deepEqual(JSON.parse(init.body), { target: '@tester' })
+    return Response.json(lookup)
+  })
+  return { started, paid, row, active, calls, run }
+}
+
+test('unpaid, unclaimed and already delivered Mod orders cannot request receipt recovery', async () => {
+  const { paid } = paidRecovery()
+  for (const patch of [
+    { paid_at: null }, { amount: 8000 }, { mod_state: 'queued' }, { mod_state: 'ready' },
+    { mod_started_at: null }, { mod_links: links }
+  ]) {
+    let calls = 0
+    await assert.rejects(recoverPaidMod({ ...paid, ...patch }, 'key', async () => { calls++ }), /invalid_/)
+    assert.equal(calls, 0)
+  }
+})
+
+test('paid Mod recovery verifies one activation and returns only the matching DNS links without buying again', async () => {
+  for (const [state, amount_vnd] of [['review', 5000], ['sending', 6000]]) {
+    const { row, calls, run } = paidRecovery(state)
+    const history = [{ ...row, note: 'Don #420' }, { ...row, amount_vnd }]
+    assert.deepEqual(await run(history), links)
+    assert.deepEqual(calls, ['GET history?limit=50', 'POST lookup'])
+  }
+})
+
+test('paid Mod recovery refuses ambiguous or mismatched history before requesting any private links', async () => {
+  const { started, row, calls, run } = paidRecovery()
+  const patches = [
+    { note: 'Don #420' }, { uid: 'another' }, { username: 'another' }, { months: 3 },
+    { is_lifetime: true }, { is_trial: true }, { status: 'failed' }, { success: false },
+    { amount_vnd: 0 }, { amount_vnd: 6001 }, { amount_vnd: null }, { cost_vnd: 5500 },
+    { expires_at: new Date(started).toISOString() },
+    { activated_at: 'invalid' }, { activated_at: new Date(started - 61000).toISOString() },
+    { activated_at: new Date(started + 61000).toISOString() }
+  ]
+  for (const history of [[], [row, { ...row }], ...patches.map(patch => [{ ...row, ...patch }])]) {
+    calls.length = 0
+    await assert.rejects(run(history))
+    assert.deepEqual(calls, ['GET history?limit=50'])
+  }
+})
+
+test('paid Mod recovery refuses a different account, inactive membership or mismatched expiry after lookup', async () => {
+  const { row, active, calls, run } = paidRecovery()
+  for (const patch of [
+    { uid: 'another' }, { username: 'another' }, { has_gold: false }, { expires_at: null },
+    { expires_at: new Date(Date.parse(row.expires_at) + 3600000).toISOString() },
+    { expires_at: new Date(Date.parse(row.expires_at) - 3600000).toISOString() },
+    { dns_guide_url: null }
+  ]) {
+    calls.length = 0
+    await assert.rejects(run([row], { ...active, ...patch }))
+    assert.deepEqual(calls, ['GET history?limit=50', 'POST lookup'])
+  }
+})
 
 test('Mod checkout prices, UID and paid packages agree', async () => {
   for (const [plan, terms] of modPlans) {
@@ -68,6 +164,10 @@ test('sanitized lookup and history', async () => {
     return Response.json({ history:[result] })
   })
   assert.equal(h[0].cost, 59000)
+  const activated_at = '2026-12-19T10:32:06Z'
+  const ledger = await historyMod('key', 50, async () => Response.json({history:[{amount_vnd:5000,activated_at}]}))
+  assert.equal(ledger[0].created, activated_at)
+  assert.equal(ledger[0].cost, 5000)
   assert.ok(!JSON.stringify(h).includes('private'))
   await assert.rejects(historyMod('key', 201), /invalid_limit/)
 })
@@ -196,17 +296,18 @@ test('Concurrent receipt, webhook and scheduler claim once even on lost response
         then(resolve) { resolve(this.maybeSingle()) }
       }
     } }
-    let calls = 0
-    const run = () => fulfillMod(db, 42, 'key', async url => {
+    const actions = []
+    const run = () => fulfillMod(db, 42, 'key', async (url, init) => {
       if (url.endsWith('/me')) return Response.json({balance: 59000})
       if (url.endsWith('/lookup')) return Response.json(profile)
-      calls++
+      actions.push(init.method + ' ' + url.split('/').pop())
+      if (url.endsWith('/history?limit=50')) return Response.json({ history: [] })
       if (lost) throw Error('timeout')
       return Response.json(result)
     })
     await Promise.all([run(), run(), run()])
     await run()
-    assert.equal(calls, 1)
+    assert.deepEqual(actions, lost ? ['POST activate', 'GET history?limit=50'] : ['POST activate'])
     assert.equal(row.mod_state, lost ? 'review' : 'ready')
   }
 })

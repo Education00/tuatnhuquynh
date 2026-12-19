@@ -1,4 +1,4 @@
-import { accountMod, issueMod, lookupMod, modKey, modPlans, recoverMod } from './manhlocket.mjs'
+import { accountMod, issueMod, lookupMod, modKey, modPlans, paidModLinks, recoverMod } from './manhlocket.mjs'
 
 // Reserving an unpaid order requires a valid package, provider and Locket UID.
 export async function checkModOrder(plan, handle, key, send = fetch) {
@@ -14,7 +14,7 @@ export async function modFunded(plan, key, send = fetch) {
   return balance >= terms.cost
 }
 
-export async function activateMod(order, key, send = fetch) {
+function validatePaidMod(order) {
   if (!order.paid_at || !order.mod_uid || !/^[a-zA-Z0-9._-]{1,64}$/.test(order.locket_handle ?? ''))
     throw Error('invalid_order')
   const plan = modPlans.get(order.plan)
@@ -26,6 +26,16 @@ export async function activateMod(order, key, send = fetch) {
   if (!plan || !Number.isSafeInteger(discount) || discount < 0 ||
       Boolean(order.coupon_code || rate) !== (discount > 0) ||
       (order.amount !== 0 && order.amount < 2000) || order.amount !== plan.price - discount) throw Error('invalid_plan')
+}
+
+export async function recoverPaidMod(order, key, send = fetch) {
+  validatePaidMod(order)
+  if (!['sending', 'review'].includes(order.mod_state) || order.mod_links) throw Error('invalid_order')
+  return paidModLinks(order, key, send)
+}
+
+export async function activateMod(order, key, send = fetch) {
+  validatePaidMod(order)
   const profile = await lookupMod(order.locket_handle, key, send)
   if (profile.uid !== order.mod_uid) throw Error('target_changed')
   return issueMod(profile, order.plan, key, send, 'Don #' + order.order_code)
@@ -38,7 +48,7 @@ export async function fulfillMod(db, code, key = modKey(), send = fetch) {
   const orders = () => db.from('locket_orders')
   const claim = await orders().update({ mod_state: 'sending', mod_started_at: new Date().toISOString() })
     .eq('order_code', code).eq('mod_state', 'queued').not('paid_at', 'is', null)
-    .select('plan,locket_handle,paid_at,mod_uid,amount,discount_amount,coupon_code,plan_discount_percent,order_code').maybeSingle()
+    .select('plan,locket_handle,paid_at,mod_uid,amount,discount_amount,coupon_code,plan_discount_percent,order_code,mod_state,mod_started_at').maybeSingle()
   if (claim.error) throw claim.error
   if (!claim.data) return
   let links = null
@@ -46,7 +56,12 @@ export async function fulfillMod(db, code, key = modKey(), send = fetch) {
     // Check funding only for a claimed, paid order. Unfunded orders go to
     // manual review so a later poll cannot duplicate a support activation.
     if (await modFunded(claim.data.plan, key, send)) {
-      links = await activateMod(claim.data, key, send)
+      try {
+        links = await activateMod(claim.data, key, send)
+      } catch {
+        // Read-only fallback. Never send a second activation on a timeout.
+        links = await recoverPaidMod(claim.data, key, send)
+      }
     }
   } catch {
     // Owner checks CTV history before any manual intervention.
