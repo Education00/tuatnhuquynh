@@ -306,3 +306,48 @@ test('wallet and free orders use the retail snapshot for fulfillment, never payO
     assert.equal(calls, 1)
   }
 })
+
+test('queued supplier checks log only a fixed reason and never submit when blocked', async t => {
+  const log = t.mock.method(console, 'warn', () => {})
+  const row = { kind: 'dns', state: 'queued', paid_at: 'now', product: 'spotify', package: '1month',
+    amount: 25000, customer_input: 'private' }
+  const api = {
+    dnsPackages: async app => ({ app, packages: [{ id: '1month', priceVnd: 20000 }] }),
+    account: async () => ({ account: { balanceVnd: 0 } })
+  }
+  const check = async reason => {
+    assert.equal(await refresh(null, null, api, row), row)
+    assert.deepEqual(log.mock.calls.at(-1).arguments, ['zio_queue: ' + reason])
+  }
+  await check('insufficient_credit')
+  api.account = async () => ({ account: {} })
+  await check('invalid_balance')
+  api.dnsPackages = async () => ({ app: 'spotify', packages: [] })
+  await check('offer_unavailable')
+  api.account = async () => { throw Error('sensitive error') }
+  await check('supplier_read_failed')
+  assert.equal(log.mock.callCount(), 4)
+})
+
+test('recover one matching active DNS key after timeout without buying again', async () => {
+  const row = { id: 'x', kind: 'dns', state: 'queued', paid_at: 'now', product: 'spotify',
+    package: '1month', amount: 25000, order_code: 12 }
+  const dohUrl = 'https://dns.ziokatzhub.online/test'
+  const key = { name: 'HA12', status: 'active', packageId: '1month', targetApps: ['Spotify'], links: { dohUrl } }
+  let buys = 0
+  for (const keys of [[key], [key,key], [{ ...key, name: 'HA13' }], [{ ...key, status: 'expired' }]]) {
+    const db = storedOrder(row)
+    const api = {
+      dnsPackages: async app => ({ app, packages: [{ id: '1month', priceVnd: 20000 }] }),
+      account: async () => ({ account: { balanceVnd: 20000 } }),
+      dnsBuy: async () => { buys++; throw Error('timeout') },
+      dnsKeys: async () => ({ keys })
+    }
+    const result = await refresh(db, null, api, row)
+    const match = keys.length === 1 && keys[0] === key
+    assert.equal(result.state, match ? 'ready' : 'review')
+    assert.deepEqual(receipt(result).delivery, match ? { dohUrl } : null)
+    await refresh(db, null, api, result)
+  }
+  assert.equal(buys, 4)
+})

@@ -26,6 +26,7 @@ export function provider(key, request = fetch) {
     return result.data ?? result
   }
   return {
+    dnsKeys: () => call('/dns/keys'),
     account: () => call('/me'),
     products: () => call('/shop/products'),
     shopBuy: (productId, customerInput) =>
@@ -120,7 +121,7 @@ export function delivery(data, kind) {
   const key = data.key ?? data
   const result = {}
   for (const field of ['safariQuickInstall', 'dohUrl']) {
-    const value = key[field] ?? data[field]
+    const value = key.links?.[field] ?? data.links?.[field] ?? key[field] ?? data[field]
     if (typeof value !== 'string') continue
     const u = new URL(value)
     if (
