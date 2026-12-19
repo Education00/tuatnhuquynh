@@ -51,7 +51,7 @@
     <link href="/assets/css/storefront.css?v=vipwallet1" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/css/checkout.css?v=goldconnect2" />
     <script type="module" src="/assets/js/navigation.js?v=menu2"></script>
-    <script type="module" src="/assets/js/storefront.js?v=goldhidden1"></script>
+    <script type="module" src="/assets/js/storefront.js?v=modfirst1"></script>
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
     <link rel="stylesheet" href="/assets/css/hero-season.css?v=brand1" />
     <script defer src="/assets/js/hero-season.js"></script>
@@ -663,12 +663,12 @@
                 <h2>Chọn gói Locket</h2>
                 <p id="purchase-status" tabindex="-1" role="status" hidden></p>
                 <div class="product-switch" role="group" aria-label="Loại gói">
-                  <button type="button" aria-pressed="false" aria-controls="mod-plans">Locket Mod</button>
-                  <button type="button" aria-pressed="true" aria-controls="original-plan">
+                  <button type="button" aria-pressed="true" aria-controls="mod-plans">Locket Mod</button>
+                  <button type="button" aria-pressed="false" aria-controls="original-plan">
                     Locket Gold gốc</button>
                 </div>
               </div>
-              <section id="original-plan" class="official-tiers" aria-labelledby="official-gold-title">
+              <section id="original-plan" class="official-tiers" aria-labelledby="official-gold-title" hidden>
                 <section id="gold-connect" aria-label="Kết nối tài khoản Locket" hidden>
                   <template id="gold-inline">
                     <link rel="stylesheet" href="/ket-noi-gold/gold.css?v=linked1" />
@@ -949,7 +949,7 @@
                   </ul>
                 </div>
               </template>
-              <div class="plans" id="mod-plans" hidden>
+              <div class="plans" id="mod-plans">
                 <div class="plan">
                   <span class="badge"><span class="bl">Dùng thử</span><span class="bs">Dùng thử</span></span>
                   <div class="ptop">

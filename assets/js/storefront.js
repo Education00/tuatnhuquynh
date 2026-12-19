@@ -8,7 +8,8 @@ import { lastLookupProfile } from './locket-lookup.js?v=upgrade1'
 
 const one = (selector) => document.querySelector(selector)
 const all = (selector) => [...document.querySelectorAll(selector)]
-one('[aria-controls="mod-plans"]')?.addEventListener('click', async () => {
+const modTab = one('[aria-controls="mod-plans"]')
+async function refreshModPrices() {
   const prices = await modCatalog()
   for (const name of all('#mod-plans [data-plan]')) {
     const amount = prices.get(name.dataset.plan)
@@ -17,7 +18,9 @@ one('[aria-controls="mod-plans"]')?.addEventListener('click', async () => {
     price.textContent = goldCurrency(amount)
     price.setAttribute('aria-label', amount + ' đồng')
   }
-})
+}
+modTab?.addEventListener('click', refreshModPrices)
+if (modTab?.getAttribute('aria-pressed') === 'true') refreshModPrices()
 const modBundle = one('#mod-bundle-template')
 if (modBundle) {
   for (const features of all('#mod-plans .mod-features')) {
@@ -271,7 +274,7 @@ if (selected) {
   const gold = one('[data-gold-plan="' + selected + '"]')
   const button = gold || one('[data-plan="' + selected + '"]')?.closest('.plan').querySelector('button')
   if (button) {
-    if (!gold) one('[aria-controls="mod-plans"]').click()
+    one(gold ? '[aria-controls="original-plan"]' : '[aria-controls="mod-plans"]')?.click()
     button.closest('.plan').scrollIntoView({ block: 'center', inline: 'center' })
     choosePlan(button, Boolean(resume))
   }
