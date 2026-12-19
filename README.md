@@ -93,6 +93,15 @@ where mod_state = 'review'
 
 ## ZiokatzHub
 
+Khi đơn đã thanh toán vẫn ở trạng thái `queued`, lọc nhật ký hàm `ziokatz` theo `zio_queue:`. Các cảnh báo chỉ ghi lý do, không ghi mã đơn, số dư, dữ liệu khách hàng hoặc khóa. Nếu nhiều đơn đang chờ, không thể quy một cảnh báo cho một đơn cụ thể.
+
+| Cảnh báo | Cách kiểm tra |
+| --- | --- |
+| `insufficient_credit`, `credit_rejected` | Kiểm tra ví tài khoản mua hàng Zio. Sau khi đủ tiền, chờ lịch đối soát tự xử lý. |
+| `offer_unavailable` | Kiểm tra tồn kho, kỳ hạn và giá nhập so với giá niêm yết khi đặt đơn. |
+| `invalid_balance` | Kiểm tra định dạng số dư do API tài khoản trả về. |
+| `supplier_read_failed` | Kiểm tra kết nối, quyền API và phản hồi từ nhà cung cấp. |
+
 - Lưu hai secret trong Supabase. `ZIOKATZ_RETAIL_API_KEY` thuộc tài khoản member dùng để đọc giá gốc. `ZIOKATZ_API_KEY` thuộc tài khoản thực hiện mua hàng. Không đưa khóa vào Vercel frontend, URL hay log.
 - Triển khai cả `ziokatz` và `create-locket-gold-order` khi thay đổi `ziokatz/provider.mjs`. Giá DNS được tải lại khi tạo đơn. Nếu giá Gold thay đổi, cập nhật đồng thời giá trong hàm SQL, ràng buộc giá, checkout-core và giao diện, giữ khả năng đọc biên nhận cũ. Đơn mới sẽ bị chặn nếu báo giá Gold lệch giá member. Số dư CTV chỉ được kiểm tra sau khi khách đã trả tiền.
 - Đơn Gold mới được kích hoạt bằng link mời trong Tài khoản → Đơn hàng. Các đơn tạo trước migration giữ quy trình cũ. Đơn DNS dùng payOS và có thể xem lại tại Đơn hàng → Xem đơn ứng dụng và DNS.
