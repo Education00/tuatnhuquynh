@@ -10,11 +10,20 @@ const one = (selector) => document.querySelector(selector)
 const all = (selector) => [...document.querySelectorAll(selector)]
 // Remove data-mod-only from <main> to reopen the other products.
 if (one('main[data-mod-only]')) {
+  const zalo = one('.zalo-fab')
   for (const button of all('[data-gold-plan], .vip-bottom button, .vip-shop')) {
     button.disabled = true
-    button.textContent = button.matches('.vip-shop') ? 'Gian hàng số · Đang bảo trì' : 'Đang bảo trì'
-    button.removeAttribute('aria-haspopup')
-    button.removeAttribute('aria-controls')
+    button.hidden = true
+    const contact = document.createElement('a')
+    contact.className = 'maintenance-contact'
+    contact.href = zalo.href
+    contact.target = '_blank'
+    contact.rel = 'noopener noreferrer'
+    const action = document.createElement('span')
+    action.textContent = 'Lh zalo'
+    if (button.matches('.vip-shop')) contact.setAttribute('aria-description', 'Gian hàng số')
+    contact.append('đang bảo trì •', action, ' để mua trực tiếp với admin')
+    button.after(contact)
   }
 }
 

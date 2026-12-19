@@ -396,13 +396,15 @@ with sync_playwright() as pw:
         page.locator("#wallet-form button").click()
         page.wait_for_url("https://pay.payos.vn/web/test")
         print("wallet, error handling and top-up OK")
+        maintenance = "đang bảo trì •Lh zalo để mua trực tiếp với admin"
         for link in ("?buy=gold-3", "?resume=gold-1"):
             go(link)
             expect(page.locator("#original-plan")).to_be_visible()
-            expect(page.locator("[data-gold-plan]:disabled")).to_have_text(["Đang bảo trì"] * 5)
+            expect(page.locator("[data-gold-plan]:disabled + .maintenance-contact")).to_have_text([maintenance] * 5)
             expect(page.locator("#gold-upgrade-dialog")).to_be_hidden()
-        expect(page.locator(".vip-card button:disabled")).to_have_text(["Đang bảo trì"] * 12)
-        expect(page.locator(".vip-shop:disabled")).to_have_text("Gian hàng số · Đang bảo trì")
+        expect(page.locator(".vip-card button:disabled + .maintenance-contact")).to_have_text([maintenance] * 12)
+        expect(page.locator(".vip-shop:disabled + .maintenance-contact")).to_have_text(maintenance)
+        expect(page.locator('a.maintenance-contact[href="https://zalo.me/0369587039"]')).to_have_count(18)
         expect(page.locator("#mod-plans button:enabled")).to_have_count(6)
         assert ("ziokatz", "gold_account") not in requests and ("create-locket-gold-order", "begin") not in requests
         activation["vip_request"] = token
@@ -414,6 +416,7 @@ with sync_playwright() as pw:
         mod_only = False
         requests.clear()
         go("")
+        expect(page.locator(".maintenance-contact")).to_have_count(0)
         expect(page.locator(".vip-card")).to_have_count(12)
         expect(page.locator("#zio-product")).to_have_count(0)
         page.locator("#vip-50in1").scroll_into_view_if_needed()
