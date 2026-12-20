@@ -1,7 +1,7 @@
 import { setupGoldRecipient } from './payment/gold-recipient.js?v=goldhidden1'
 import { storefront } from './ziokatz.js?v=retailprices1'
-import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js?v=linked1'
-import { openModDialog, modCatalog } from './payment/mod-dialog.js?v=restoremod1'
+import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js?v=triallogin1'
+import { openModDialog, modCatalog } from './payment/mod-dialog.js?v=triallogin1'
 import { goldOrderApi } from './payment/gold-order-client.mjs?v=linked1'
 import { money as goldCurrency } from './format.js'
 import { lastLookupProfile } from './locket-lookup.js?v=upgrade1'
@@ -66,7 +66,7 @@ function showTrialPricing() {
 if (one('#mod-plans') && new URLSearchParams(location.search).get('plan') === 'trial') {
   showTrialPricing()
   // Keep standalone trial links working. The pricing shortcut only shows the card.
-  if (!location.hash) openModDialog('trial', '')
+  if (!location.hash) void choosePlan(one('#mod-plans [data-plan="trial"]').closest('.plan').querySelector('button'))
 }
 one('.shop-receive')?.addEventListener('click', event => {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -280,11 +280,8 @@ async function choosePlan(button, returning = false) {
   const card = button.closest('.plan')
   const gold = button.dataset.goldPlan
   const product = gold || card.querySelector('.pname').dataset.plan
-  if (product === 'trial') {
-    openModDialog(product, lastLookupProfile?.username, { profile: lastLookupProfile })
-    return
-  }
-  const handle = gold ? '' : returning ? takePurchaseTarget(product) : lastLookupProfile?.username
+  const target = returning && !gold ? takePurchaseTarget(product) : null
+  const handle = gold ? '' : target?.handle ?? lastLookupProfile?.username
   if (!await requireBuyer(product, handle, returning)) return
   one('#purchase-status').hidden = true
   if (gold) {
@@ -292,7 +289,7 @@ async function choosePlan(button, returning = false) {
     if (one('#original-plan').hidden) return
     openGoldUpgrade(card.getAttribute('aria-label'), gold, card.querySelector('.price').textContent.trim(), account)
   } else {
-    openModDialog(product, handle, { profile: lastLookupProfile })
+    openModDialog(product, handle, { profile: lastLookupProfile, receipt: target?.receipt })
   }
 }
 

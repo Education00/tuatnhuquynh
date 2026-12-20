@@ -9,11 +9,8 @@ export async function shopRequest(path, body) {
   const headers = { Authorization: 'Bearer ' + key, apikey: key, 'Content-Type': 'application/json' }
   const trial = body.action === 'trial' || body.action === 'trial_receipt'
   if (body.action === 'begin' || trial || (path === '/functions/v1/create-locket-order' && ['quote', 'wallet'].includes(body.action))) {
-    // An unavailable or expired login must not stop free guest checkout.
-    const { access } = await storeSession(true).catch(error => {
-      if (trial) return {}
-      throw error
-    })
+    const { access } = await storeSession(true)
+    if (trial && !access) throw Object.assign(new Error('session_expired'), { code: 'session_expired' })
     if (access) headers['X-Account-Token'] = access
   }
   return fetch(apiRoot + path, {

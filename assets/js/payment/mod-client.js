@@ -1,4 +1,4 @@
-import { shopRequest } from '../shop-api.js?v=modwallet1'
+import { shopRequest } from '../shop-api.js?v=triallogin1'
 
 export const paymentOrigin = ['www.huuanh.shop', 'huuanh.shop'].includes(location.hostname)
   ? 'https://payment.huuanh.shop' : location.origin
@@ -20,11 +20,11 @@ export async function orderApi(payload) {
   return data
 }
 
-export function trialSession(handle, direct) {
+export function trialSession(handle, direct, resumedReceipt) {
   const params = new URLSearchParams(direct ? location.hash.slice(1) : '')
-  const receipt = params.get('receipt')
+  const receipt = params.get('receipt') || resumedReceipt
   const validToken = value => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value ?? '')
-  if (receipt) {
+  if (params.has('receipt')) {
     params.delete('receipt')
     history.replaceState(null, '', location.pathname + location.search + '#' + params)
   }
@@ -64,6 +64,7 @@ export function trialSession(handle, direct) {
   }
   return {
     restoring,
+    receipt: restoring ? trialToken : undefined,
     watch(signal, restore) {
       window.addEventListener('storage', event => {
         if (event.key !== deviceKey) return

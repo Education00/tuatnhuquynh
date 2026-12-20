@@ -71,8 +71,8 @@ Deno.serve(async (req) => {
       if (typeof body.trialToken !== 'string' || !uuid.test(body.trialToken))
         return reply({ error: 'invalid_trial_token' }, 400)
       const db = shopDatabase()
-      // A stale optional login must never prevent a guest from using a private receipt.
-      const account = await buyerId(req, db).catch(() => null)
+      const account = await buyerId(req, db)
+      if (!account) return reply({ error: 'session_expired' }, 401)
       const result = await trialMod(db, body.trialToken, body.handle, providerKey(), fetch, action === 'trial_receipt', account)
       return reply(result, 'error' in result ? 409 : 200)
     }

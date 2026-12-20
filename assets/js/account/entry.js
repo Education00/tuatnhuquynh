@@ -1,4 +1,4 @@
-import { purchasePlan } from './purchase.js'
+import { purchasePlan } from './purchase.js?v=triallogin1'
 import { isStorefront } from './store-session.js'
 
 // Both storefront hosts serve accounts. Old bookmarks may
@@ -19,7 +19,7 @@ function destination() {
 }
 
 if (isStorefront()) {
-  import('./auth.js?v=linked1')
+  import('./auth.js?v=triallogin1')
 } else {
   location.replace(destination())
 }

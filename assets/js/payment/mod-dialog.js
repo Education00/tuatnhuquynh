@@ -1,10 +1,10 @@
 import { dnsLinks, ordersUrl } from './dns-links.js'
-import { loginForPurchase, requireBuyer } from '../account/purchase.js'
+import { loginForPurchase, requireBuyer } from '../account/purchase.js?v=triallogin1'
 import { storeSession } from '../account/store-session.js'
 import { money } from '../format.js'
 import { lookupLocketProfile } from '../locket-lookup.js?v=upgrade1'
 import { paymentPlans } from './mod-plans.js'
-import { orderApi, trialSession, checkoutTokenPattern, paymentOrigin } from './mod-client.js?v=modwallet1'
+import { orderApi, trialSession, checkoutTokenPattern, paymentOrigin } from './mod-client.js?v=triallogin1'
 
 // Share only anonymous list prices. The checkout always requests its own quote.
 let catalog
@@ -46,7 +46,7 @@ function store(key, value) {
   try { sessionStorage.setItem(key, value) } catch { /* Optional private tab history. */ }
 }
 
-export function openModDialog(plan, initial = '', { direct, onClose, paid, profile: initialProfile, upgrade = false } = {}) {
+export function openModDialog(plan, initial = '', { direct, onClose, paid, profile: initialProfile, upgrade = false, receipt } = {}) {
   if (!paymentPlans.has(plan) || document.querySelector('#mod-dialog[open]')) return
   function planDetails(id = plan) {
     const [name, amount, duration] = paymentPlans.get(id)
@@ -282,7 +282,8 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
 
   async function confirmProfile(profile) {
     const { title, amount, trial, name } = planDetails()
-    const session = trial && trialSession(handle, direct)
+    const session = trial && trialSession(handle, direct, receipt)
+    receipt = undefined
     if (trial) {
       trialWatch?.abort()
       trialWatch = new AbortController()
@@ -476,7 +477,10 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       success(result, readOnly || result.accountReceipt, session)
     } catch (error) {
       if (!dialog.open || current !== view) return
-      if (error.code === 'trial_active') {
+      if (error.code === 'session_expired' || error.status === 401) {
+        screen('Phiên đăng nhập đã hết hạn')
+        card.append(button('Đăng nhập lại', () => location.assign(loginForPurchase('trial', handle, session.receipt))))
+      } else if (error.code === 'trial_active') {
         const { signedIn } = await storeSession().catch(() => ({ signedIn: false }))
         if (!dialog.open || current !== view) return
         screen('Tài khoản đang có gói còn hạn')

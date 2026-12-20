@@ -1,8 +1,8 @@
-import { requireBuyer } from '../account/purchase.js'
+import { requireBuyer } from '../account/purchase.js?v=triallogin1'
 import { money } from '../format.js'
 import { checkoutSkeleton } from '../loading.js'
-import { orderApi, checkoutTokenPattern, paymentOrigin } from './mod-client.js?v=modwallet1'
-import { openCheckout } from './mod-checkout.js?v=restoremod1'
+import { orderApi, checkoutTokenPattern, paymentOrigin } from './mod-client.js?v=triallogin1'
+import { openCheckout } from './mod-checkout.js?v=triallogin1'
 import { paymentPlans } from './mod-plans.js'
 
 const chosenPlan = new URLSearchParams(location.search).get('plan')
@@ -63,7 +63,8 @@ async function loadPaymentPage() {
       location.replace(review)
       return
     }
-    if (chosenPlan !== 'trial' && !await requireBuyer(chosenPlan, handle)) return
+    const receipt = chosenPlan === 'trial' && handle ? params.get('receipt') : null
+    if (!await requireBuyer(chosenPlan, handle, false, receipt)) return
     content.textContent = ''
     showCheckout(chosenPlan, handle, null)
     return

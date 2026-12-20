@@ -207,8 +207,11 @@ with sync_playwright() as pw:
         expect(trial.locator(".pdesc")).to_contain_text("3 ngày")
         expect(trial.locator(".price")).to_have_text("Miễn phí")
         trial.locator("button").click()
-        expect(p.locator("#mod-dialog .md-target")).to_be_visible()
-        p.locator("#mod-dialog .md-close").click()
+        p.wait_for_url(account + "?purchase=trial")
+        expect(p.locator("#title")).to_have_text("Đăng nhập để dùng thử")
+        expect(p.locator("#mod-dialog")).to_have_count(0)
+        p.locator("#account-home").click()
+        p.wait_for_url(shop + "/")
         p.locator("#mod-plans").evaluate("el => el.scrollLeft = el.scrollWidth")
     p.locator("#shop-toggle").click()
     p.locator("[data-account-label]").click()
@@ -217,7 +220,7 @@ with sync_playwright() as pw:
     expect(p.locator("#google")).to_be_hidden()
     p.locator("#account-home").click()
     p.wait_for_url(shop + "/")
-    for path in ("?mode=signup#orders", "?purchase=quarter", "?view=wallet", "#wallet", "#orders", "#goldWallet=00000000-0000-4000-8000-000000000001"):
+    for path in ("?mode=signup#orders", "?purchase=quarter", "?purchase=trial", "?view=wallet", "#wallet", "#orders", "#goldWallet=00000000-0000-4000-8000-000000000001"):
         p.goto(retired + path)
         p.wait_for_url(account + path)
     p.goto(retired + "?walletOrder=4567")
@@ -322,9 +325,19 @@ with sync_playwright() as pw:
     assert oauth[-2:] == ["redirect", "exchange"]
 
     # A plan-first guest must resume on the same apex tab after the www PKCE callback.
+    p.evaluate("localStorage.removeItem('huuanh-shop-session')")
+    p.goto('https://huuanh.shop/?plan=trial')
+    p.wait_for_url('https://huuanh.shop/tai-khoan/?purchase=trial')
+    expect(p.locator('#title')).to_have_text('Đăng nhập để dùng thử')
+    p.locator('#google').click()
+    p.wait_for_url('https://huuanh.shop/#pricing')
+    expect(p.locator('#mod-dialog .md-target')).to_be_visible()
+    expect(p.locator('#mod-dialog .md-plan')).to_contain_text('Miễn phí')
+    p.locator('#mod-dialog .md-close').click()
+
     reopen_products = True
     p.evaluate("localStorage.removeItem('huuanh-shop-session')")
-    p.goto('https://huuanh.shop/#pricing')
+    p.reload()  # Reload the same pricing URL with the full catalog fixture.
     expect(connect).to_be_hidden()
     gold_requests.clear()
     p.locator('[aria-controls=original-plan]').click()

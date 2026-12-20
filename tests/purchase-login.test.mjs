@@ -28,6 +28,45 @@ for (const name of ['create-locket-order', 'create-locket-gold-order']) {
   })
 }
 
+test('Mod trial activation and receipt access require a verified Ha Account before provider lookup', async () => {
+  const source = readFileSync('supabase/functions/create-locket-order/index.ts', 'utf8').replace(/^import .*$/gm, '')
+  const trialToken = crypto.randomUUID()
+  const owner = crypto.randomUUID()
+  const calls = []
+  let serve
+  vm.runInNewContext(stripTypeScriptTypes(source), {
+    Deno: { serve: fn => { serve = fn } }, Response, Error, site: 'https://example.invalid',
+    shopDatabase: () => ({}),
+    async buyerId(req) {
+      const access = req.headers.get('X-Account-Token')
+      if (!access) return null
+      if (access !== 'valid') throw new Error('session_expired')
+      return owner
+    },
+    providerKey() { calls.push('provider'); return 'fixture' },
+    fetch: () => assert.fail('unexpected network call'),
+    trialMod(db, token, handle, key, send, readOnly, account) {
+      calls.push({ token, handle, readOnly, account })
+      return { accountReceipt: true }
+    }
+  })
+  for (const action of ['trial', 'trial_receipt']) {
+    const send = access => serve(new Request('https://edge.invalid', {
+      method: 'POST', headers: access ? { 'X-Account-Token': access } : {},
+      body: JSON.stringify({ action, trialToken, handle: 'tester', accountId: crypto.randomUUID() })
+    }))
+    calls.length = 0
+    for (const access of [null, 'expired']) {
+      const response = await send(access)
+      assert.equal(response.status, 401)
+      assert.deepEqual(await response.json(), { error: 'session_expired' })
+      assert.deepEqual(calls, [])
+    }
+    assert.equal((await send('valid')).status, 200)
+    assert.deepEqual(calls, ['provider', { token: trialToken, handle: 'tester', readOnly: action === 'trial_receipt', account: owner }])
+  }
+})
+
 test('Gold overlaps control and buyer reads but gates reservation on both', async () => {
   const source = readFileSync('supabase/functions/create-locket-gold-order/index.ts', 'utf8').replace(/^import .*$/gm, '')
   const auth = Promise.withResolvers()

@@ -268,9 +268,10 @@ def fulfill(r):
             "paid": True,
             **activation,
         }
-        if body.get("action") == "trial":
-            assert ("x-account-token" in r.request.headers) == (r.request.frame.page is not guest)
+        if body.get("action") in ("trial", "trial_receipt"):
+            assert r.request.headers.get("x-account-token") == session["access_token"]
             assert len(body["trialToken"]) == 36
+        if body.get("action") == "trial":
             if body["handle"] == "expired":
                 return r.fulfill(status=409, json={"error":"trial_unavailable"}, headers={"Access-Control-Allow-Origin":"*"})
             if body["handle"] == "active":
@@ -279,7 +280,6 @@ def fulfill(r):
             data[k] = {"links":{"dns_guide_url":"https://manhlocket.click/kich-hoat?dns_token=trial"}}
         if body.get("action") == "trial_receipt":
             if restore_by_account:
-                assert r.request.headers.get("x-account-token") == session["access_token"]
                 assert body["handle"] == "tester"
                 paid_receipt = {"plan":"month","orderCode":123} if restore_by_account == "paid" else {}
                 return r.fulfill(json={"expiresAt":"2099-01-01T00:00:00Z", "accountReceipt":True,
@@ -311,11 +311,51 @@ with sync_playwright() as pw:
         page.route("**/*", fulfill)
         return page
 
+    def login_for_trial(tab):
+        # Neither the private receipt token nor the Locket handle belongs in the login URL.
+        tab.wait_for_url("https://www.huuanh.shop/tai-khoan/?purchase=trial")
+        assert ("create-locket-order", "trial") not in requests
+        assert ("create-locket-order", "trial_receipt") not in requests
+        tab.fill("[name=email]", user["email"])
+        tab.locator("#email-continue").click()
+        tab.fill("[name=code]", "123456")
+        tab.wait_for_url("https://www.huuanh.shop/#pricing", timeout=10000)
+
+    ordinary = open_page()
+    ordinary.goto("https://www.huuanh.shop/?plan=trial")
+    ordinary.wait_for_url("https://www.huuanh.shop/tai-khoan/?purchase=trial")
+    ordinary.goto("https://www.huuanh.shop/#pricing")
+    ordinary.locator("#mod-plans .plan").first.locator("button").click()
+    login_for_trial(ordinary)
+    ordinary.locator("#mod-dialog .md-target").fill("tester")
+    ordinary.get_by_text("Kiểm tra link Locket").click()
+    expect(ordinary.locator(".md-person span")).to_have_text("@tester")
+    ordinary.evaluate("localStorage.removeItem('huuanh-shop-session')")
+    ordinary.get_by_text("Xác nhận dùng thử 0đ").click()
+    expect(ordinary.get_by_text("Phiên đăng nhập đã hết hạn", exact=True)).to_be_visible()
+    ordinary.get_by_text("Đăng nhập lại", exact=True).click()
+    login_for_trial(ordinary)
+    expect(ordinary.get_by_text("Xác nhận dùng thử 0đ")).to_be_visible()
+    assert ("create-locket-order", "trial") not in requests
+    ordinary.close()
+
+    private = open_page()
+    private.goto("https://www.huuanh.shop/payment.html?plan=trial#handle=active&receipt=" + token)
+    login_for_trial(private)
+    expect(private.locator(".dns-install")).to_have_attribute("href", install)
+    assert requests.count(("create-locket-order", "trial_receipt")) == 1
+    assert ("create-locket-order", "trial") not in requests
+    private.close()
+    requests.clear()
+
     guest_context = b.new_context(viewport={"width":390,"height":844},service_workers="block")
     guest = guest_context.new_page()
     guest.set_default_timeout(5000)
     guest.route("**/*", fulfill)
     guest.goto("https://www.huuanh.shop/payment.html?plan=trial#handle=tester")
+    login_for_trial(guest)
+    expect(guest.locator(".md-person span")).to_have_text("@tester")
+    assert ("create-locket-order", "trial") not in requests
     guest.get_by_text("Xác nhận dùng thử 0đ").click()
     expect(guest.get_by_text("Xem hướng dẫn DNS")).to_be_visible()
     expect(guest.locator(".md-receipt")).to_contain_text("17/12/2026")
@@ -329,7 +369,7 @@ with sync_playwright() as pw:
     expect(guest.get_by_text('Tài khoản đang có gói còn hạn')).to_be_visible()
     expect(guest.get_by_text('Kiểm tra lại DNS')).to_have_count(0)
     expect(guest.locator('.dns-install')).to_have_count(0)
-    expect(guest.get_by_text('Đăng nhập để cài DNS')).to_have_attribute('href','https://www.huuanh.shop/tai-khoan/?view=orders')
+    expect(guest.get_by_text('Mở đơn hàng để cài DNS')).to_have_attribute('href','https://www.huuanh.shop/tai-khoan/?view=orders')
     expect(guest.locator('#trial-receipt, #dns-url')).to_have_count(0)
     def new_tab():
         tab = guest.context.new_page()
@@ -363,6 +403,7 @@ with sync_playwright() as pw:
     guest.get_by_text("Xác nhận dùng thử 0đ").click()
     guest.get_by_text("Nâng cấp gói trả phí").click()
     expect(guest.locator(".md-option")).to_have_count(5)
+    guest.evaluate("localStorage.removeItem('huuanh-shop-session')")
     guest.locator(".md-option").first.click()
     guest.wait_for_url("https://www.huuanh.shop/tai-khoan/?purchase=month",timeout=10000)
     assert ("create-locket-order", "begin") not in requests
@@ -373,6 +414,7 @@ with sync_playwright() as pw:
     expect(guest.locator(".md-action")).to_contain_text("9.500")
     assert ("create-locket-order", "begin") not in requests
     guest_context.close()
+    print("Trial sign-in, private receipt, confirmation, cross-tab restore and paid upgrade OK")
     requests.clear()
     page = open_page()
     page.add_init_script(

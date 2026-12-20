@@ -1,5 +1,5 @@
 import { client, $, authUrl, publicKey, unwrap } from './client.js'
-import { purchasePlan } from './purchase.js'
+import { purchasePlan } from './purchase.js?v=triallogin1'
 import { setupDashboard } from './dashboard.js?v=linked1'
 import { openGoldWallet } from './wallet.js'
 
@@ -149,7 +149,8 @@ function show(name, message = '') {
   document.querySelectorAll('[data-mail]').forEach((el) => {
     el.textContent = email
   })
-  $('#title').textContent = name === 'email' ? (signupMode ? 'Đăng ký' : purchase ? 'Đăng nhập để mua gói' : 'Chào mừng trở lại') : titles[name]
+  const loginTitle = purchase === 'trial' ? 'Đăng nhập để dùng thử' : purchase ? 'Đăng nhập để mua gói' : 'Chào mừng trở lại'
+  $('#title').textContent = name === 'email' ? (signupMode ? 'Đăng ký' : loginTitle) : titles[name]
   $('#status').textContent = message
   if (name === 'email') {
     $('[name="email"]').value = email
