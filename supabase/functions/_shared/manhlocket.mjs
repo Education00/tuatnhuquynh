@@ -4,7 +4,7 @@ export const modPlans = new Map([
   ['month', { price: 10000, cost: monthlyModCost, months: 1 }],
   ['quarter', { price: 25000, cost: 18000, months: 3 }],
   ['halfYear', { price: 45000, cost: 36000, months: 6 }],
-  ['year', { price: 65000, cost: 59000, months: 12 }],
+  ['year', { price: 65000, cost: 45000, months: 12 }],
   ['lifetime', { price: 99000, cost: 66000, package: 'lifetime' }]
 ])
 
@@ -113,10 +113,11 @@ function charge(data) {
   return data.amount_vnd != null && cost !== integer(data.amount_vnd) ? null : cost
 }
 
-// Older monthly receipts used 6,000 VND. They remain valid for DNS recovery,
-// but the old tariff must not set the minimum balance for new activations.
+// Keep historical tariffs recognizable when validating a receipt or recovering
+// DNS, without using them as the minimum balance for new orders.
 function validPaidCharge(cost, plan) {
-  return cost === plan.cost || (plan.months === 1 && cost === 6000)
+  return cost === plan.cost || (plan.months === 1 && cost === 6000) ||
+    (plan.months === 12 && cost === 59000)
 }
 
 export async function historyMod(key, limit = 50, send = fetch) {

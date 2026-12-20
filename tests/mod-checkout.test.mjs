@@ -8,79 +8,143 @@ import { checkModOrder, fulfillMod } from '../supabase/functions/_shared/mod-act
 
 const source = readFileSync('supabase/functions/create-locket-order/index.ts', 'utf8').replace(/^import .*$/gm, '')
 
-test('all five plans issue one QR before checking funds and send paid unfunded orders to support', async () => {
-  for (const [plan, terms] of modPlans) for (const promo of [null, 'SAVE10']) {
-    const amount = promo ? terms.price * 0.9 : terms.price
-    let handle, row, checks = 0, qrs = 0
-    const token = crypto.randomUUID()
-    const db = { rpc(name, data) {
-      assert.equal(name, 'reserve_mod_order')
-      assert.equal(row, undefined)
-      assert.equal(data.p_wallet, false)
-      row = { mod_state: 'queued', mod_uid: data.p_uid, request_id: data.p_request, plan: data.p_plan,
-        locket_handle: data.p_handle, user_id: data.p_owner, order_code: 42, checkout_token: token, amount,
-        coupon_code: data.p_coupon, discount_amount: terms.price - amount,
-        expires_at: promo ? new Date(Date.now()+900000).toISOString() : null }
-      return { data: { order: row } }
-    }, from: () => ({
-      select() { return this },
-      match: true,
-      eq(field, value) { this.match &&= row?.[field] === value; return this },
-      is(field) { this.match &&= row?.[field] == null; return this },
-      gt(field,value) { this.match &&= row?.[field] > value; return this },
-      not(field) { this.match &&= row?.[field] != null; return this },
-      maybeSingle() {
-        if (this.match && this.change) Object.assign(row, this.change)
-        return { data: this.match ? {...row} : null }
-      },
-      then(resolve) { resolve(this.maybeSingle()) },
-      update(change) { this.change = change; return this }
-    }) }
-    const payos = { paymentRequests: { create(data) {
-      assert.equal(data.amount, amount)
-      assert.equal(Boolean(row.qr_claim_at), Boolean(promo))
-      qrs++
-      return { ...data, paymentLinkId: 'link', qrCode: 'qr' }
-    } } }
-    const send = async url => {
-      if (url.endsWith('/me')) {
-        checks++
-        assert.ok(row.paid_at)
-        return Response.json({balance: 0})
-      }
-      assert.ok(url.endsWith('/lookup'))
-      return Response.json({ uid: 'UID', username: '@tester' })
+function checkout(plan, promo = null, { wallet = false, planDiscount = 0 } = {}) {
+  const { price } = modPlans.get(plan)
+  const amount = price - Math.floor(price * (promo ? 10 : planDiscount) / 100)
+  const token = crypto.randomUUID()
+  const owner = crypto.randomUUID()
+  const request = { action: wallet ? 'wallet' : 'begin', plan, handle: 'tester', promo, expectedAmount: amount,
+    expectedOwner: owner, requestId: crypto.randomUUID() }
+  const state = { balance: 0, checks: 0, qrs: 0, debits: 0, activations: 0, row: undefined }
+  let handle
+  const db = { rpc(name, data) {
+    assert.equal(name, 'reserve_mod_order')
+    assert.equal(state.row, undefined)
+    assert.equal(data.p_wallet, wallet)
+    assert.equal(data.p_expected, amount)
+    if (wallet) state.debits++
+    state.row = { mod_state: 'queued', mod_uid: data.p_uid, request_id: data.p_request, plan: data.p_plan,
+      locket_handle: data.p_handle, user_id: data.p_owner, order_code: 42, checkout_token: token, amount,
+      coupon_code: data.p_coupon, discount_amount: price - amount, plan_discount_percent: planDiscount || null,
+      retail_list_amount: price, expires_at: promo ? new Date(Date.now()+900000).toISOString() : null,
+      ...(wallet ? { paid_at: 'today', wallet_paid_at: 'today' } : {}) }
+    return { data: { order: state.row } }
+  }, from: () => ({
+    select() { return this },
+    match: true,
+    eq(field, value) { this.match &&= state.row?.[field] === value; return this },
+    is(field) { this.match &&= state.row?.[field] == null; return this },
+    gt(field,value) { this.match &&= state.row?.[field] > value; return this },
+    not(field) { this.match &&= state.row?.[field] != null; return this },
+    maybeSingle() {
+      if (this.match && this.change) Object.assign(state.row, this.change)
+      return { data: this.match ? {...state.row} : null }
+    },
+    then(resolve) { resolve(this.maybeSingle()) },
+    update(change) { this.change = change; return this }
+  }) }
+  const payos = { paymentRequests: { create(data) {
+    assert.equal(data.amount, amount)
+    assert.equal(Boolean(state.row.qr_claim_at), Boolean(promo))
+    state.qrs++
+    return { ...data, paymentLinkId: 'link', qrCode: 'qr' }
+  } } }
+  const send = async (url, init) => {
+    if (url.endsWith('/me')) {
+      state.checks++
+      if (plan !== 'year') assert.ok(state.row.paid_at)
+      return Response.json({balance: state.balance})
     }
-    vm.runInNewContext(stripTypeScriptTypes(source), {
-      Response, Deno: {serve: fn => {handle = fn}}, site: 'https://example.invalid',
-      clients: () => ({db,payos}), buyerId: () => 'verified-owner', modKey: () => 'key', modPlans,
-      checkModOrder: (...args) => checkModOrder(...args,send),
-      fulfillMod: (db,code) => fulfillMod(db, code, 'key', send), reconcile: () => 'pending'
-    })
-    async function call(body) {
-      const res = await handle(new Request('https://edge.invalid', {method:'POST', body:JSON.stringify(body)}))
-      assert.equal(res.status, 200)
-      return res.json()
+    if (url.endsWith('/activate')) {
+      state.activations++
+      assert.ok(state.row.paid_at)
+      assert.equal(JSON.parse(init.body).months, 12)
+      return Response.json({success:true, uid:'UID', username:'@tester', is_trial:false, months:12,
+        cost_vnd:45000, dns_install_url:'https://manhlocket.click/annual-fixture'})
     }
-    const start = await call({action:'begin',plan,handle:'tester',promo,expectedAmount:amount,requestId:crypto.randomUUID()})
-    assert.equal(start.checkoutPath, '/o/' + token)
-    const resolve = () => call({action:'resolve', token})
+    assert.ok(url.endsWith('/lookup'))
+    return Response.json({ uid: 'UID', username: '@tester' })
+  }
+  vm.runInNewContext(stripTypeScriptTypes(source), {
+    Error, Response, Deno: {serve: fn => {handle = fn}}, site: 'https://example.invalid',
+    clients: () => ({db,payos}), buyerId: () => owner, modKey: () => 'key', modPlans,
+    checkModOrder: (...args) => checkModOrder(...args,send),
+    fulfillMod: (db,code) => fulfillMod(db, code, 'key', send), reconcile: () => 'pending'
+  })
+  async function call(body, expectedStatus = 200) {
+    const res = await handle(new Request('https://edge.invalid', {method:'POST', body:JSON.stringify(body)}))
+    assert.equal(res.status, expectedStatus)
+    return res.json()
+  }
+  return { state, token, start: status => call(request, status),
+    resolve: status => call({action:'resolve',token}, status), read: () => call({action:'read',token}) }
+}
+
+test('all plans reuse a single QR and recheck funds after payment before activation', async () => {
+  for (const plan of modPlans.keys()) for (const promo of [null, 'SAVE10']) {
+    const { state, token, start, resolve, read } = checkout(plan, promo)
+    const annual = plan === 'year'
+    if (annual) state.balance = 45000
+    const order = await start()
+    assert.equal(order.checkoutPath, '/o/' + token)
     assert.equal((await resolve()).transfer.qr, 'qr')
-    assert.equal((await resolve()).orderCode, start.orderCode)
-    assert.equal(qrs, 1)
-    assert.equal(checks, 0)
-    row.paid_at = new Date().toISOString()
+    assert.equal((await resolve()).orderCode, order.orderCode)
+    assert.equal(state.qrs, 1)
+    assert.equal(state.checks, annual ? 2 : 0)
+    state.balance = 0
+    state.row.paid_at = new Date().toISOString()
     for (let i = 0; i < 2; i++) {
-      const receipt = await call({action:'read', token})
+      const receipt = await read()
       assert.equal(receipt.paid, true)
       assert.equal(receipt.activation, 'review')
       assert.equal(receipt.links, undefined)
       assert.equal(receipt.transfer, undefined)
     }
-    assert.equal(checks, 1)
-    assert.equal(qrs, 1)
+    assert.equal(state.checks, annual ? 3 : 1)
+    assert.equal(state.qrs, 1)
+    assert.equal(state.activations, 0)
   }
 })
+
+for (const wallet of [true, false]) {
+  test('annual Mod checks 45,000 CTV credit before ' + (wallet ? 'wallet debit' : 'QR creation'), async () => {
+    const { state, token, start, resolve, read } = checkout('year', null, { wallet, planDiscount: 10 })
+    for (const balance of [44999, null]) {
+      state.balance = balance
+      assert.equal((await start(503)).error, 'mod_unavailable')
+      assert.equal(state.row, undefined)
+      assert.equal(state.debits, 0)
+      assert.equal(state.qrs, 0)
+    }
+    state.balance = 45000
+    assert.equal((await start()).checkoutPath, '/o/' + token)
+    assert.equal(state.row.amount, 58500)
+    if (!wallet) {
+      // Credit could be spent between reserving the order and opening the QR.
+      for (const balance of [44999, null]) {
+        state.balance = balance
+        assert.equal((await resolve(503)).error, 'mod_unavailable')
+        assert.equal(state.qrs, 0)
+      }
+      state.balance = 45000
+      assert.equal((await resolve()).transfer.qr, 'qr')
+      state.row.paid_at = new Date().toISOString()
+    }
+    assert.equal(state.activations, 0)
+    assert.equal((await read()).activation, 'ready')
+    const checks = state.checks
+    state.balance = 0
+    assert.equal((await start()).checkoutPath, '/o/' + token)
+    const receipt = await read()
+    assert.equal(receipt.paid, true)
+    assert.equal(receipt.activation, 'ready')
+    assert.equal(receipt.links.dns_install_url, 'https://manhlocket.click/annual-fixture')
+    assert.equal(state.checks, checks)
+    assert.equal(state.activations, 1)
+    assert.equal(state.debits, wallet ? 1 : 0)
+    assert.equal(state.qrs, wallet ? 0 : 1)
+  })
+}
 
 test('wallet needs the verified buyer, reuses the paid order and never issues a QR', async () => {
   const token = crypto.randomUUID()

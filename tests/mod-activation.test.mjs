@@ -134,9 +134,10 @@ test('Mod checkout prices, UID and paid packages agree', async () => {
     await assert.rejects(issueMod(profile, 'year', 'key', async () => Response.json({ ...result, ...patch })))
 })
 
-test('all paid plans can reserve an order before funding and check the exact provider cost separately', async () => {
+test('annual orders verify funding before reservation and all plans check exact provider cost at fulfillment', async () => {
   for (const [plan, terms] of modPlans) {
     const account = await checkModOrder(plan, 'tester', 'key', async url => {
+      if (plan === 'year' && url.endsWith('/me')) return Response.json({ balance: 45000 })
       assert.ok(url.endsWith('/lookup'))
       return Response.json(profile)
     })
@@ -362,6 +363,45 @@ test('monthly wallet orders costing 9,000 after 10% off need 5,000 CTV credit an
     assert.deepEqual(row.mod_links, funded ? dns : null)
     assert.equal(row.amount, 9000)
   }
+})
+
+test('12-month wallet and QR receipts accept 45,000 CTV and do not bill or activate twice', async () => {
+  const dns = { ...links, dns_install_url: 'https://manhlocket.click/install/fixture' }
+  for (const wallet of [true, false]) for (const balance of [44999, 45000, 58500]) {
+    const row = { ...order, amount: 58500, retail_list_amount: 65000, discount_amount: 6500,
+      plan_discount_percent: 10, wallet_paid_at: wallet ? order.paid_at : null,
+      payment_link_id: wallet ? null : 'qr', mod_state: 'queued', mod_links: null }
+    const db = modOrderDb(row)
+    const calls = []
+    const run = () => fulfillMod(db, row.order_code, 'key', async (url, init) => {
+      calls.push(url.split('/').pop())
+      if (url.endsWith('/me')) return Response.json({ balance_vnd: balance })
+      if (url.endsWith('/lookup')) return Response.json(profile)
+      assert.deepEqual(JSON.parse(init.body), { target: '@tester', months: 12, note: 'Don #42' })
+      const { cost_vnd, ...receipt } = result
+      return Response.json({ ...receipt, ...dns, months: 12, is_lifetime: false,
+        ...(wallet ? { cost_vnd: 45000 } : { amount_vnd: '45000' }) })
+    })
+    await Promise.all([run(), run(), run()])
+    await run()
+    const funded = balance >= 45000
+    assert.deepEqual(calls, funded ? ['me', 'lookup', 'activate'] : ['me'])
+    assert.equal(row.mod_state, funded ? 'ready' : 'review')
+    assert.deepEqual(row.mod_links, funded ? dns : null)
+    assert.equal(row.amount, 58500)
+  }
+})
+
+test('annual recovery accepts current and historical CTV receipts for the exact term and identity', async () => {
+  const { paid, row, run, calls } = paidRecovery()
+  Object.assign(paid, { plan: 'year', amount: 58500, discount_amount: 6500, plan_discount_percent: 10 })
+  for (const amount_vnd of [45000, 59000]) {
+    calls.length = 0
+    assert.deepEqual(await run([{ ...row, months: 12, amount_vnd }]), links)
+    assert.deepEqual(calls, ['GET history?limit=50', 'POST lookup'])
+  }
+  for (const patch of [{ amount_vnd: 44999 }, { amount_vnd: 58500 }, { months: 1 }, { uid: 'other' }])
+    await assert.rejects(run([{ ...row, months: 12, amount_vnd: 45000, ...patch }]), /history_mismatch/)
 })
 
 test('Concurrent receipt, webhook and scheduler claim once even on lost response', async () => {

@@ -83,7 +83,7 @@ Khách đăng nhập có thể thanh toán bằng số dư ở bước xác nh�
 | 1 tháng | 10.000 ₫ | 5.000 ₫ |
 | 3 tháng | 25.000 ₫ | 18.000 ₫ |
 | 6 tháng | 45.000 ₫ | 36.000 ₫ |
-| 1 năm | 65.000 ₫ | 59.000 ₫ |
+| 1 năm | 65.000 ₫ | 45.000 ₫ |
 | Trọn đời | 99.000 ₫ | 66.000 ₫ |
 
 - Tra cứu tài khoản, mở Locket Mod và chọn dùng thử. Gói dùng thử 0đ yêu cầu đăng nhập Ha Account khi kích hoạt và khi mở lại biên nhận. Khi khách xác nhận, máy chủ kiểm tra điều kiện và gọi `/trial` một lần theo UID. Không tạo QR. Sau khi cấp gói hoặc mở liên kết riêng, trình duyệt ghi nhớ mã biên nhận tối đa 3 ngày. Khi khách mở lại gói ở thẻ khác, máy chủ xác minh mã và UID trước khi hiện DNS. Dùng nút **Sao chép biên nhận riêng** để mở trên thiết bị khác. Ha Account đã được máy chủ xác thực khi kích hoạt hoặc khi mở đúng biên nhận có thể xem lại DNS trong thời hạn của gói. Không thay tài khoản đã gắn. Nếu nhận phản hồi không rõ kết quả, kiểm tra lịch sử CTV trước khi xử lý.
@@ -91,7 +91,7 @@ Khách đăng nhập có thể thanh toán bằng số dư ở bước xác nh�
 - Cả 5 gói Mod trả phí dùng giá do cơ sở dữ liệu chốt. Máy chủ kiểm tra lại UID trước khi tạo QR. Mỗi mã chỉ dùng cho một lần thanh toán. Sau khi payOS xác nhận đủ tiền hoặc ví đã ghi nợ, máy chủ kiểm tra số dư CTV rồi mới gọi `/activate`. Khi thiếu số dư hoặc chưa xác nhận được kết quả, đơn chuyển sang `review` để cửa hàng hỗ trợ qua Zalo. Nạp thêm tiền không tự gửi lại đơn này. Đối chiếu lịch sử CTV trước khi xử lý thủ công.
 - Chỉ một tiến trình chuyển được đơn từ `queued` sang `sending`. Sau khi kiểm tra lại UID, máy chủ gửi 1, 3, 6 hoặc 12 tháng, hoặc `package: lifetime`. Đơn thành công hiển thị liên kết DNS trên biên nhận riêng `/o/<token>`. Giữ kín đường dẫn này.
 - Áp dụng migration `20261214164442_mod_activation.sql`, `20261214164453_mod_prices_and_trials.sql`, `20261214165334_guest_mod_trials.sql`, `20261214165608_mod_trial_recovery.sql`, `20261215010412_mod_trial_receipt_account.sql`, `20261215114736_mod_coupon_wallet.sql`, `20261215114834_mod_coupon_scope.sql` và `20261215134153_full_discount_checkout.sql`. Triển khai `mod-ctv`, `create-locket-order`, `payos-webhook`, `reconcile-payments` rồi chạy `supabase/admin/schedule-reconciliation.sql` sau khi kiểm tra URL dự án. Lịch chạy mỗi 5 phút.
-- Gói Mod một tháng cần số dư CTV từ 5.000 ₫. Hệ thống vẫn nhận diện biên nhận cũ có phí 6.000 ₫ khi đối chiếu DNS. Nếu thiếu kết quả kích hoạt gói theo tháng, hệ thống đối chiếu một lần với 50 giao dịch CTV gần nhất theo mã đơn, UID, tên, kỳ hạn, phí và thời điểm kích hoạt. Chỉ khôi phục liên kết khi có một giao dịch khớp và tài khoản còn hoạt động với cùng hạn dùng. Không gửi lại lệnh mua.
+- Gói Mod một tháng cần số dư CTV từ 5.000 ₫, gói một năm từ 45.000 ₫. Gói một năm kiểm tra số dư trước khi trừ ví hoặc tạo QR mới và kiểm tra lại khi kích hoạt. Khi đối chiếu DNS, hệ thống vẫn nhận diện biên nhận cũ có phí 6.000 ₫ cho một tháng và 59.000 ₫ cho một năm. Nếu thiếu kết quả kích hoạt gói theo tháng, hệ thống đối chiếu một lần với 50 giao dịch CTV gần nhất theo mã đơn, UID, tên, kỳ hạn, phí và thời điểm kích hoạt. Chỉ khôi phục liên kết khi có một giao dịch khớp và tài khoản còn hoạt động với cùng hạn dùng. Không gửi lại lệnh mua.
 - Khi mất phản hồi, nhà cung cấp có thể đã trừ tiền. Đối chiếu lịch sử CTV trước khi xử lý đơn sau đây, tránh gửi lệnh trùng.
 
 ```sql

@@ -3,6 +3,9 @@ import { accountMod, issueMod, lookupMod, modKey, modPlans, paidModLinks, recove
 // Reserving an unpaid order requires a valid package, provider and Locket UID.
 export async function checkModOrder(plan, handle, key, send = fetch) {
   if (!modPlans.has(plan) || !key) throw Error('mod_unavailable')
+  // Run before a wallet debit and again before issuing a new annual QR.
+  // Reads of paid orders and trials do not pass through this gate.
+  if (plan === 'year' && !(await modFunded(plan, key, send))) throw Error('mod_unavailable')
   return lookupMod(handle, key, send)
 }
 
@@ -53,7 +56,7 @@ export async function fulfillMod(db, code, key = modKey(), send = fetch) {
   if (!claim.data) return
   let links = null
   try {
-    // Check funding only for a claimed, paid order. Unfunded orders go to
+    // Recheck at fulfillment since funds may change after QR issuance. Send failures to
     // manual review so a later poll cannot duplicate a support activation.
     if (await modFunded(claim.data.plan, key, send)) {
       try {

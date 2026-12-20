@@ -1,10 +1,10 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
 import { ownerAllowed, verifiedSessionId } from '../owner-admin/gates.mjs'
-import { accountMod, historyMod, trialHandles, lookupMod, modKey, monthlyModCost, providerKey } from '../_shared/manhlocket.mjs'
+import { accountMod, historyMod, trialHandles, lookupMod, modKey, modPlans, providerKey } from '../_shared/manhlocket.mjs'
 
 const admin = 'https://adminhuuanh.huuanh.shop'
 const origins = new Set([admin, 'https://www.huuanh.shop', 'https://huuanh.shop'])
-let checked: { until: number, state: string } | undefined
+let checked: { until: number, month: string, year: string } | undefined
 Deno.serve(async req => {
   const origin = req.headers.get('Origin') ?? ''
   if (!origins.has(origin)) return new Response(null, { status: 403 })
@@ -23,9 +23,11 @@ Deno.serve(async req => {
       if (!key || !modKey()) return reply({ automatic: false })
       if (!checked || checked.until < Date.now()) {
         const { balance } = await accountMod(key)
-        checked = { until: Date.now() + 60000, state: balance == null ? 'unknown' : balance < monthlyModCost ? 'unavailable' : 'available' }
+        const status = (plan: 'month' | 'year') => balance == null ? 'unknown'
+          : balance < modPlans.get(plan)!.cost ? 'unavailable' : 'available'
+        checked = { until: Date.now() + 60000, month: status('month'), year: status('year') }
       }
-      return reply({ automatic: true, state: checked.state })
+      return reply({ automatic: true, state: body.plan === 'year' ? checked.year : checked.month })
     }
     if (body?.action === 'lookup') {
       if (!key) return reply({ error: 'not_configured' }, 503)
