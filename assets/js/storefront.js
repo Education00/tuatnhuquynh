@@ -20,9 +20,9 @@ if (one('main[data-mod-only]')) {
     contact.href = zalo.href
     contact.target = '_blank'
     contact.rel = 'noopener noreferrer'
-    const action = document.createElement('span')
-    action.textContent = 'Lh zalo'
-    contact.append('đang bảo trì •', action, ' để mua trực tiếp với admin')
+    contact.textContent = 'Liên hệ'
+    const title = button.getAttribute('aria-describedby')
+    if (title) contact.setAttribute('aria-describedby', title)
     button.after(contact)
   }
 }

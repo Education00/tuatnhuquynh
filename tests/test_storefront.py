@@ -396,17 +396,17 @@ with sync_playwright() as pw:
         page.locator("#wallet-form button").click()
         page.wait_for_url("https://pay.payos.vn/web/test")
         print("wallet, error handling and top-up OK")
-        maintenance = "đang bảo trì •Lh zalo để mua trực tiếp với admin"
+        contact = "Liên hệ"
         for link in ("?buy=gold-3", "?resume=gold-1"):
             go(link)
             expect(page.locator("#original-plan")).to_be_visible()
-            expect(page.locator("[data-gold-plan]:disabled + .maintenance-contact")).to_have_text([maintenance] * 5)
+            expect(page.locator("[data-gold-plan]:disabled + .maintenance-contact:visible")).to_have_text([contact] * 5)
             expect(page.locator("#gold-upgrade-dialog")).to_be_hidden()
-        expect(page.locator(".vip-card button:disabled + .maintenance-contact")).to_have_text([maintenance] * 12)
+        expect(page.locator(".vip-card button:disabled + .maintenance-contact:visible")).to_have_text([contact] * 12)
         expect(page.locator(".vip-bottom strong:visible")).to_have_count(0)
         expect(page.locator(".vip-shop")).to_be_hidden()
         expect(page.locator(".vip-shop + .maintenance-contact")).to_have_count(0)
-        expect(page.locator('a.maintenance-contact[href="https://zalo.me/0369587039"]')).to_have_count(17)
+        expect(page.locator('a.maintenance-contact[href="https://zalo.me/0369587039"][target="_blank"][rel~="noopener"]')).to_have_count(17)
         expect(page.locator("#mod-plans button:enabled")).to_have_count(6)
         assert ("ziokatz", "gold_account") not in requests and ("create-locket-gold-order", "begin") not in requests
         activation["vip_request"] = token
