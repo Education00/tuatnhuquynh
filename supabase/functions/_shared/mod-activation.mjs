@@ -3,9 +3,9 @@ import { accountMod, issueMod, lookupMod, modKey, modPlans, paidModLinks, recove
 // Reserving an unpaid order requires a valid package, provider and Locket UID.
 export async function checkModOrder(plan, handle, key, send = fetch) {
   if (!modPlans.has(plan) || !key) throw Error('mod_unavailable')
-  // Run before a wallet debit and again before issuing a new annual QR.
+  // Check extended plans before a wallet debit and again before issuing a new QR.
   // Reads of paid orders and trials do not pass through this gate.
-  if (plan === 'year' && !(await modFunded(plan, key, send))) throw Error('mod_unavailable')
+  if (plan !== 'month' && !(await modFunded(plan, key, send))) throw Error('mod_unavailable')
   return lookupMod(handle, key, send)
 }
 
@@ -84,6 +84,9 @@ async function activePaidReceipt(db, profile, accountId) {
     .order('order_code', { ascending: false }).limit(1).maybeSingle()
   if (error) throw error
   if (!order || order.user_id !== accountId || !modPlans.has(order.plan)) return null
+  // Missing expiry alone cannot turn a time-limited receipt into lifetime access.
+  if ((profile.lifetime === true || !profile.expiresAt) && order.plan !== 'lifetime') return null
+  if (order.plan === 'lifetime' && profile.lifetime === false) return null
   const links = {}
   for (const field of ['dns_install_url', 'dns_guide_url']) {
     const url = order.mod_links?.[field]
@@ -99,10 +102,14 @@ export async function trialMod(db, trialToken, handle, key, send = fetch, readOn
   const profile = await lookupMod(handle, key, send)
   const trials = () => db.from('mod_trials')
   const active = profile.membership === 'Gold' && Date.parse(profile.expiresAt) > Date.now()
-  if (active && accountId) {
+  const noExpiry = profile.membership === 'Gold' && profile.expiresAt == null
+  if ((active || noExpiry) && accountId) {
     const paid = await activePaidReceipt(db, profile, accountId)
     if (paid) return paid
   }
+  // Never issue a trial or substitute a prior trial receipt for perpetual Gold.
+  if (noExpiry || (profile.membership === 'Gold' && profile.lifetime === true))
+    return { error: 'trial_active', expiresAt: profile.expiresAt }
   const existing = async () => {
     const denied = active ? { error: 'trial_active', expiresAt: profile.expiresAt } : { error: 'trial_unavailable' }
     const { data, error } = await trials()

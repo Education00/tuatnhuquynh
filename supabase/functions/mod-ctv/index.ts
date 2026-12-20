@@ -4,7 +4,7 @@ import { accountMod, historyMod, trialHandles, lookupMod, modKey, modPlans, prov
 
 const admin = 'https://adminhuuanh.huuanh.shop'
 const origins = new Set([admin, 'https://www.huuanh.shop', 'https://huuanh.shop'])
-let checked: { until: number, month: string, year: string } | undefined
+let checked: { until: number, states: Map<string, string> } | undefined
 Deno.serve(async req => {
   const origin = req.headers.get('Origin') ?? ''
   if (!origins.has(origin)) return new Response(null, { status: 403 })
@@ -21,13 +21,17 @@ Deno.serve(async req => {
     const key = providerKey()
     if (body?.action === 'availability') {
       if (!key || !modKey()) return reply({ automatic: false })
+      const plan = body.plan ?? 'month'
+      if (!modPlans.has(plan)) return reply({ error: 'invalid_plan' }, 400)
       if (!checked || checked.until < Date.now()) {
         const { balance } = await accountMod(key)
-        const status = (plan: 'month' | 'year') => balance == null ? 'unknown'
-          : balance < modPlans.get(plan)!.cost ? 'unavailable' : 'available'
-        checked = { until: Date.now() + 60000, month: status('month'), year: status('year') }
+        const states = new Map<string, string>()
+        for (const [name, terms] of modPlans) {
+          states.set(name, balance == null ? 'unknown' : balance < terms.cost ? 'unavailable' : 'available')
+        }
+        checked = { until: Date.now() + 60000, states }
       }
-      return reply({ automatic: true, state: body.plan === 'year' ? checked.year : checked.month })
+      return reply({ automatic: true, state: checked.states.get(plan) })
     }
     if (body?.action === 'lookup') {
       if (!key) return reply({ error: 'not_configured' }, 503)

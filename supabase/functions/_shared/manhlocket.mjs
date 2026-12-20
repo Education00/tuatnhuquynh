@@ -1,11 +1,10 @@
 const origin = 'https://manhlocket.click'
-export const monthlyModCost = 5000
 export const modPlans = new Map([
-  ['month', { price: 10000, cost: monthlyModCost, months: 1 }],
-  ['quarter', { price: 25000, cost: 18000, months: 3 }],
-  ['halfYear', { price: 45000, cost: 36000, months: 6 }],
-  ['year', { price: 65000, cost: 45000, months: 12 }],
-  ['lifetime', { price: 99000, cost: 66000, package: 'lifetime' }]
+  ['month', { price: 10000, cost: 5000, previousCost: 6000, months: 1 }],
+  ['quarter', { price: 25000, cost: 15000, previousCost: 18000, months: 3 }],
+  ['halfYear', { price: 45000, cost: 30000, previousCost: 36000, months: 6 }],
+  ['year', { price: 65000, cost: 45000, previousCost: 59000, months: 12 }],
+  ['lifetime', { price: 99000, cost: 55000, previousCost: 66000, package: 'lifetime' }]
 ])
 
 export function providerKey() {
@@ -46,6 +45,9 @@ async function request(path, key, body, send) {
     throw Error('trial_rejected_' + response.status + (hasLinks ? '_with_links' : ''))
   }
   if (!json || json.success === false) throw Error('provider_error')
+  // An activation can carry success on the envelope or the receipt itself.
+  if (path === 'activate' && json.success === true && json.data && json.data.success == null)
+    return { ...json.data, success: true }
   return json.data ?? json
 }
 
@@ -60,6 +62,7 @@ export async function lookupMod(value, key, send = fetch) {
   if (target.startsWith('@') && target.toLowerCase() !== '@' + username.toLowerCase()) throw Error('invalid_profile')
   return {
     username, uid: data.uid,
+    ...(typeof data.is_lifetime === 'boolean' ? { lifetime: data.is_lifetime } : {}),
     membership: typeof data.has_gold === 'boolean' ? (data.has_gold ? 'Gold' : 'Free') : null,
     trialEligible: typeof data.trial_eligible === 'boolean' ? data.trial_eligible : null,
     expiresAt: typeof data.expires_at === 'string' && Number.isFinite(Date.parse(data.expires_at)) ? data.expires_at : null
@@ -116,8 +119,7 @@ function charge(data) {
 // Keep historical tariffs recognizable when validating a receipt or recovering
 // DNS, without using them as the minimum balance for new orders.
 function validPaidCharge(cost, plan) {
-  return cost === plan.cost || (plan.months === 1 && cost === 6000) ||
-    (plan.months === 12 && cost === 59000)
+  return cost === plan.cost || cost === plan.previousCost
 }
 
 export async function historyMod(key, limit = 50, send = fetch) {
@@ -154,7 +156,8 @@ export async function issueMod(profile, planId, key, send = fetch, note = '') {
 function dnsLinks(data, key) {
   const links = {}
   for (const field of ['dns_guide_url', 'dns_install_url', 'cert_url']) {
-    if (typeof data[field] !== 'string') continue
+    // A malformed optional certificate must not discard a valid DNS link.
+    if (typeof data[field] !== 'string' || !URL.canParse(data[field])) continue
     const url = new URL(data[field])
     if (url.origin === origin && !url.username && !url.password && !url.href.includes(key)) links[field] = url.href
   }
@@ -177,25 +180,37 @@ export async function recoverMod(profile, key, send = fetch, latestEnd = Infinit
 export async function paidModLinks(order, key, send = fetch) {
   const plan = modPlans.get(order.plan)
   const start = Date.parse(order.mod_started_at)
-  if (!plan?.months || !Number.isSafeInteger(order.order_code) || !Number.isFinite(start))
+  if (!plan || !Number.isSafeInteger(order.order_code) || !Number.isFinite(start))
     throw Error('invalid_order')
-  const matches = (await historyRows(key, 50, send)).filter(r => r.note === 'Don #' + order.order_code)
+  const lifetime = plan.package === 'lifetime'
+  const history = await historyRows(key, 50, send)
+  const matches = history.filter(r => r.note === 'Don #' + order.order_code)
   if (matches.length !== 1) throw Error('ambiguous_history')
   const row = matches[0]
   const target = normalizeTarget(order.locket_handle)
   const at = Date.parse(row.activated_at)
   const expires = Date.parse(row.expires_at)
   const cost = charge(row)
-  if (row.uid !== order.mod_uid || typeof row.username !== 'string' ||
+  // No expiry exists to disambiguate perpetual subscriptions. Require explicit
+  // lifetime evidence and reject any later or ambiguous activation for that UID.
+  const termMatches = lifetime
+    ? row.is_lifetime === true && (row.expires_at == null || expires > Date.now()) &&
+      !history.some(other => other !== row && other.uid === order.mod_uid &&
+        !(Date.parse(other.activated_at) < at))
+    : row.is_lifetime === false && integer(row.months) === plan.months && expires > Date.now()
+  if (!termMatches || row.uid !== order.mod_uid || typeof row.username !== 'string' ||
       normalizeTarget(row.username).toLowerCase() !== target.toLowerCase() ||
-      row.is_trial === true || row.is_lifetime !== false || integer(row.months) !== plan.months ||
+      row.is_trial === true || row.success === false ||
       !validPaidCharge(cost, plan) || !Number.isFinite(at) || Math.abs(at - start) > 60000 ||
-      !(expires > Date.now()) || row.success === false ||
       (row.status != null && !['active','success','completed'].includes(row.status)))
     throw Error('history_mismatch')
   const data = await request('lookup', key, { target }, send)
-  if (data.uid !== order.mod_uid || data.has_gold !== true ||
-      (data.username != null && normalizeTarget(data.username).toLowerCase() !== target.toLowerCase()) ||
-      Date.parse(data.expires_at) !== expires) throw Error('profile_mismatch')
+  const sameTerm = lifetime
+    ? (data.is_lifetime === true || (data.is_lifetime == null && data.expires_at === null)) &&
+      (row.expires_at == null ? data.expires_at == null : Date.parse(data.expires_at) === expires)
+    : data.is_lifetime !== true && Date.parse(data.expires_at) === expires
+  if (!sameTerm || data.uid !== order.mod_uid || data.has_gold !== true ||
+      (data.username != null && normalizeTarget(data.username).toLowerCase() !== target.toLowerCase()))
+    throw Error('profile_mismatch')
   return dnsLinks(data, key)
 }

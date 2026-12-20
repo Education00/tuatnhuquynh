@@ -134,10 +134,10 @@ test('Mod checkout prices, UID and paid packages agree', async () => {
     await assert.rejects(issueMod(profile, 'year', 'key', async () => Response.json({ ...result, ...patch })))
 })
 
-test('annual orders verify funding before reservation and all plans check exact provider cost at fulfillment', async () => {
+test('extended plans verify funding before reservation and all plans check exact provider cost at fulfillment', async () => {
   for (const [plan, terms] of modPlans) {
     const account = await checkModOrder(plan, 'tester', 'key', async url => {
-      if (plan === 'year' && url.endsWith('/me')) return Response.json({ balance: 45000 })
+      if (plan !== 'month' && url.endsWith('/me')) return Response.json({ balance: terms.cost })
       assert.ok(url.endsWith('/lookup'))
       return Response.json(profile)
     })
@@ -476,4 +476,85 @@ test('legacy trials match only verified provider IDs and unambiguous trial handl
   assert.deepEqual(await trialHandles('key',[{order_code}],send),{[order_code]:'tester'})
   rows.push({...rows[0],username:'renamed'})
   assert.deepEqual(await trialHandles('key',[{order_code}],send),{})
+})
+
+test('3/6-month and lifetime plans recover a lost response once, even with no lifetime expiry', async () => {
+  for (const [plan, months, cost, amount, discount, rate] of [
+    ['quarter',3,15000,22500,2500,10], ['halfYear',6,30000,40500,4500,10], ['lifetime',null,55000,84150,14850,15]
+  ]) {
+    const lifetime = plan === 'lifetime'
+    const row = { ...order, plan, amount, discount_amount: discount, plan_discount_percent: rate,
+      retail_list_amount: amount + discount, mod_state: 'queued', mod_links: null }
+    const db = modOrderDb(row)
+    const expires_at = lifetime ? null : new Date(Date.now()+months*30*86400000).toISOString()
+    const receipt = { ...profile, ...links, is_trial:false, is_lifetime:lifetime, expires_at,
+      months, amount_vnd:cost, note:'Don #42', cert_url:'broken', has_gold:true }
+    const calls = []
+    const send = async (url, init) => {
+      const path = url.split('/').pop()
+      calls.push(path)
+      if (path === 'me') return Response.json({balance_vnd:cost})
+      if (path === 'lookup') return Response.json(calls.includes('activate') ? receipt : profile)
+      if (path === 'activate') throw Error('lost_response')
+      if (path === 'history?limit=50')
+        return Response.json({history:[{...receipt, activated_at:row.mod_started_at}]})
+      assert.fail('unexpected request')
+    }
+    await fulfillMod(db, 42, 'key', send)
+    await fulfillMod(db, 42, 'key', send)
+    assert.deepEqual(calls, ['me','lookup','activate','history?limit=50','lookup'])
+    assert.equal(row.mod_state,'ready')
+    assert.deepEqual(row.mod_links, links)
+  }
+})
+
+test('lifetime recovery requires a unique matching lifetime activation, active owner and no newer subscription', async () => {
+  const { paid, row, active, run } = paidRecovery()
+  Object.assign(paid, {plan:'lifetime', amount:84150, discount_amount:14850, plan_discount_percent:15})
+  Object.assign(row, {is_lifetime:true, months:null, expires_at:null, amount_vnd:55000})
+  Object.assign(active, {is_lifetime:true, expires_at:null})
+  assert.deepEqual(await run([row]), links)
+  assert.deepEqual(await run([row], {...active, is_lifetime:undefined}), links)
+  for (const patch of [
+    {uid:'foreign'}, {username:'different'}, {amount_vnd:45000}, {is_trial:true}, {is_lifetime:false},
+    {is_lifetime:undefined}, {note:'Don #420'}, {status:'failed'}, {activated_at:null}
+  ]) await assert.rejects(run([{...row,...patch}]))
+  for (const patch of [
+    {uid:'foreign'}, {username:'different'}, {is_lifetime:false}, {has_gold:false},
+    {expires_at:new Date(Date.now()+86400000).toISOString()}, {dns_guide_url:null}
+  ]) await assert.rejects(run([row], {...active,...patch}))
+  await assert.rejects(run([row,row]), /ambiguous_history/)
+  await assert.rejects(run([row,{...row,note:'Don #43',activated_at:new Date().toISOString()}]), /history_mismatch/)
+})
+
+test('no-expiry Gold only restores a stored lifetime receipt for the latest verified buyer, never a trial', async () => {
+  const purchase = { ...order, user_id:'owner', plan:'lifetime',mod_state:'ready',mod_links:links }
+  for (const is_lifetime of [true, undefined]) {
+    const provider = { expires_at:null, is_lifetime }
+    const { read, calls } = activeTrial({}, [purchase], provider)
+    for (const readOnly of [true,false]) {
+      assert.deepEqual(await read('fresh','owner',readOnly), {
+        links, plan:'lifetime', orderCode:42, expiresAt:null, accountReceipt:true
+      })
+      assert.equal((await read('fresh','stranger',readOnly)).links, undefined)
+      assert.equal((await read('original',null,readOnly)).links, undefined)
+    }
+    assert.ok(calls.every(path => path === 'lookup'))
+    for (const patch of [{plan:'month'},{user_id:'other'},{mod_state:'review'},{paid_at:null},{mod_uid:'other'}]) {
+      const denied = activeTrial({}, [{...purchase,...patch}], provider)
+      assert.equal((await denied.read('fresh','owner')).links, undefined)
+    }
+  }
+  const inactive = activeTrial({}, [purchase], {expires_at:null,is_lifetime:false})
+  assert.equal((await inactive.read('fresh','owner')).links, undefined)
+})
+
+test('a valid DNS survives an empty certificate or an envelope success flag, but mismatched receipts fail', async () => {
+  const data = { ...profile, is_trial:false, is_lifetime:true, amount_vnd:55000, success:undefined, ...links, cert_url:'' }
+  const run = patch => issueMod(profile, 'lifetime', 'key', async () => Response.json({
+    success:true, data:{...data,...patch}
+  }))
+  assert.deepEqual(await run({}), links)
+  for (const patch of [{uid:'other'}, {success:false}, {is_lifetime:false}, {amount_vnd:15000}, {dns_guide_url:'broken'}])
+    await assert.rejects(run(patch))
 })

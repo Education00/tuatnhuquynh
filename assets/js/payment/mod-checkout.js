@@ -1,5 +1,5 @@
 import { ordersUrl } from './dns-links.js'
-import { openModDialog } from './mod-dialog.js?v=triallogin1'
+import { openModDialog } from './mod-dialog.js?v=dnsplans1'
 import { showReceiptActions } from './receipt.js'
 import { money } from '../format.js'
 import { checkoutSkeleton } from '../loading.js'

@@ -232,6 +232,10 @@ def fulfill(r):
             data[k].update(username="expired",trialEligible=False,expiresAt="2026-01-01T00:00:00Z")
         if restore_by_account:
             data[k].update(membership="Gold",trialEligible=False,expiresAt="2099-01-01T00:00:00Z")
+            if restore_by_account in ("lifetime", "unknown_expiry", "other_owner"):
+                data[k].update(expiresAt=None)
+                if restore_by_account == "lifetime":
+                    data[k].update(lifetime=True)
     if k == "create-locket-order":
         if body.get("action") == "catalog":
             return r.fulfill(json={"plans":[{"plan":"month","amount":9500,"discountAmount":500}]},
@@ -281,6 +285,11 @@ def fulfill(r):
         if body.get("action") == "trial_receipt":
             if restore_by_account:
                 assert body["handle"] == "tester"
+                if restore_by_account == "other_owner":
+                    return r.fulfill(status=409, json={"error":"trial_active"}, headers={"Access-Control-Allow-Origin":"*"})
+                if restore_by_account in ("lifetime", "unknown_expiry"):
+                    return r.fulfill(json={"plan":"lifetime", "orderCode":456, "expiresAt":None,
+                        "accountReceipt":True, "links":{"dns_install_url":install}}, headers={"Access-Control-Allow-Origin":"*"})
                 paid_receipt = {"plan":"month","orderCode":123} if restore_by_account == "paid" else {}
                 return r.fulfill(json={"expiresAt":"2099-01-01T00:00:00Z", "accountReceipt":True,
                     **paid_receipt, "links":{"dns_install_url":install}}, headers={"Access-Control-Allow-Origin":"*"})
@@ -702,6 +711,24 @@ with sync_playwright() as pw:
         expect(dialog.locator(".md-receipt")).not_to_contain_text("Free 3 Days")
         expect(dialog.locator(".md-save")).to_have_count(0)
         assert not page.evaluate("localStorage.getItem('mod-trial:tester:receipt')")
+        # Gold can lack an expiry. Ask only for an owned receipt, never a new trial.
+        for restore_by_account in ("lifetime", "unknown_expiry", "other_owner"):
+            reads = requests.count(("create-locket-order", "trial_receipt"))
+            go("?plan=trial")
+            dialog.locator(".md-target").fill("tester")
+            dialog.get_by_text("Kiểm tra link Locket").click()
+            if restore_by_account == "other_owner":
+                expect(dialog.get_by_text("Mở đơn hàng để cài DNS")).to_be_visible()
+                expect(dialog.locator(".dns-install, .md-receipt")).to_have_count(0)
+                assert install not in dialog.inner_html()
+            else:
+                expect(dialog.locator(".dns-install")).to_have_attribute("href", install)
+                expect(dialog.locator(".md-receipt")).to_contain_text("Locket Mod trọn đời")
+                expect(dialog.locator(".md-receipt")).to_contain_text("Không giới hạn thời gian")
+                expect(dialog.locator(".md-receipt")).to_contain_text("456")
+            expect(dialog.locator(".md-save")).to_have_count(0)
+            assert requests.count(("create-locket-order", "trial_receipt")) == reads + 1
+            assert not page.evaluate("localStorage.getItem('mod-trial:tester:receipt')")
         assert requests.count(("create-locket-order","trial")) == 1
         assert ("create-locket-order","begin") not in requests and ("create-locket-order","wallet") not in requests
         restore_by_account = False

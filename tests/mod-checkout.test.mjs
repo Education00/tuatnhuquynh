@@ -8,6 +8,15 @@ import { checkModOrder, fulfillMod } from '../supabase/functions/_shared/mod-act
 
 const source = readFileSync('supabase/functions/create-locket-order/index.ts', 'utf8').replace(/^import .*$/gm, '')
 
+// Provider tariffs and customer totals are independent expectations.
+const tiers = {
+  month:    { cost: 5000,  discount: 10, total: 9000,  term: { months: 1 } },
+  quarter:  { cost: 15000, discount: 10, total: 22500, term: { months: 3 } },
+  halfYear: { cost: 30000, discount: 10, total: 40500, term: { months: 6 } },
+  year:     { cost: 45000, discount: 10, total: 58500, term: { months: 12 } },
+  lifetime: { cost: 55000, discount: 15, total: 84150, term: { package: 'lifetime' } }
+}
+
 function checkout(plan, promo = null, { wallet = false, planDiscount = 0 } = {}) {
   const { price } = modPlans.get(plan)
   const amount = price - Math.floor(price * (promo ? 10 : planDiscount) / 100)
@@ -52,15 +61,17 @@ function checkout(plan, promo = null, { wallet = false, planDiscount = 0 } = {})
   const send = async (url, init) => {
     if (url.endsWith('/me')) {
       state.checks++
-      if (plan !== 'year') assert.ok(state.row.paid_at)
+      if (plan === 'month') assert.ok(state.row.paid_at)
       return Response.json({balance: state.balance})
     }
     if (url.endsWith('/activate')) {
       state.activations++
       assert.ok(state.row.paid_at)
-      assert.equal(JSON.parse(init.body).months, 12)
-      return Response.json({success:true, uid:'UID', username:'@tester', is_trial:false, months:12,
-        cost_vnd:45000, dns_install_url:'https://manhlocket.click/annual-fixture'})
+      const { term, cost } = tiers[plan]
+      assert.deepEqual(JSON.parse(init.body), { target: '@tester', note: 'Don #42', ...term })
+      return Response.json({ success: true, uid: 'UID', username: '@tester', is_trial: false,
+        is_lifetime: plan === 'lifetime', months: term.months ?? null, cost_vnd: cost,
+        dns_install_url: 'https://manhlocket.click/' + plan + '-fixture' })
     }
     assert.ok(url.endsWith('/lookup'))
     return Response.json({ uid: 'UID', username: '@tester' })
@@ -83,14 +94,14 @@ function checkout(plan, promo = null, { wallet = false, planDiscount = 0 } = {})
 test('all plans reuse a single QR and recheck funds after payment before activation', async () => {
   for (const plan of modPlans.keys()) for (const promo of [null, 'SAVE10']) {
     const { state, token, start, resolve, read } = checkout(plan, promo)
-    const annual = plan === 'year'
-    if (annual) state.balance = 45000
+    const preflight = plan !== 'month'
+    if (preflight) state.balance = tiers[plan].cost
     const order = await start()
     assert.equal(order.checkoutPath, '/o/' + token)
     assert.equal((await resolve()).transfer.qr, 'qr')
     assert.equal((await resolve()).orderCode, order.orderCode)
     assert.equal(state.qrs, 1)
-    assert.equal(state.checks, annual ? 2 : 0)
+    assert.equal(state.checks, preflight ? 2 : 0)
     state.balance = 0
     state.row.paid_at = new Date().toISOString()
     for (let i = 0; i < 2; i++) {
@@ -100,33 +111,34 @@ test('all plans reuse a single QR and recheck funds after payment before activat
       assert.equal(receipt.links, undefined)
       assert.equal(receipt.transfer, undefined)
     }
-    assert.equal(state.checks, annual ? 3 : 1)
+    assert.equal(state.checks, preflight ? 3 : 1)
     assert.equal(state.qrs, 1)
     assert.equal(state.activations, 0)
   }
 })
 
-for (const wallet of [true, false]) {
-  test('annual Mod checks 45,000 CTV credit before ' + (wallet ? 'wallet debit' : 'QR creation'), async () => {
-    const { state, token, start, resolve, read } = checkout('year', null, { wallet, planDiscount: 10 })
-    for (const balance of [44999, null]) {
+for (const [plan, { cost, discount, total }] of Object.entries(tiers)) for (const wallet of [true, false]) {
+  test(`${plan} Mod at ${cost} CTV credit using ${wallet ? 'wallet' : 'QR'}`, async () => {
+    const { state, token, start, resolve, read } = checkout(plan, null, { wallet, planDiscount: discount })
+    const blocked = plan === 'month' ? [] : [cost - 1, null]
+    for (const balance of blocked) {
       state.balance = balance
       assert.equal((await start(503)).error, 'mod_unavailable')
       assert.equal(state.row, undefined)
       assert.equal(state.debits, 0)
       assert.equal(state.qrs, 0)
     }
-    state.balance = 45000
+    state.balance = cost
     assert.equal((await start()).checkoutPath, '/o/' + token)
-    assert.equal(state.row.amount, 58500)
+    assert.equal(state.row.amount, total)
     if (!wallet) {
       // Credit could be spent between reserving the order and opening the QR.
-      for (const balance of [44999, null]) {
+      for (const balance of blocked) {
         state.balance = balance
         assert.equal((await resolve(503)).error, 'mod_unavailable')
         assert.equal(state.qrs, 0)
       }
-      state.balance = 45000
+      state.balance = cost
       assert.equal((await resolve()).transfer.qr, 'qr')
       state.row.paid_at = new Date().toISOString()
     }
@@ -138,7 +150,8 @@ for (const wallet of [true, false]) {
     const receipt = await read()
     assert.equal(receipt.paid, true)
     assert.equal(receipt.activation, 'ready')
-    assert.equal(receipt.links.dns_install_url, 'https://manhlocket.click/annual-fixture')
+    assert.equal(receipt.amount, total)
+    assert.equal(receipt.links.dns_install_url, 'https://manhlocket.click/' + plan + '-fixture')
     assert.equal(state.checks, checks)
     assert.equal(state.activations, 1)
     assert.equal(state.debits, wallet ? 1 : 0)

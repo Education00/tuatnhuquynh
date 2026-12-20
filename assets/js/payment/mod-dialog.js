@@ -288,7 +288,11 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       trialWatch?.abort()
       trialWatch = new AbortController()
       session.watch(trialWatch.signal, () => confirmProfile(profile))
-      if (session.restoring || (profile.membership === 'Gold' && Date.parse(profile.expiresAt) > Date.now())) {
+      // A lifetime package may have no expiry. Only the server can match the
+      // signed-in buyer to the saved receipt, so never request a new trial here.
+      const checkGoldReceipt = profile.membership === 'Gold' &&
+        (profile.lifetime === true || profile.expiresAt == null || Date.parse(profile.expiresAt) > Date.now())
+      if (session.restoring || checkGoldReceipt) {
         await submitTrial(session, true)
         return
       }
