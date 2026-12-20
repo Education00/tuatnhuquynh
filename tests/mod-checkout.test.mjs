@@ -17,8 +17,7 @@ const tiers = {
   lifetime: { cost: 55000, discount: 15, total: 84150, term: { package: 'lifetime' } }
 }
 
-function checkout(plan, promo = null, { wallet = false, planDiscount = 0 } = {}) {
-  const { price } = modPlans.get(plan)
+function checkout(plan, promo = null, { wallet = false, planDiscount = 0, price = modPlans.get(plan).price } = {}) {
   const amount = price - Math.floor(price * (promo ? 10 : planDiscount) / 100)
   const token = crypto.randomUUID()
   const owner = crypto.randomUUID()
@@ -167,6 +166,29 @@ for (const [plan, { cost, discount, total }] of Object.entries(tiers)) for (cons
     assert.equal(state.qrs, wallet ? 0 : 1)
   })
 }
+
+test('wallet and QR use the saved retail price for all five plans and the separate CTV tariff', async () => {
+  for (const [plan, price] of Object.entries({
+    month: 12000, quarter: 26999, halfYear: 48000, year: 60000, lifetime: 75000
+  })) for (const wallet of [false, true]) for (const funded of [true, false]) {
+    const { state, start, resolve, read } = checkout(plan, null, { price, wallet })
+    await start()
+    if (!wallet) {
+      assert.equal((await resolve()).amount, price)
+      state.row.paid_at = 'today'
+    }
+    state.balance = tiers[plan].cost - (funded ? 0 : 1)
+    for (const load of [read, resolve]) {
+      const receipt = await load()
+      assert.equal(receipt.amount, price)
+      assert.equal(receipt.activation, funded ? 'ready' : 'refunded', plan)
+      assert.equal(Boolean(receipt.links?.dns_install_url), funded)
+    }
+    assert.equal(state.activations, funded ? 1 : 0)
+    assert.deepEqual(state.refunds, funded ? [] : [price])
+    assert.equal(state.debits, wallet ? 1 : 0)
+  }
+})
 
 test('a webhook completing the refund while a QR is generated takes precedence over the transfer form', async () => {
   const { state, start, resolve } = checkout('month')

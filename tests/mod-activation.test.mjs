@@ -649,6 +649,26 @@ test('discounted Mod activations require a coupon or a matching plan discount an
     await assert.rejects(activateMod({...paid,...patch},'key',()=>assert.fail()), /invalid_plan/)
 })
 
+test('discounts are checked against the immutable retail snapshot, with legacy fallback only if absent', async () => {
+  const paid = { ...order, retail_list_amount: 75000, amount: 67500, discount_amount: 7500 }
+  const send = async url => Response.json(url.endsWith('/lookup') ? profile : result)
+  for (const fields of [
+    { plan_discount_percent: 10 }, { coupon_code: 'SAVE10' },
+    { plan_discount_percent: 100, discount_amount: 75000, amount: 0 },
+    { retail_list_amount: 2500, plan_discount_percent: 50, discount_amount: 500, amount: 2000 },
+    { retail_list_amount: 74999, plan_discount_percent: 10, discount_amount: 7499, amount: 67500 },
+    { retail_list_amount: null, discount_amount: 0, amount: 65000 }
+  ]) assert.deepEqual(await activateMod({ ...paid, ...fields }, 'key', send), links)
+  for (const fields of [
+    { amount: 65000, discount_amount: 0 }, { plan_discount_percent: 15 },
+    { retail_list_amount: null, coupon_code: 'SAVE10' },
+    { retail_list_amount: '75000', coupon_code: 'SAVE10' },
+    { retail_list_amount: 0, amount: 0, discount_amount: 0 },
+    { retail_list_amount: 100000001, amount: 100000001, discount_amount: 0 },
+    { plan: 'unknown', coupon_code: 'SAVE10' }
+  ]) await assert.rejects(activateMod({ ...paid, ...fields }, 'key', () => assert.fail()), /invalid_plan/)
+})
+
 test('legacy trials match only verified provider IDs and unambiguous trial handles', async () => {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('UID'))
   const order_code = 'TR-' + Buffer.from(hash).toString('hex').slice(0,12).toUpperCase()
@@ -662,7 +682,8 @@ test('legacy trials match only verified provider IDs and unambiguous trial handl
 
 test('3/6-month and lifetime plans recover a lost response once, even with no lifetime expiry', async () => {
   for (const [plan, months, cost, amount, discount, rate] of [
-    ['quarter',3,15000,22500,2500,10], ['halfYear',6,30000,40500,4500,10], ['lifetime',null,55000,84150,14850,15]
+    ['quarter',3,15000,22500,2500,10], ['halfYear',6,30000,40500,4500,10], ['lifetime',null,55000,84150,14850,15],
+    ['lifetime',null,55000,63750,11250,15]
   ]) {
     const lifetime = plan === 'lifetime'
     const row = { ...order, plan, amount, discount_amount: discount, plan_discount_percent: rate,

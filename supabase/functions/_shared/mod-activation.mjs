@@ -18,14 +18,19 @@ function validatePaidMod(order) {
   if (!order.paid_at || !order.mod_uid || !/^[a-zA-Z0-9._-]{1,64}$/.test(order.locket_handle ?? ''))
     throw Error('invalid_order')
   const plan = modPlans.get(order.plan)
+  if (!plan) throw Error('invalid_plan')
+  // The database freezes the retail price at reservation. Only orders from
+  // before price overrides use the original list price.
+  const price = order.retail_list_amount ?? plan.price
+  if (!Number.isSafeInteger(price) || price < 2000 || price > 100000000) throw Error('invalid_plan')
   const discount = order.discount_amount ?? 0
   const rate = order.plan_discount_percent
-  if (rate != null && (!plan || order.coupon_code || !Number.isInteger(rate) || rate < 1 || rate > 100 ||
-      discount !== (rate === 100 ? plan.price : Math.min(plan.price - 2000, Math.floor(plan.price * rate / 100)))))
+  if (rate != null && (order.coupon_code || !Number.isInteger(rate) || rate < 1 || rate > 100 ||
+      discount !== (rate === 100 ? price : Math.min(price - 2000, Math.floor(price * rate / 100)))))
     throw Error('invalid_plan')
-  if (!plan || !Number.isSafeInteger(discount) || discount < 0 ||
+  if (!Number.isSafeInteger(discount) || discount < 0 ||
       Boolean(order.coupon_code || rate) !== (discount > 0) ||
-      (order.amount !== 0 && order.amount < 2000) || order.amount !== plan.price - discount) throw Error('invalid_plan')
+      (order.amount !== 0 && order.amount < 2000) || order.amount !== price - discount) throw Error('invalid_plan')
 }
 
 export async function recoverPaidMod(order, key, send = fetch) {
@@ -72,7 +77,7 @@ export async function fulfillMod(db, code, key = modKey(), send = fetch) {
   }
 
   const claim = await queued(orders().update({ mod_state: 'sending', mod_started_at: new Date().toISOString() }))
-    .select('plan,locket_handle,paid_at,mod_uid,amount,discount_amount,coupon_code,plan_discount_percent,order_code,mod_state,mod_started_at').maybeSingle()
+    .select('plan,locket_handle,paid_at,mod_uid,amount,retail_list_amount,discount_amount,coupon_code,plan_discount_percent,order_code,mod_state,mod_started_at').maybeSingle()
   if (claim.error) throw claim.error
   if (!claim.data) return
   let links = null
