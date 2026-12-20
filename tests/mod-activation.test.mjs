@@ -319,23 +319,55 @@ test('a matching receipt can recover missing links by lookup alone within its ow
   }
 })
 
+function modOrderDb(row) {
+  return { from(table) {
+    assert.equal(table, 'locket_orders')
+    const filters = []
+    return {
+      update(change) { this.change = change; return this },
+      eq(k, v) { filters.push(() => row[k] === v); return this },
+      not(k, op, v) { filters.push(() => row[k] !== v); return this },
+      select(columns) { this.columns = columns.split(','); return this },
+      maybeSingle() {
+        if (!filters.every(f => f())) return { data: null }
+        Object.assign(row, this.change)
+        return { data: this.columns ? Object.fromEntries(this.columns.map(k => [k, row[k]])) : null }
+      },
+      then(resolve) { resolve(this.maybeSingle()) }
+    }
+  } }
+}
+
+test('monthly wallet orders costing 9,000 after 10% off need 5,000 CTV credit and activate only once', async () => {
+  const dns = { ...links, dns_install_url: 'https://manhlocket.click/install/fixture' }
+  for (const balance of [4999, 5000, 5999]) {
+    const row = {
+      ...order, plan: 'month', amount: 9000, retail_list_amount: 10000,
+      plan_discount_percent: 10, discount_amount: 1000, coupon_code: null,
+      wallet_paid_at: order.paid_at, mod_state: 'queued', mod_links: null
+    }
+    const db = modOrderDb(row)
+    const calls = []
+    const run = () => fulfillMod(db, row.order_code, 'key', async (url, init) => {
+      calls.push(init.method + ' ' + url.split('/').pop())
+      if (url.endsWith('/me')) return Response.json({ balance_vnd: balance })
+      if (url.endsWith('/lookup')) return Response.json(profile)
+      return Response.json({ ...result, months: 1, cost_vnd: 5000, ...dns })
+    })
+    await Promise.all([run(), run(), run()])
+    await run()
+    const funded = balance >= 5000
+    assert.deepEqual(calls, funded ? ['GET me', 'POST lookup', 'POST activate'] : ['GET me'], 'balance ' + balance)
+    assert.equal(row.mod_state, funded ? 'ready' : 'review')
+    assert.deepEqual(row.mod_links, funded ? dns : null)
+    assert.equal(row.amount, 9000)
+  }
+})
+
 test('Concurrent receipt, webhook and scheduler claim once even on lost response', async () => {
   for (const lost of [false, true]) {
     const row = { ...order, order_code: 42, mod_state: 'queued' }
-    const db = { from(table) {
-      assert.equal(table, 'locket_orders')
-      const filters = []
-      return {
-        update(change) { this.change = change; return this },
-        eq(k, v) { filters.push(() => row[k] === v); return this },
-        not(k, op, v) { filters.push(() => row[k] !== v); return this },
-        select() { return this },
-        maybeSingle() {
-          return { data: filters.every(f => f()) ? Object.assign(row, this.change) : null }
-        },
-        then(resolve) { resolve(this.maybeSingle()) }
-      }
-    } }
+    const db = modOrderDb(row)
     const actions = []
     const run = () => fulfillMod(db, 42, 'key', async (url, init) => {
       if (url.endsWith('/me')) return Response.json({balance: 59000})

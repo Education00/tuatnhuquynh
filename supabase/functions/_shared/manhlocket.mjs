@@ -1,6 +1,7 @@
 const origin = 'https://manhlocket.click'
+export const monthlyModCost = 5000
 export const modPlans = new Map([
-  ['month', { price: 10000, cost: 6000, months: 1 }],
+  ['month', { price: 10000, cost: monthlyModCost, months: 1 }],
   ['quarter', { price: 25000, cost: 18000, months: 3 }],
   ['halfYear', { price: 45000, cost: 36000, months: 6 }],
   ['year', { price: 65000, cost: 59000, months: 12 }],
@@ -112,10 +113,10 @@ function charge(data) {
   return data.amount_vnd != null && cost !== integer(data.amount_vnd) ? null : cost
 }
 
-// The monthly CTV tariff can also settle at 5,000 VND. Avoid treating
-// an arbitrary lower charge as evidence of a successful activation.
+// Older monthly receipts used 6,000 VND. They remain valid for DNS recovery,
+// but the old tariff must not set the minimum balance for new activations.
 function validPaidCharge(cost, plan) {
-  return cost === plan.cost || (plan.months === 1 && cost === 5000)
+  return cost === plan.cost || (plan.months === 1 && cost === 6000)
 }
 
 export async function historyMod(key, limit = 50, send = fetch) {

@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
 import { ownerAllowed, verifiedSessionId } from '../owner-admin/gates.mjs'
-import { accountMod, historyMod, trialHandles, lookupMod, modKey, providerKey } from '../_shared/manhlocket.mjs'
+import { accountMod, historyMod, trialHandles, lookupMod, modKey, monthlyModCost, providerKey } from '../_shared/manhlocket.mjs'
 
 const admin = 'https://adminhuuanh.huuanh.shop'
 const origins = new Set([admin, 'https://www.huuanh.shop', 'https://huuanh.shop'])
@@ -23,7 +23,7 @@ Deno.serve(async req => {
       if (!key || !modKey()) return reply({ automatic: false })
       if (!checked || checked.until < Date.now()) {
         const { balance } = await accountMod(key)
-        checked = { until: Date.now() + 60000, state: balance == null ? 'unknown' : balance < 6000 ? 'unavailable' : 'available' }
+        checked = { until: Date.now() + 60000, state: balance == null ? 'unknown' : balance < monthlyModCost ? 'unavailable' : 'available' }
       }
       return reply({ automatic: true, state: checked.state })
     }
