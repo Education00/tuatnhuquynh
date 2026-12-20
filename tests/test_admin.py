@@ -34,6 +34,11 @@ write = True
 empty = False
 logins = []
 connection = 'missing'
+referral_calls = []
+claim = {'id':'21468b88-c1d4-4cae-aef1-0a5fbd729f91','username':'inviter','handle':'recipient',
+         'created_at':now,'status':'pending','note':None,
+         'activations':[{'kind':'trial' if i else 'paid','username':f'friend{i}','handle':f'locket{i}',
+                         'created_at':now,'activated_at':now} for i in range(3)]}
 
 def fixture(route):
     req = route.request
@@ -47,7 +52,7 @@ def fixture(route):
                              headers={'Content-Security-Policy':csp})
     assert u.netloc == 'kvhqzctzfaukormgtbov.supabase.co' and 'fixture' not in u.query
     headers = {'Access-Control-Allow-Origin':'https://'+host,
-               'Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info,x-supabase-api-version',
+               'Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info,x-supabase-api-version,content-profile',
                'Access-Control-Allow-Methods':'POST,GET,OPTIONS,PATCH'}
     if req.method == 'OPTIONS':
         return route.fulfill(status=204,headers=headers)
@@ -70,6 +75,24 @@ def fixture(route):
         if body.get('trialHandles'):
             return route.fulfill(json={'handles':{'TR-XYZ':'legacy_handle'}},headers=headers)
         return route.fulfill(json={'rows':[{'username':'@sample','cost':0}]},headers=headers)
+    if key == 'review_referrals':
+        assert write and req.method == 'POST' and u.path == '/rest/v1/rpc/review_referrals'
+        assert req.headers['authorization'] == 'Bearer local-testing-only'
+        action = body['p_action']
+        referral_calls.append(action)
+        if action == 'list':
+            assert body == {'p_claim':None,'p_action':'list','p_note':None}
+        else:
+            before, after, note = {
+                'approve':('pending','approved',None),
+                'deliver':('approved','delivered','Đã cấp 2 tháng'),
+                'reject':('approved','rejected','Lượt không hợp lệ')
+            }[action]
+            assert body == {'p_claim':claim['id'],'p_action':action,'p_note':note}
+            if claim['status'] != before:
+                return route.fulfill(json={'error':'conflict'},headers=headers)
+            claim.update(status=after, note=note)
+        return route.fulfill(json={'items':[claim]},headers=headers)
     if key == 'owner-pricing':
         assert write
         actions.append(body['action'])
@@ -267,6 +290,7 @@ with sync_playwright() as pw:
         expect(page.get_by_text('Kiểm tra và xác nhận')).to_be_disabled()
         fits()
         click('Ưu đãi')
+        expect(page.get_by_role('button',name='Giới thiệu',exact=True)).to_have_count(0)
         expect(page.locator('.ha-admin-rule')).to_have_count(9)
         expect(page.get_by_text('Lưu giảm giá').last).to_be_disabled()
         click('Mã ưu đãi')
@@ -309,6 +333,71 @@ with sync_playwright() as pw:
     click('Thu gọn')
     expect(page.locator('.ha-dns-line')).to_have_count(0)
     click('Ưu đãi')
+    click('Giới thiệu')
+    expect(page.get_by_text('Chờ duyệt', exact=True)).to_be_visible()
+    assert referral_calls == ['list']
+    click('Xem lượt kích hoạt')
+    expect(page.locator('tbody tr')).to_have_count(3)
+    expect(page.locator('tbody')).to_contain_text('@friend1')
+    expect(page.locator('tbody')).to_contain_text('@locket2')
+    expect(page.locator('tbody')).to_contain_text('Dùng thử')
+    expect(page.locator('tbody')).to_contain_text('Trả phí')
+    expect(page.get_by_text('Đánh dấu đã cấp',exact=True)).to_have_count(0)
+    fits()
+    page.set_viewport_size({'width':320,'height':844})
+    fits()
+    click('Từ chối')
+    expect(page.get_by_text('Ghi chú cho khách cần từ 5 đến 200 ký tự.')).to_be_visible()
+    click('Duyệt yêu cầu')
+    expect(page.locator('dialog[open]')).to_contain_text('@recipient')
+    click('Hủy')
+    assert referral_calls == ['list']
+    click('Duyệt yêu cầu')
+    click('Xác nhận')
+    expect(page.get_by_text('Đã duyệt · Chờ cấp',exact=True)).to_be_visible()
+    assert referral_calls == ['list','approve']
+    click('Xem lượt kích hoạt')
+    expect(page.get_by_text('Duyệt yêu cầu',exact=True)).to_have_count(0)
+    note = page.get_by_label('Ghi chú cho khách ·')
+    note.fill('   ok   ')
+    click('Đánh dấu đã cấp')
+    expect(page.get_by_text('Ghi chú cho khách cần từ 5 đến 200 ký tự.')).to_be_visible()
+    note.fill('  Đã cấp 2 tháng  ')
+    click('Đánh dấu đã cấp')
+    expect(page.locator('dialog[open]')).to_contain_text('không tự cấp')
+    click('Xác nhận')
+    expect(page.get_by_text('Đã cấp',exact=True)).to_be_visible()
+    assert referral_calls == ['list','approve','deliver']
+    click('Xem lượt kích hoạt')
+    expect(page.get_by_text('Ghi chú đã gửi · Đã cấp 2 tháng')).to_be_visible()
+    expect(page.locator('.ha-admin-user-detail button')).to_have_count(0)
+    claim.update(status='pending',note=None)
+    lost = claim['activations'].pop()
+    click('Làm mới')
+    expect(page.get_by_text('Chờ duyệt',exact=True)).to_be_visible()
+    click('Xem lượt kích hoạt')
+    expect(page.get_by_text('Không còn đủ 3 lượt hợp lệ.',exact=False)).to_be_visible()
+    expect(page.get_by_text('Duyệt yêu cầu',exact=True)).to_have_count(0)
+    claim['activations'].append(lost)
+    click('Làm mới')
+    expect(page.get_by_text('Không còn đủ 3 lượt hợp lệ.',exact=False)).to_have_count(0)
+    click('Xem lượt kích hoạt')
+    # The same claim was just approved in another tab.
+    claim.update(status='approved')
+    click('Duyệt yêu cầu')
+    click('Xác nhận')
+    expect(page.get_by_text('Yêu cầu đã thay đổi.',exact=False)).to_be_visible()
+    expect(page.locator('.ha-admin-user-detail button')).to_have_count(0)
+    click('Làm mới')
+    expect(page.get_by_text('Đã duyệt · Chờ cấp',exact=True)).to_be_visible()
+    click('Xem lượt kích hoạt')
+    note.fill('Lượt không hợp lệ')
+    click('Từ chối')
+    click('Xác nhận')
+    expect(page.get_by_text('Đã từ chối',exact=True)).to_be_visible()
+    assert referral_calls[-2:] == ['list','reject']
+    page.set_viewport_size({'width':1360,'height':920})
+    click('Giảm theo gói')
     discount = page.locator('.ha-admin-rule input[type=number]').first
     discount.fill('100')
     assert discount.evaluate("e=>e.checkValidity()")
@@ -375,5 +464,5 @@ with sync_playwright() as pw:
     expect(page.locator('.ha-admin')).to_have_count(0)
     assert count == len(actions)
     assert not errors, errors
-    print('PASS admin login, roles, reload, reopen, refresh, no MFA prompt, no-op, desktop/mobile, empty data, OTP and logout')
+    print('PASS admin login, roles, reload, reopen, refresh, no MFA prompt, no-op, desktop/mobile, referral review, empty data, OTP and logout')
     browser.close()

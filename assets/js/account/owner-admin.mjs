@@ -138,6 +138,7 @@ function errorMessage(error) {
   if (['not_found', 'user_not_found'].includes(code)) return 'Không tìm thấy dữ liệu phù hợp'
   if (code === 'invalid_amount') return 'Số tiền phải từ 1 đến 10.000.000 đồng'
   if (code === 'invalid_reason') return 'Lý do cần từ 5 đến 240 ký tự'
+  if (code === 'invalid_note') return 'Ghi chú cho khách cần từ 5 đến 200 ký tự.'
   if (
     [
       'invalid_input',
@@ -636,7 +637,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     }
   }
 
-  const canViewDns = () => standalone && location.origin === 'https://adminhuuanh.huuanh.shop' && ownerWrite(snapshot)
+  const canManagePrivateData = () => standalone && location.origin === 'https://adminhuuanh.huuanh.shop' && ownerWrite(snapshot)
 
   function dnsOrder(order, token) {
     const row = el('article', 'ha-dns-order')
@@ -754,7 +755,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
 
   function renderCredit(target, user, balance, walletPill, token) {
     target.replaceChildren()
-    if (canViewDns() && user.user_id) showDns(target, token, user.user_id)
+    if (canManagePrivateData() && user.user_id) showDns(target, token, user.user_id)
     const card = section(
       'Cộng số dư',
       'Tiền chỉ được cộng sau khi bạn xác nhận đúng người nhận, số tiền và lý do'
@@ -1107,6 +1108,117 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     pane.append(card)
   }
 
+  async function showReferrals(token) {
+    const card = section(
+      'Thưởng giới thiệu · 2 tháng Locket Gold Mod',
+      'Kiểm tra 3 bạn mới đã kích hoạt, kể cả dùng thử. Sau khi duyệt, hãy cấp gói thủ công cho đúng tài khoản Locket rồi xác nhận đã cấp tại đây.'
+    )
+    const msg = status('Đang tải yêu cầu…')
+    const list = el('div', 'ha-admin-directory')
+    card.append(msg, list)
+    pane.append(card)
+    const states = {
+      pending: 'Chờ duyệt', approved: 'Đã duyệt · Chờ cấp', delivered: 'Đã cấp', rejected: 'Đã từ chối'
+    }
+    const confirmations = {
+      approve: 'Đã duyệt. Hãy cấp gói thủ công rồi đánh dấu đã cấp.',
+      deliver: 'Đã xác nhận cấp 2 tháng Locket Gold Mod.',
+      reject: 'Đã từ chối yêu cầu.'
+    }
+    const account = name => name ? '@' + asText(name).replace(/^@/, '') : '—'
+
+    function detailsFor(item) {
+      const details = el('div', 'ha-admin-card ha-admin-user-detail')
+      const rows = array(item.activations).map(friend => [
+        account(friend.username), account(friend.handle), friend.kind === 'trial' ? 'Dùng thử' : 'Trả phí',
+        date(friend.created_at), date(friend.activated_at)
+      ])
+      details.append(
+        table(['Ha Account', 'Locket', 'Gói', 'Đăng ký', 'Kích hoạt'], rows, 'Chưa có lượt kích hoạt.'),
+        el('p', 'ha-admin-muted', 'Khách sẽ thấy ghi chú. Không ghi thông tin của người được mời, mật khẩu hoặc link DNS.')
+      )
+      if (item.note) details.append(el('p', '', 'Ghi chú đã gửi · ' + item.note))
+      if (item.status !== 'pending' && item.status !== 'approved') return details
+
+      if (rows.length !== 3) {
+        details.append(el('p', 'ha-admin-status is-error', 'Không còn đủ 3 lượt hợp lệ. Hãy kiểm tra lại trước khi cấp gói.'))
+      }
+      const note = input('text', { maxlength: 200, autocomplete: 'off', placeholder: 'Tối đa 200 ký tự' })
+      const actions = el('div', 'ha-admin-actions')
+      const feedback = status()
+      const recipient = account(item.handle)
+      function addAction(action, label, explanation) {
+        const control = button(label, action === 'reject' ? 'secondary' : 'primary')
+        control.onclick = () => perform(control, feedback, async () => {
+          const text = note.value.trim()
+          if ((action !== 'approve' && Array.from(text).length < 5) || text.length > 200) {
+            resultMessage(feedback, errorMessage({ code: 'invalid_note' }), true)
+            note.focus()
+            return
+          }
+          const description = explanation + (text ? '\nGhi chú cho khách · ' + text : '')
+          if (!await confirmAction(root, label + ' cho ' + recipient + '?', description, 'Xác nhận')) return
+          if (!live(token)) return
+          resultMessage(feedback, 'Đang lưu…')
+          try {
+            const data = await request('review_referrals', { claim: item.id, action, note: text || null })
+            if (live(token)) render(data, recipient + ' · ' + confirmations[action])
+          } catch (error) {
+            if (error.code !== 'conflict') throw error
+            actions.replaceChildren()
+            note.disabled = true
+            resultMessage(feedback, 'Yêu cầu đã thay đổi. Bấm Làm mới để kiểm tra trước khi cấp gói.', true)
+          }
+        })
+        actions.append(control)
+      }
+      addAction('reject', 'Từ chối', 'Khách sẽ nhận lý do từ chối trong ghi chú.')
+      if (item.status === 'pending') {
+        if (rows.length === 3)
+          addAction('approve', 'Duyệt yêu cầu', 'Hệ thống chỉ ghi nhận đã duyệt. Bạn cần cấp 2 tháng Locket Gold Mod thủ công.')
+      } else if (rows.length === 3) {
+        addAction('deliver', 'Đánh dấu đã cấp', 'Chỉ xác nhận sau khi đã cấp đủ 2 tháng Locket Gold Mod cho ' + recipient + '. Thao tác này không tự cấp gói.')
+      }
+      details.append(field('Ghi chú cho khách · Cần 5–200 ký tự khi từ chối hoặc xác nhận đã cấp', note), feedback, actions)
+      return details
+    }
+
+    function render(data, message) {
+      if (!Array.isArray(data?.items)) throw Error('invalid_referrals')
+      list.replaceChildren()
+      resultMessage(msg, message || (data.items.length ? 'Tối đa 100 yêu cầu, ưu tiên các yêu cầu chờ duyệt và chờ cấp.' : 'Chưa có yêu cầu nhận thưởng.'))
+      for (const item of data.items) {
+        const row = el('article', 'ha-admin-user')
+        const title = el('div')
+        title.append(
+          el('strong', '', 'Locket nhận thưởng · ' + account(item.handle)),
+          el('p', 'ha-admin-muted', 'Người mời · ' + account(item.username) + ' · ' + date(item.created_at))
+        )
+        const toggle = button('Xem lượt kích hoạt')
+        toggle.setAttribute('aria-expanded', 'false')
+        let details
+        toggle.onclick = () => {
+          if (writing) return
+          const open = !details?.isConnected
+          if (open) {
+            details ??= detailsFor(item)
+            row.after(details)
+          } else details.remove()
+          toggle.setAttribute('aria-expanded', String(open))
+          toggle.textContent = open ? 'Thu gọn' : 'Xem lượt kích hoạt'
+        }
+        const color = item.status === 'delivered' ? 'ok' : item.status === 'rejected' ? '' : 'wait'
+        row.append(title, pill(states[item.status], color), toggle)
+        list.append(row)
+      }
+    }
+    try {
+      const data = await request('review_referrals')
+      if (live(token)) render(data)
+    } catch (error) {
+      if (live(token)) resultMessage(msg, errorMessage(error), true)
+    }
+  }
   function discountTab(data, token) {
     const card = section('Giảm giá theo gói', 'Gold và Mod trả phí dùng ưu đãi cao hơn giữa giảm theo gói và mã giảm giá. Không cộng dồn.')
     const enabled = data?.enabled === true
@@ -1347,12 +1459,14 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
   ]
   const promoViews = [
     ['discounts', 'Giảm theo gói'],
-    ['coupons', 'Mã ưu đãi']
+    ['coupons', 'Mã ưu đãi'],
+    ['referrals', 'Giới thiệu']
   ]
   async function route(dest) {
     if (ended || writing) return
     const token = ++turn
-    if (dest === 'dns' && !canViewDns()) dest = 'orders'
+    if (dest === 'dns' && !canManagePrivateData()) dest = 'orders'
+    if (dest === 'referrals' && !canManagePrivateData()) dest = 'discounts'
     current = dest
     const choices = [orderViews, promoViews].find((group) => group.some(([id]) => id === dest))
     const parent = choices?.[0][0] ?? dest
@@ -1361,7 +1475,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     for (const [id, b] of tabs) b.setAttribute('aria-current', id === parent ? 'page' : 'false')
     filters.replaceChildren()
     for (const [id, label] of choices ?? []) {
-      if (id === 'dns' && !canViewDns()) continue
+      if ((id === 'dns' || id === 'referrals') && !canManagePrivateData()) continue
       const tab = button(label, 'quiet')
       tab.setAttribute('aria-pressed', String(id === dest))
       tab.onclick = () => route(id)
@@ -1375,6 +1489,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     if (dest === 'security') return showSecurity()
     if (dest === 'wallet') return showWallet()
     if (dest === 'dns') return showDns(pane, token)
+    if (dest === 'referrals') return showReferrals(token)
     if (dest === 'prices') {
       const pending = status('Đang tải giá bán…')
       pane.append(pending)
@@ -1452,7 +1567,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     b.onclick = () => route(tab)
   }
   const initial = standalone && new URLSearchParams(location.search).get('view')
-  const direct = (standalone && initial === 'prices') || initial === 'users' || orderViews.some(([id]) => id === initial)
+  const direct = (standalone && ['prices', 'referrals'].includes(initial)) || initial === 'users' || orderViews.some(([id]) => id === initial)
   await route(initial === 'mod-test' ? 'security' : direct ? initial : 'overview')
   heading.focus({ preventScroll: true })
   return { close: () => close(false) }

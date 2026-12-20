@@ -34,9 +34,10 @@ python3 -m playwright install chromium
 python3 tests/test_storefront.py
 python3 tests/test_home.py
 python3 tests/test_admin.py
+python3 tests/test_referrals.py
 ```
 
-Kiểm thử trình duyệt dùng bản SDK cục bộ và mô phỏng toàn bộ phản hồi mạng. Để kiểm tra SQL, dùng một dự án Supabase cục bộ trống, chạy các migration theo thứ tự, rồi chạy `psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/checkout.sql -f tests/mod-checkout.sql -f tests/full-discount.sql`. Kịch bản tự hoàn tác các thay đổi. Migration lập lịch cần pg_cron, pg_net, pgcrypto và Vault của Supabase.
+Kiểm thử trình duyệt dùng bản SDK cục bộ và mô phỏng toàn bộ phản hồi mạng. Để kiểm tra SQL, dùng một dự án Supabase cục bộ trống, chạy các migration theo thứ tự, rồi chạy `psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/checkout.sql -f tests/mod-checkout.sql -f tests/full-discount.sql -f tests/referrals.sql`. Kịch bản tự hoàn tác các thay đổi. Migration lập lịch cần pg_cron, pg_net, pgcrypto và Vault của Supabase.
 
 ## Vận hành
 
@@ -51,6 +52,14 @@ Kiểm thử trình duyệt dùng bản SDK cục bộ và mô phỏng toàn b�
 - Tài khoản, đăng nhập Google, ví và lịch sử đơn dùng chung `https://www.huuanh.shop/tai-khoan/`. Địa chỉ cũ chuyển về trang chính. Liên kết cũ đến trang tài khoản chỉ giữ lựa chọn đăng ký, gói mua, ví, đơn hàng và tham chiếu thanh toán hợp lệ.
 - Trang bán hàng và tài khoản dùng chung phiên Supabase trên miền đang phục vụ cửa hàng. Địa chỉ www được Supabase cho phép và chuyển hướng sang huuanh.shop kèm mã PKCE. Trình duyệt lưu phiên khách vào `huuanh-shop-session` để tránh khôi phục nhầm tài khoản từ trước khi tách miền. Khách cần đăng nhập lại một lần sau khi chuyển. Quản trị viên vẫn đăng nhập riêng tại `adminhuuanh.huuanh.shop`.
 - Hàm `customer-wallet` chỉ chấp nhận yêu cầu từ huuanh.shop và www.huuanh.shop, đưa khách về trang ví sau khi nạp tiền hoặc hủy thanh toán.
+
+## Giới thiệu nhận 2 tháng Locket Gold Mod
+
+1. Khách mở [Mời bạn bè](https://huuanh.shop/tai-khoan/?view=invite) để lấy link. Bạn mới cần mở link trước khi tạo Ha Account, xác minh email và tạo hồ sơ trong cùng tab trong vòng 24 giờ. Mỗi mã xác nhận do máy chủ ký chỉ dùng cho một lần đăng ký. Nếu có lỗi tạm thời, mở lại trang tài khoản trong tab đó để thử liên kết lại.
+2. Tiến độ chỉ tính lần kích hoạt Gold thành công đầu tiên của mỗi tài khoản mới. Gói Mod cần có link DNS, bao gồm cả dùng thử. Gold gốc cần thông tin kết nối đã xác thực và trạng thái giao thành công. Đăng ký, tạo đơn, chờ xử lý hoặc mua lại sau dùng thử đều không tăng thêm lượt.
+3. Khi đủ 3 bạn, khách gửi tên Locket nhận thưởng một lần. Vào [Ưu đãi → Giới thiệu](https://adminhuuanh.huuanh.shop/quan-tri/?view=referrals), kiểm tra tên người nhận, thời gian và 3 lượt kích hoạt. Duyệt hoặc từ chối kèm lý do. **Duyệt chỉ cập nhật trạng thái.** Chủ shop cấp đủ hai tháng Gold Mod thủ công rồi chọn **Đánh dấu đã cấp**. Khách xem được ghi chú, tránh đưa thông tin riêng tư vào đây.
+4. Các bảng trong `ha_invites` lưu mã HMAC của IP từ phiên Supabase Auth, mã trình duyệt và email đã chuẩn hóa. Giữ schema này ngoài danh sách schema công khai của Data API và giữ nguyên khóa trong `ha_invites.secrets`. Mỗi IP IPv4 hoặc dải IPv6 /64, trình duyệt và email được tính tối đa một lần. Có thể loại nhầm người dùng chung mạng. Đổi cả thiết bị, mạng và danh tính vẫn có thể qua bộ lọc, vì vậy cần duyệt thủ công.
+5. Migration cần `pgcrypto` trong schema `extensions` và phiên Supabase có `auth.sessions.ip`. Các hàm giới thiệu chỉ đọc dữ liệu đơn hàng và kích hoạt. Chạy `tests/referrals.sql` trên cơ sở dữ liệu thử nghiệm cục bộ trống sau khi áp dụng migration.
 
 ## Đơn hàng và ví
 

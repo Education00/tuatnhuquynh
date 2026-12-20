@@ -1,11 +1,13 @@
 import { date } from '../format.js'
 import { $, client, unwrap } from './client.js'
 import { setupWallet, setupOrders } from './history.js?v=linked1'
+import { setupInvite } from './invite.js?v=invite1'
 
 export function setupDashboard(state, { signOut, explain, prepareAvatar, initialView, walletReturn }) {
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const loadWallet = setupWallet(state, walletReturn)
   const loadOrders = setupOrders(state)
+  const invite = setupInvite(state)
   const ha = $('#account-dashboard')
   const haViews = [...ha.querySelectorAll('[data-view]')]
   const haBack = $('#view-back')
@@ -96,6 +98,8 @@ export function setupDashboard(state, { signOut, explain, prepareAvatar, initial
   function renderHaView(next) {
     for (const el of haViews) el.hidden = el.dataset.view !== next
     haView = next
+    invite.reset()
+    if (next === 'invite') invite.load()
     if (next === 'wallet') loadWallet(true)
     if (next === 'orders') loadOrders()
     document.body.dataset.dashboardView = next

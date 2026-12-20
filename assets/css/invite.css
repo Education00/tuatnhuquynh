@@ -1,0 +1,182 @@
+#invite-banner,
+.ha-dashboard .invite-hero {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2vw, 20px);
+  color: #fffaf0;
+  background: radial-gradient(ellipse at 90% 15%, #367655, transparent 56%), #164d3e;
+  border-radius: 24px;
+  box-shadow: 0 12px 28px #2556421c;
+  text-align: left;
+  line-height: 1.35;
+}
+#invite-banner {
+  max-width: 660px;
+  margin: 16px auto;
+  padding: 13px clamp(12px, 3vw, 24px);
+  text-decoration: none;
+}
+#invite-banner img {
+  width: clamp(42px, 12vw, 60px);
+  height: auto;
+}
+#invite-banner strong {
+  display: block;
+  text-wrap: balance;
+  font-size: clamp(15px, 3.8vw, 19px);
+  font-weight: 800;
+}
+#invite-banner small {
+  display: block;
+  margin-top: 3px;
+  color: #ffe0a0;
+  font-size: 13px;
+}
+#invite-banner svg {
+  flex: none;
+  margin-left: auto;
+  padding: 7px;
+  border-radius: 50%;
+  background: #ffc526;
+  color: #233426;
+}
+#invite-banner:hover svg {
+  background: #ffdb7a;
+}
+.ha-dashboard [data-view="invite"] {
+  max-width: 660px;
+  margin-inline: auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ha-dashboard .invite-hero,
+.ha-dashboard .invite-panel {
+  padding: clamp(16px, 4vw, 24px);
+}
+.invite-hero .eyebrow {
+  color: #ffe0a0;
+}
+.invite-hero img {
+  width: clamp(64px, 19vw, 110px);
+  height: auto;
+  margin-left: auto;
+}
+.ha-dashboard .invite-hero h2 {
+  margin: 5px 0 8px;
+  line-height: 1.2;
+  font-size: clamp(20px, 5vw, 28px);
+  letter-spacing: -.03em;
+  text-wrap: balance;
+}
+.ha-dashboard .invite-hero p {
+  font-size: 14px;
+  color: #e6f2e8;
+}
+.ha-dashboard .invite-panel,
+#invite-share-box,
+#invite-claim,
+#invite-claim-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.ha-dashboard .invite-panel h3 {
+  font-size: 18px;
+}
+.ha-dashboard .invite-panel p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.invite-panel p:empty {
+  display: none;
+}
+.invite-panel input {
+  min-width: 0;
+  font-size: 16px;
+}
+.invite-line,
+#invite-meter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#invite-meter span {
+  height: 9px;
+  flex: 1;
+  border-radius: 8px;
+  background: var(--mint);
+}
+#invite-meter .filled {
+  background: #efb23c;
+}
+#invite-progress {
+  color: var(--green);
+  font-size: 24px;
+}
+#invite-share-box {
+  margin-top: 8px;
+}
+.ha-dashboard .invite-button,
+#invite-refresh {
+  border: 0;
+  border-radius: 14px;
+  padding: 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.ha-dashboard .invite-button {
+  flex: 1;
+  min-height: 46px;
+  color: var(--paper);
+  background: var(--green);
+}
+#invite-refresh {
+  min-height: 44px;
+  color: var(--green);
+  background: var(--mint);
+}
+#invite-share,
+#invite-claim .invite-button {
+  background: var(--gold);
+  color: var(--ink);
+}
+.ha-dashboard .invite-support {
+  padding: 10px;
+  text-align: center;
+  font-weight: 650;
+  text-decoration: underline;
+  color: var(--green);
+}
+#invite-note {
+  white-space: pre-line;
+}
+#invite-reference {
+  font-size: 12px;
+}
+.invite-rules {
+  margin: 0;
+  padding-left: 21px;
+}
+.invite-rules li + li {
+  margin-top: 7px;
+}
+.invite-rules li::marker {
+  color: var(--green);
+  font-weight: 800;
+}
+.ha-dashboard .invite-limit {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fff4d9;
+  color: #5a4722;
+}
+
+#invite-entry {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f5eacb;
+  color: #154d3e;
+  font-size: 14px;
+  line-height: 1.5;
+}

@@ -1,9 +1,19 @@
 import { client, $, authUrl, publicKey, unwrap } from './client.js'
 import { purchasePlan } from './purchase.js?v=triallogin1'
-import { setupDashboard } from './dashboard.js?v=linked1'
+import { setupDashboard } from './dashboard.js?v=invite1'
+import { captureInvite, bindInvite } from './referral.js?v=invite1'
 import { openGoldWallet } from './wallet.js'
 
-// Supabase allows this exact URL. The host redirect preserves the PKCE code on the active storefront.
+const visitReady = captureInvite(new URLSearchParams(location.search).get('ref'))
+visitReady.then(valid => {
+  if (valid === undefined) return
+  const notice = $('#invite-entry')
+  notice.hidden = false
+  notice.textContent = valid
+    ? 'Bạn được mời dùng Locket Gold. Hãy tạo tài khoản mới trong tab này và kích hoạt Gold để người mời được tính lượt. Gói dùng thử cũng được tính.'
+    : 'Chưa ghi nhận được link mời. Hãy mở lại link trước khi tạo tài khoản nếu bạn muốn tham gia chương trình.'
+})
+// The host redirect preserves the PKCE code on the active storefront.
 const callbackUrl = 'https://www.huuanh.shop/tai-khoan/'
 let signupMode = new URLSearchParams(location.search).get('mode') === 'signup'
 const pendingKey = 'huuanh-account-challenge'
@@ -252,6 +262,7 @@ async function sendCode(kind, signup = false) {
   if (kind === 'recovery') {
     unwrap(await client.auth.resetPasswordForEmail(email, { redirectTo: callbackUrl }))
   } else {
+    await visitReady
     unwrap(
       await client.auth.signInWithOtp({
         email,
@@ -335,6 +346,8 @@ async function loadProfile(message = '', afterSignup = false) {
       show('setup', message)
       return
     }
+    await visitReady
+    await bindInvite()
     if (intent.connectGold === true) {
       location.replace('/?connect=gold#gold-connect')
       return
@@ -344,7 +357,7 @@ async function loadProfile(message = '', afterSignup = false) {
       return
     }
     dashboard.display(profile)
-    if (afterSignup && !goldWalletToken && !walletRequested && !ordersRequested) {
+    if (afterSignup && !goldWalletToken && !walletRequested && !ordersRequested && !inviteRequested) {
       $('#signup-success-name').textContent = profile.display_name
       show('signup-success')
       $('#title').focus({ preventScroll: true })
@@ -632,6 +645,7 @@ async function checkGoogleAvailability() {
 $('#google').onclick = () =>
   action(async () => {
     if ($('#google').hidden) return
+    await visitReady
     sessionStorage.setItem(checkoutIntentKey, JSON.stringify({ ...intent, at: Date.now() }))
     unwrap(await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: callbackUrl } }))
   })
@@ -672,6 +686,8 @@ client.auth.onAuthStateChange((event, session) => {
   if (event === 'SIGNED_OUT') {
     clearReset()
     user = null
+    dashboard.reset()
+    $('#invite-entry').hidden = true
     document.querySelector('#ha-private-dialog')?.remove()
     document.querySelector('.ha-admin')?.haAdminClose?.()
     try {
@@ -726,6 +742,7 @@ let intent = {
   connectGold: params.get('connect') === 'gold',
   token: isOrderToken(activeToken) ? activeToken : null,
   wallet: location.hash === '#wallet' || params.get('view') === 'wallet',
+  invite: params.get('view') === 'invite',
   orders: location.hash === '#orders' || params.get('view') === 'orders'
 }
 try {
@@ -737,7 +754,7 @@ try {
 } catch {}
 const purchase = purchasePlan(intent.purchase)
 const goldWalletToken = isOrderToken(intent.token) ? intent.token : null
-const { wallet: walletRequested, orders: ordersRequested } = intent
+const { wallet: walletRequested, orders: ordersRequested, invite: inviteRequested } = intent
 const state = {
   get user() {
     return user
@@ -754,13 +771,14 @@ const dashboard = setupDashboard(state, {
   explain,
   prepareAvatar,
   walletReturn,
-  initialView: walletRequested ? 'wallet' : ordersRequested ? 'orders' : 'home'
+  initialView: walletRequested ? 'wallet' : ordersRequested ? 'orders' : inviteRequested ? 'invite' : 'home'
 })
 for (const id of ['to-login', 'to-signup']) {
   const link = $('#' + id + ' a')
   const url = new URL(link.href)
   if (walletRequested || ordersRequested)
     url.searchParams.set('view', ordersRequested ? 'orders' : 'wallet')
+  if (inviteRequested) url.searchParams.set('view', 'invite')
   if (intent.connectGold === true) url.searchParams.set('connect', 'gold')
   if (purchase) url.searchParams.set('purchase', purchase)
   if (goldWalletToken) url.hash = 'goldWallet=' + goldWalletToken

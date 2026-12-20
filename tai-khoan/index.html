@@ -9,11 +9,12 @@
     <link rel="icon" type="image/webp" href="/assets/logos/flat-yellow.webp" />
     <link rel="stylesheet" href="/assets/css/account.css?v=authflow1" />
     <link rel="stylesheet" href="/assets/css/dashboard.css?v=authwait1" />
-    <link rel="modulepreload" href="/assets/js/account/auth.js?v=triallogin1" />
+    <link rel="modulepreload" href="/assets/js/account/auth.js?v=invite1" />
     <script defer src="/assets/vendor/supabase-js-2.120.0.js"></script>
-    <script type="module" src="/assets/js/account/entry.js?v=triallogin1"></script>
+    <script type="module" src="/assets/js/account/entry.js?v=invite1"></script>
     <link rel="stylesheet" href="/assets/css/owner-admin.css" />
     <link rel="stylesheet" href="/assets/css/account-entry.css?v=recovery2" />
+    <link rel="stylesheet" href="/assets/css/invite.css?v=invite1" />
   </head>
   <body data-account-stage="loading" data-dashboard-view="home">
     <header>
@@ -77,6 +78,7 @@
       </div>
       <div class="card-body">
         <form data-pane="email" hidden>
+          <p id="invite-entry" role="status" hidden></p>
           <button class="google" id="google" type="button">
             <img alt="" src="/assets/logos/google-g.png" width="19" height="19" />Tiếp tục với Google
           </button>
@@ -404,6 +406,15 @@
                         ><svg aria-hidden="true" class="tail" viewBox="0 0 24 24">
                           <path d="m9 5 7 7-7 7"></path>
                         </svg></button
+                      ><button type="button" class="row" data-go="invite">
+                        <span class="tile gold"
+                          ><svg aria-hidden="true" viewBox="0 0 24 24">
+                            <rect x="3" y="8" width="18" height="4" rx="1"></rect>
+                            <path d="M5 12v9h14v-9m-7 9V8C4 8 5 3 8 3c2 0 3 2 4 5 1-3 2-5 4-5 3 0 4 5-4 5"></path></svg></span
+                        ><span><b>Mời bạn bè</b><small>Mời 3 bạn nhận 2 tháng Locket Gold Mod</small></span
+                        ><svg aria-hidden="true" class="tail" viewBox="0 0 24 24">
+                          <path d="m9 5 7 7-7 7"></path>
+                        </svg></button
                       ><button type="button" class="row" data-go="help">
                         <span class="tile blue"
                           ><svg aria-hidden="true" class="" viewBox="0 0 24 24">
@@ -416,6 +427,61 @@
                       </button>
                     </div>
                   </section>
+                </div>
+              </section>
+              <section data-view="invite" class="stack" hidden aria-label="Mời bạn bè">
+                <div class="invite-hero">
+                  <div>
+                    <span class="eyebrow">Mời 3 bạn mới</span>
+                    <h2 tabindex="-1">Nhận miễn phí 2 tháng Locket Gold Mod</h2>
+                    <p>Tính cả lượt kích hoạt gói dùng thử.</p>
+                  </div>
+                  <img src="/assets/seasonal/noel/gifts.webp" width="110" height="110" loading="lazy" alt="" />
+                </div>
+                <div class="panel invite-panel">
+                  <div class="invite-line">
+                    <h3><span id="invite-progress">–/3</span> bạn hợp lệ</h3>
+                    <button id="invite-refresh" type="button">Cập nhật</button>
+                  </div>
+                  <div id="invite-meter" aria-hidden="true"><span></span><span></span><span></span></div>
+                  <p id="invite-waiting" hidden></p>
+                  <p id="invite-message" role="status"></p>
+                  <div id="invite-share-box" hidden>
+                    <label for="invite-link">Link mời của bạn</label>
+                    <input id="invite-link" type="url" readonly />
+                    <div class="invite-line">
+                      <button class="invite-button" id="invite-copy" type="button">Sao chép link</button>
+                      <button class="invite-button" id="invite-share" type="button" hidden>Chia sẻ</button>
+                    </div>
+                    <p id="invite-copy-message" role="status"></p>
+                  </div>
+                </div>
+                <div class="panel invite-panel" id="invite-reward" hidden>
+                  <form id="invite-claim" hidden>
+                    <h3>Bạn đã đủ 3 lượt mời!</h3>
+                    <label for="invite-handle">Tên người dùng Locket nhận thưởng</label>
+                    <input id="invite-handle" placeholder="@tenlocket" maxlength="65" autocomplete="off" autocapitalize="none"
+                      autocorrect="off" spellcheck="false" required aria-describedby="invite-handle-note" />
+                    <p id="invite-handle-note">Nhập tên Locket của bạn và kiểm tra kỹ trước khi gửi. Shop sẽ duyệt yêu cầu trước khi cấp gói.</p>
+                    <button type="submit" class="invite-button">Gửi yêu cầu nhận thưởng</button>
+                    <p id="invite-claim-message" role="status"></p>
+                  </form>
+                  <div id="invite-claim-status" role="status" hidden>
+                    <h3 id="invite-status-title"></h3>
+                    <p id="invite-recipient"></p>
+                    <p id="invite-note"></p>
+                    <p id="invite-reference"></p>
+                  </div>
+                  <a class="invite-support" href="https://zalo.me/0369587039" target="_blank" rel="noopener noreferrer">Liên hệ hỗ trợ qua Zalo</a>
+                </div>
+                <div class="panel invite-panel">
+                  <h3>Cách nhận thưởng</h3>
+                  <ol class="invite-rules">
+                    <li>Gửi link cho 3 bạn mới. Mỗi bạn cần đăng ký Ha Account từ link và xác minh email và hoàn tất hồ sơ trong vòng 24 giờ ở cùng tab.</li>
+                    <li>Mỗi bạn đăng nhập rồi kích hoạt Locket Gold thành công lần đầu. Gói Mod dùng thử cũng được tính.</li>
+                    <li>Khi đủ 3 lượt hợp lệ, quay lại đây để gửi yêu cầu. Shop kiểm tra và duyệt thưởng một lần cho mỗi người mời.</li>
+                  </ol>
+                  <p class="invite-limit">Mỗi Ha Account và mỗi tài khoản Locket chỉ được tính một lần. Các lượt trùng IP đăng nhập hoặc dùng chung trình duyệt sẽ không được tính. Dùng chung Wi-Fi có thể trùng IP.</p>
                 </div>
               </section>
               <section data-view="security" class="stack" hidden="" aria-label="Bảo mật">
