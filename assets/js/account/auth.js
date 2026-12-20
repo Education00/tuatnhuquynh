@@ -1,21 +1,61 @@
 import { client, $, authUrl, publicKey, unwrap } from './client.js'
 import { purchasePlan } from './purchase.js?v=triallogin1'
-import { setupDashboard } from './dashboard.js?v=invite1'
-import { captureInvite, bindInvite } from './referral.js?v=invite1'
+import { setupDashboard } from './dashboard.js?v=invite2'
+import { captureInvite, bindInvite } from './referral.js?v=invite2'
 import { openGoldWallet } from './wallet.js'
 
-const visitReady = captureInvite(new URLSearchParams(location.search).get('ref'))
-visitReady.then(valid => {
-  if (valid === undefined) return
-  const notice = $('#invite-entry')
-  notice.hidden = false
-  notice.textContent = valid
-    ? 'Bạn được mời dùng Locket Gold. Hãy tạo tài khoản mới trong tab này và kích hoạt Gold để người mời được tính lượt. Gói dùng thử cũng được tính.'
-    : 'Chưa ghi nhận được link mời. Hãy mở lại link trước khi tạo tài khoản nếu bạn muốn tham gia chương trình.'
-})
 // The host redirect preserves the PKCE code on the active storefront.
 const callbackUrl = 'https://www.huuanh.shop/tai-khoan/'
 let signupMode = new URLSearchParams(location.search).get('mode') === 'signup'
+const referral = $('#signup-referral')
+const referralStatus = $('#signup-referral-status')
+const inviteNotice = $('#invite-entry')
+let inviteState = 'loading'
+function displayInvite(state) {
+  inviteState = state
+  $('#signup-referral-field').hidden = !signupMode || state === 'saved' || state === 'loading'
+  inviteNotice.hidden = !state || state === 'loading'
+  if (inviteNotice.hidden) return
+  if (state === 'saved') {
+    referral.value = ''
+    inviteNotice.textContent = 'Bạn được mời dùng Locket Gold. Hãy xác minh email và hoàn tất hồ sơ mới ở tab này trong 24 giờ. Kích hoạt Gold hoặc dùng thử để người mời được tính lượt.'
+  } else if (state === 'expired') {
+    inviteNotice.textContent = 'Lời mời đã hết hạn. Hãy mở lại link hoặc nhập mã trước khi đăng ký.'
+  } else {
+    inviteNotice.textContent = 'Chưa ghi nhận được link mời. Hãy mở lại link hoặc nhập mã trước khi đăng ký.'
+  }
+}
+const visitReady = captureInvite(new URLSearchParams(location.search).get('ref')).then(displayInvite)
+referral.oninput = () => {
+  referral.removeAttribute('aria-invalid')
+  referralStatus.textContent = ''
+}
+async function prepareSignup() {
+  await visitReady
+  if (!signupMode) return true
+  if (inviteState === 'saved') {
+    // The form may have stayed open beyond the signed visit's lifetime.
+    if ((await captureInvite()) === 'saved') return true
+    displayInvite('expired')
+    referral.focus()
+    return false
+  }
+  const code = referral.value.trim()
+  if (!code) return true
+  referral.readOnly = true
+  const result = await captureInvite(code)
+  referral.readOnly = false
+  if (result === 'saved') {
+    displayInvite(result)
+    return true
+  }
+  referralStatus.textContent = result === 'invalid'
+    ? 'Mã giới thiệu không hợp lệ. Hãy kiểm tra lại hoặc xóa mã để tiếp tục.'
+    : 'Chưa kiểm tra được mã giới thiệu. Hãy thử lại hoặc xóa mã để tiếp tục.'
+  referral.setAttribute('aria-invalid', 'true')
+  referral.focus()
+  return false
+}
 const pendingKey = 'huuanh-account-challenge'
 const resetKey = 'huuanh-account-reset'
 const titles = {
@@ -163,6 +203,7 @@ function show(name, message = '') {
   $('#title').textContent = name === 'email' ? (signupMode ? 'Đăng ký' : loginTitle) : titles[name]
   $('#status').textContent = message
   if (name === 'email') {
+    displayInvite(inviteState)
     $('[name="email"]').value = email
     $('#email-continue').textContent = signupMode ? 'Đăng ký' : 'Tiếp tục bằng email'
     $('#to-signup').hidden = signupMode
@@ -343,11 +384,16 @@ async function loadProfile(message = '', afterSignup = false) {
       paintSetupPassword()
       const form = $('[data-pane="setup"]')
       form.elements.name.value ||= user.user_metadata?.full_name || ''
-      show('setup', message)
+      const reminders = {
+        saved: 'Để ghi nhận lời mời, hãy hoàn tất hồ sơ ở tab này trong vòng 24 giờ kể từ khi nhận lời mời.',
+        expired: 'Lời mời đã hết hạn. Bạn vẫn có thể hoàn tất hồ sơ.'
+      }
+      show('setup', message || reminders[inviteState])
       return
     }
     await visitReady
-    await bindInvite()
+    const binding = await bindInvite()
+    if (binding) displayInvite()
     if (intent.connectGold === true) {
       location.replace('/?connect=gold#gold-connect')
       return
@@ -359,7 +405,12 @@ async function loadProfile(message = '', afterSignup = false) {
     dashboard.display(profile)
     if (afterSignup && !goldWalletToken && !walletRequested && !ordersRequested && !inviteRequested) {
       $('#signup-success-name').textContent = profile.display_name
-      show('signup-success')
+      const inviteMessages = {
+        bound: 'Đã ghi nhận lời mời. Kích hoạt Gold hoặc dùng thử để người mời được tính lượt.',
+        expired: 'Lời mời đã quá hạn 24 giờ nên không được tính.',
+        ineligible: 'Lượt giới thiệu này không đủ điều kiện để được tính.'
+      }
+      show('signup-success', binding ? inviteMessages[binding] : 'Chưa ghi nhận được lời mời. Hãy mở lại trang tài khoản trong vòng 24 giờ kể từ khi nhận lời mời để thử lại.')
       $('#title').focus({ preventScroll: true })
       window.scrollTo(0, 0)
     } else {
@@ -379,7 +430,7 @@ submit('email', async (form, method) => {
     show('password')
     return
   }
-  await sendCode('email', signupMode)
+  if (await prepareSignup()) await sendCode('email', signupMode)
 })
 submit('otp', async (form) => {
   clearTimeout(otpTimer)
@@ -645,7 +696,7 @@ async function checkGoogleAvailability() {
 $('#google').onclick = () =>
   action(async () => {
     if ($('#google').hidden) return
-    await visitReady
+    if (!(await prepareSignup())) return
     sessionStorage.setItem(checkoutIntentKey, JSON.stringify({ ...intent, at: Date.now() }))
     unwrap(await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: callbackUrl } }))
   })

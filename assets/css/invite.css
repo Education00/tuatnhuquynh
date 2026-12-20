@@ -70,11 +70,10 @@
 .ha-dashboard .invite-hero p {
   font-size: 14px;
   color: #e6f2e8;
+  text-wrap: pretty;
 }
 .ha-dashboard .invite-panel,
-#invite-share-box,
-#invite-claim,
-#invite-claim-status {
+#invite-claim {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
@@ -113,8 +112,29 @@
   color: var(--green);
   font-size: 24px;
 }
-#invite-share-box {
-  margin-top: 8px;
+#invite-claim {
+  margin-top: 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.invite-code-line {
+  background: var(--mint);
+  border: 1px dashed #a7c5a9;
+  border-radius: 16px;
+  padding: 4px 4px 4px 12px;
+  margin-bottom: 4px;
+}
+#invite-code {
+  color: var(--green);
+  font: 700 clamp(15px, 4.6vw, 20px)/1.4 ui-monospace, monospace;
+  letter-spacing: .05em;
+  user-select: all;
+  -webkit-user-select: all;
+}
+#invite-copy-code {
+  flex: none;
+  background: var(--paper);
+  color: var(--green);
 }
 .ha-dashboard .invite-button,
 #invite-refresh {
@@ -147,10 +167,38 @@
   text-decoration: underline;
   color: var(--green);
 }
-#invite-note {
+#invite-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 24rem;
+  overflow-y: auto;
+}
+.invite-claim-row {
+  display: grid;
+  gap: 4px;
+}
+.invite-claim-row + .invite-claim-row {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.invite-round {
+  color: var(--muted);
+}
+.invite-status-title {
+  color: var(--green);
+}
+.invite-claim-row[data-status="pending"] .invite-status-title {
+  color: #8b5b14;
+}
+.invite-claim-row[data-status="rejected"] .invite-status-title {
+  color: #a53237;
+}
+.invite-note {
   white-space: pre-line;
 }
-#invite-reference {
+.ha-dashboard .invite-panel .invite-reference {
   font-size: 12px;
 }
 .invite-rules {
@@ -179,4 +227,13 @@
   color: #154d3e;
   font-size: 14px;
   line-height: 1.5;
+}
+#signup-referral-status {
+  display: block;
+  margin-top: 6px;
+  font: 500 .8125rem/1.4 Inter, system-ui, sans-serif;
+  color: var(--entry-danger, #a53237);
+}
+#signup-referral-status:empty {
+  display: none;
 }

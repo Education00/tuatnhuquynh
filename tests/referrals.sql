@@ -178,4 +178,84 @@ begin
   assert public.referral_program(browser_id)#>>'{claim,status}'='rejected';
   assert public.referral_program(browser_id,'again')#>>'{claim,note}'='Not eligible';
 end $$;
+
+-- Codes, UUID links and claims in multiple rounds share the same identities.
+do $$
+declare
+  owner_id uuid:=pg_temp.new_account(31,'203.0.113.31');
+  browser_id uuid:=gen_random_uuid(); admin_id uuid; friend uuid;
+  data jsonb; history jsonb; short_code text; link_code uuid; ticket text;
+  first_batch text; next_batch text; first_claim uuid; second_claim uuid;
+begin
+  assert not has_function_privilege('anon','public.referral_rewards(uuid,text,text)','execute');
+  assert not has_function_privilege('authenticated','ha_invites.batch_key(uuid,uuid[])','execute');
+  set local role authenticated;
+  data:=public.referral_rewards(browser_id);
+  reset role;
+  short_code:=data->>'invite_code';
+  link_code:=(data->>'code')::uuid;
+  assert short_code ~ '^[A-F0-9]{10}$' and link_code is not null;
+  assert data->>'batch' is null and data->>'available'='0' and data->'claims'='[]'::jsonb;
+  assert public.referral_program(browser_id)->>'code'=link_code::text;
+  set local role anon;
+  assert public.referral_code_visit('unknown')='{}'::jsonb;
+  assert public.referral_code_visit(null)='{}'::jsonb;
+  ticket:=public.referral_code_visit(' '||lower(short_code)||' ')->>'ticket';
+  assert split_part(ticket,'.',1)=link_code::text;
+  reset role;
+  assert public.referral_bind(ticket,gen_random_uuid())->>'status'='ineligible','no self-referral by code';
+  perform pg_temp.new_account(32,'203.0.113.31');
+  assert public.referral_bind(ticket,gen_random_uuid())->>'status'='ineligible','code checks IP too';
+  ticket:=link_code::text||'.'||floor(extract(epoch from clock_timestamp()-interval '25 hours')*1000000)::bigint;
+  ticket:=ticket||'.'||ha_invites.digest('visit:'||ticket);
+  perform pg_temp.new_account(33,'203.0.113.33');
+  assert public.referral_bind(ticket,gen_random_uuid())->>'status'='expired';
+  for n in 34..40 loop
+    ticket:=case when n%2=0 then public.referral_code_visit(short_code)->>'ticket'
+                 else public.referral_visit(link_code)->>'ticket' end;
+    friend:=pg_temp.new_account(n,'203.0.113.0'::inet+n);
+    assert public.referral_bind(ticket,gen_random_uuid())->>'status'='bound';
+    insert into public.mod_trials(uid,trial_token,receipt_account_id,created_at,locket_handle,links)
+      values('trial-round-'||n,gen_random_uuid(),friend,clock_timestamp(),'round_'||n,
+             '{"dns_install_url":"https://example.invalid/round"}');
+  end loop;
+  perform pg_temp.sign_in(owner_id);
+  set local role authenticated;
+  data:=public.referral_rewards(browser_id);
+  assert data->>'progress'='3' and data->>'available'='7' and data->>'total'='7';
+  first_batch:=data->>'batch';
+  assert first_batch is not null and public.referral_rewards(browser_id,'repeat',null)->>'error'='not_ready';
+  assert public.referral_rewards(browser_id,'repeat','forged')->>'error'='stale_batch';
+  data:=public.referral_rewards(browser_id,'@Repeat',first_batch);
+  first_claim:=(data#>>'{claims,0,id}')::uuid;
+  next_batch:=data->>'batch';
+  assert next_batch<>first_batch and data->>'available'='4' and data#>>'{claims,0,round}'='1';
+  assert public.referral_rewards(browser_id,'repeat',first_batch)->>'error'='stale_batch','replayed first submit';
+  assert public.referral_program(browser_id,'repeat')#>>'{claim,id}'=first_claim::text,'older page';
+  data:=public.referral_rewards(browser_id,'repeat',next_batch);
+  second_claim:=(data#>>'{claims,0,id}')::uuid;
+  assert second_claim<>first_claim and data#>>'{claims,0,round}'='2' and data#>>'{claims,1,round}'='1';
+  assert data->>'available'='1' and data->>'progress'='1' and data->>'batch' is null;
+  assert data->>'invite_code'=short_code and data->>'code'=link_code::text;
+  assert public.referral_rewards(browser_id,'repeat',next_batch)->>'error'='stale_batch','not enough left';
+  reset role;
+  assert (select count(distinct value) from ha_invites.claims r cross join lateral unnest(r.friends) as value
+             where r.user_id=owner_id)=6,'each new account credited once';
+  admin_id:=pg_temp.new_account(41,'203.0.113.41');
+  update auth.users set raw_app_meta_data='{"role":"admin","owner_console":true}' where id=admin_id;
+  history:=public.review_referrals()->'items';
+  assert (select count(*) from jsonb_array_elements(history) as item
+      where item->>'handle'='repeat' and jsonb_array_length(item->'activations')=3)=2;
+  assert (select item#>>'{activations,0,handle}' from jsonb_array_elements(history) item
+            where item->>'id'=first_claim::text)='round_34';
+  assert (select item#>>'{activations,0,handle}' from jsonb_array_elements(history) item
+            where item->>'id'=second_claim::text)='round_37';
+  perform public.review_referrals(second_claim,'approve');
+  perform public.review_referrals(second_claim,'deliver','Second round');
+  perform public.review_referrals(first_claim,'reject','Rejected first');
+  perform pg_temp.sign_in(owner_id);
+  data:=public.referral_rewards(browser_id);
+  assert data#>>'{claims,0,status}'='delivered' and data#>>'{claims,1,status}'='rejected';
+  assert data->>'available'='1','no recycling rejected claims';
+end $$;
 rollback;

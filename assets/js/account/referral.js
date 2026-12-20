@@ -17,37 +17,44 @@ export function deviceId() {
 
 function savedVisit() {
   const saved = JSON.parse(sessionStorage.getItem(visitKey))
-  if (saved?.ticket && Date.now() - saved.at < ttl) return saved
-  if (saved) sessionStorage.removeItem(visitKey)
-  return null
+  if (!saved?.ticket) return null
+  return { ticket: saved.ticket, expired: Date.now() - saved.at >= ttl }
 }
 
 // Get server time before signup. A link opened after account creation cannot backdate a visit.
 export async function captureInvite(code) {
-  if (!uuid.test(code || '')) return
   try {
-    if (savedVisit()) return true
-    const data = unwrap(await client.rpc('referral_visit', { p_code: code }).abortSignal(AbortSignal.timeout(4000)))
-    if (data?.ticket) {
-      sessionStorage.setItem(visitKey, JSON.stringify({ ticket: data.ticket, at: Date.now() }))
-      return true
-    }
+    const visit = savedVisit()
+    if (visit && !visit.expired) return 'saved'
+    if (!code) return visit ? 'expired' : undefined
+    const short = /^[a-f0-9]{10}$/i.test(code)
+    if (!short && !uuid.test(code)) return 'invalid'
+    const rpc = short ? 'referral_code_visit' : 'referral_visit'
+    const data = unwrap(await client.rpc(rpc, { p_code: short ? code.toUpperCase() : code })
+      .abortSignal(AbortSignal.timeout(4000)))
+    if (!data?.ticket) return 'invalid'
+    sessionStorage.setItem(visitKey, JSON.stringify({ ticket: data.ticket, at: Date.now() }))
+    return 'saved'
   } catch {
-    // A referral service failure must never prevent authentication or purchasing.
+    return code ? 'unavailable' : undefined
   }
-  return false
 }
 
+// A falsy result means retry later. All other outcomes allow the invite dashboard to load.
 export async function bindInvite() {
   try {
     const visit = savedVisit()
-    if (!visit) return true
+    if (!visit) return 'none'
+    if (visit.expired) {
+      sessionStorage.removeItem(visitKey)
+      return 'expired'
+    }
     const data = unwrap(await client.rpc('referral_bind', {
       p_ticket: visit.ticket, p_device: deviceId()
     }).abortSignal(AbortSignal.timeout(3500)))
     if (!['bound', 'ineligible', 'expired'].includes(data?.status)) return false
     sessionStorage.removeItem(visitKey)
-    return true
+    return data.status
   } catch {
     // Retry on the next account visit while the signed ticket is valid.
     return false

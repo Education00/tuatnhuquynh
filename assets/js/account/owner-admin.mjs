@@ -1111,7 +1111,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
   async function showReferrals(token) {
     const card = section(
       'Thưởng giới thiệu · 2 tháng Locket Gold Mod',
-      'Kiểm tra 3 bạn mới đã kích hoạt, kể cả dùng thử. Sau khi duyệt, hãy cấp gói thủ công cho đúng tài khoản Locket rồi xác nhận đã cấp tại đây.'
+      'Mỗi đợt cần 3 bạn mới kích hoạt, kể cả dùng thử. Kiểm tra đúng đợt và tài khoản Locket trước khi cấp thủ công 2 tháng Gold Mod. Mỗi đợt chỉ cấp một lần.'
     )
     const msg = status('Đang tải yêu cầu…')
     const list = el('div', 'ha-admin-directory')
@@ -1127,8 +1127,10 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     }
     const account = name => name ? '@' + asText(name).replace(/^@/, '') : '—'
 
-    function detailsFor(item) {
+    function detailsFor(item, reward) {
       const details = el('div', 'ha-admin-card ha-admin-user-detail')
+      details.setAttribute('role', 'group')
+      details.setAttribute('aria-label', reward)
       const rows = array(item.activations).map(friend => [
         account(friend.username), account(friend.handle), friend.kind === 'trial' ? 'Dùng thử' : 'Trả phí',
         date(friend.created_at), date(friend.activated_at)
@@ -1137,7 +1139,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
         table(['Ha Account', 'Locket', 'Gói', 'Đăng ký', 'Kích hoạt'], rows, 'Chưa có lượt kích hoạt.'),
         el('p', 'ha-admin-muted', 'Khách sẽ thấy ghi chú. Không ghi thông tin của người được mời, mật khẩu hoặc link DNS.')
       )
-      if (item.note) details.append(el('p', '', 'Ghi chú đã gửi · ' + item.note))
+      if (item.note) details.append(el('p', '', 'Ghi chú đợt ' + item.round + ' đã gửi · ' + item.note))
       if (item.status !== 'pending' && item.status !== 'approved') return details
 
       if (rows.length !== 3) {
@@ -1156,13 +1158,14 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
             note.focus()
             return
           }
-          const description = explanation + (text ? '\nGhi chú cho khách · ' + text : '')
-          if (!await confirmAction(root, label + ' cho ' + recipient + '?', description, 'Xác nhận')) return
+          const description = 'Người mời · ' + account(item.username) + '\n' + explanation +
+            (text ? '\nGhi chú cho khách · ' + text : '')
+          if (!await confirmAction(root, label + ' · ' + reward + '?', description, 'Xác nhận')) return
           if (!live(token)) return
           resultMessage(feedback, 'Đang lưu…')
           try {
             const data = await request('review_referrals', { claim: item.id, action, note: text || null })
-            if (live(token)) render(data, recipient + ' · ' + confirmations[action])
+            if (live(token)) render(data, reward + ' · ' + confirmations[action])
           } catch (error) {
             if (error.code !== 'conflict') throw error
             actions.replaceChildren()
@@ -1177,21 +1180,24 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
         if (rows.length === 3)
           addAction('approve', 'Duyệt yêu cầu', 'Hệ thống chỉ ghi nhận đã duyệt. Bạn cần cấp 2 tháng Locket Gold Mod thủ công.')
       } else if (rows.length === 3) {
-        addAction('deliver', 'Đánh dấu đã cấp', 'Chỉ xác nhận sau khi đã cấp đủ 2 tháng Locket Gold Mod cho ' + recipient + '. Thao tác này không tự cấp gói.')
+        addAction('deliver', 'Đánh dấu đã cấp', 'Chỉ xác nhận sau khi đã cấp đủ 2 tháng Locket Gold Mod cho ' + recipient + ' trong đợt ' + item.round + '. Thao tác này không tự cấp gói.')
       }
-      details.append(field('Ghi chú cho khách · Cần 5–200 ký tự khi từ chối hoặc xác nhận đã cấp', note), feedback, actions)
+      details.append(el('strong', '', reward), field('Ghi chú cho khách đợt ' + item.round + ' · Cần 5–200 ký tự khi từ chối hoặc xác nhận đã cấp', note), feedback, actions)
       return details
     }
 
     function render(data, message) {
-      if (!Array.isArray(data?.items)) throw Error('invalid_referrals')
+      if (!Array.isArray(data?.items) || data.items.some(item => !Number.isInteger(item.round) || item.round < 1))
+        throw Error('invalid_referrals')
       list.replaceChildren()
       resultMessage(msg, message || (data.items.length ? 'Tối đa 100 yêu cầu, ưu tiên các yêu cầu chờ duyệt và chờ cấp.' : 'Chưa có yêu cầu nhận thưởng.'))
       for (const item of data.items) {
+        const reward = 'Đợt ' + item.round + ' · Locket ' + account(item.handle)
         const row = el('article', 'ha-admin-user')
+        row.setAttribute('aria-label', reward)
         const title = el('div')
         title.append(
-          el('strong', '', 'Locket nhận thưởng · ' + account(item.handle)),
+          el('strong', '', reward),
           el('p', 'ha-admin-muted', 'Người mời · ' + account(item.username) + ' · ' + date(item.created_at))
         )
         const toggle = button('Xem lượt kích hoạt')
@@ -1201,7 +1207,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
           if (writing) return
           const open = !details?.isConnected
           if (open) {
-            details ??= detailsFor(item)
+            details ??= detailsFor(item, reward)
             row.after(details)
           } else details.remove()
           toggle.setAttribute('aria-expanded', String(open))
