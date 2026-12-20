@@ -24,6 +24,7 @@ batch = uuid4().hex
 attempts = []
 errors, events, devices = [], [], set()
 binding = "bound"
+reopen = False
 
 
 def rewards(body):
@@ -61,6 +62,10 @@ def serve(route):
         if path.is_dir():
             path /= "index.html"
         assert path.resolve().is_relative_to(Path.cwd()) and path.is_file(), path
+        if reopen and path.name == "index.html":
+            html = path.read_text().replace('id="invite-banner" hidden', 'id="invite-banner"')
+            html = html.replace('data-go="invite" hidden', 'data-go="invite"')
+            return route.fulfill(content_type="text/html", body=html)
         return route.fulfill(path=path, content_type=mimetypes.guess_type(path)[0])
 
     assert url.hostname == "kvhqzctzfaukormgtbov.supabase.co", url.hostname
@@ -125,6 +130,30 @@ with sync_playwright() as pw:
             Object.defineProperty(navigator, 'clipboard', {value:{writeText:async text=>window.copied=text}})""")
         return p
 
+    page = open_page()
+    page.goto(shop)
+    expect(page.locator("#invite-banner")).to_be_hidden()
+    for link in (account + "?mode=signup", invite_url):
+        page.goto(link)
+        expect(page.locator("#google")).to_be_visible()
+        expect(page.locator("#signup-referral-field")).to_be_hidden()
+        expect(page.locator("#invite-entry")).to_be_hidden()
+        expect(page.locator("#email-continue")).to_be_enabled()
+    page.goto(account + "?view=invite")
+    page.locator("#google").click()
+    expect(page.locator("[data-view=home]")).to_be_visible()
+    expect(page.locator("[data-go=invite]")).to_be_hidden()
+    page.goto(account + "?view=invite")
+    expect(page.locator("[data-view=home]")).to_be_visible()
+    expect(page.locator("[data-view=invite]")).to_be_hidden()
+    expect(page.locator(".row[data-go=wallet]")).to_be_visible()
+    assert not any(event.startswith("referral_") for event in events)
+    page.context.close()
+    print("PASS referrals hidden on home, signup, old links and account after login")
+
+    # Reopen only in the intercepted HTML to keep testing the original program.
+    reopen = True
+    events.clear()
     page = open_page()
     page.goto(shop)
     page.locator("#invite-banner").click()

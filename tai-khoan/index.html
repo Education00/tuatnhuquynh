@@ -9,9 +9,9 @@
     <link rel="icon" type="image/webp" href="/assets/logos/flat-yellow.webp" />
     <link rel="stylesheet" href="/assets/css/account.css?v=authflow1" />
     <link rel="stylesheet" href="/assets/css/dashboard.css?v=authwait1" />
-    <link rel="modulepreload" href="/assets/js/account/auth.js?v=refund1" />
+    <link rel="modulepreload" href="/assets/js/account/auth.js?v=refhidden1" />
     <script defer src="/assets/vendor/supabase-js-2.120.0.js"></script>
-    <script type="module" src="/assets/js/account/entry.js?v=refund1"></script>
+    <script type="module" src="/assets/js/account/entry.js?v=refhidden1"></script>
     <link rel="stylesheet" href="/assets/css/owner-admin.css" />
     <link rel="stylesheet" href="/assets/css/account-entry.css?v=recovery2" />
     <link rel="stylesheet" href="/assets/css/invite.css?v=invite2" />
@@ -420,7 +420,7 @@
                         ><svg aria-hidden="true" class="tail" viewBox="0 0 24 24">
                           <path d="m9 5 7 7-7 7"></path>
                         </svg></button
-                      ><button type="button" class="row" data-go="invite">
+                      ><button type="button" class="row" data-go="invite" hidden>
                         <span class="tile gold"
                           ><svg aria-hidden="true" viewBox="0 0 24 24">
                             <rect x="3" y="8" width="18" height="4" rx="1"></rect>
@@ -733,7 +733,6 @@
         document.getElementById('title').textContent = signup ? 'Đăng ký' : params.has('purchase') ? 'Đăng nhập để mua gói' : 'Chào mừng trở lại'
         if (signup) {
           submit.textContent = 'Đăng ký'
-          document.getElementById('signup-referral-field').hidden = params.has('ref') || !!sessionStorage.getItem('ha-invite-visit')
           document.getElementById('to-signup').hidden = true
           document.getElementById('to-login').hidden = false
           document.getElementById('account-home').hidden = true

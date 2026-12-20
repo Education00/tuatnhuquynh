@@ -7,11 +7,14 @@ import { openGoldWallet } from './wallet.js'
 // The host redirect preserves the PKCE code on the active storefront.
 const callbackUrl = 'https://www.huuanh.shop/tai-khoan/'
 let signupMode = new URLSearchParams(location.search).get('mode') === 'signup'
+// To reopen referrals, unhide this account button and the storefront banner.
+const invitesEnabled = !$('[data-go="invite"]').hidden
 const referral = $('#signup-referral')
 const referralStatus = $('#signup-referral-status')
 const inviteNotice = $('#invite-entry')
 let inviteState = 'loading'
 function displayInvite(state) {
+  if (!invitesEnabled) return
   inviteState = state
   $('#signup-referral-field').hidden = !signupMode || state === 'saved' || state === 'loading'
   inviteNotice.hidden = !state || state === 'loading'
@@ -25,14 +28,16 @@ function displayInvite(state) {
     inviteNotice.textContent = 'Chưa ghi nhận được link mời. Hãy mở lại link hoặc nhập mã trước khi đăng ký.'
   }
 }
-const visitReady = captureInvite(new URLSearchParams(location.search).get('ref')).then(displayInvite)
+const visitReady = invitesEnabled
+  ? captureInvite(new URLSearchParams(location.search).get('ref')).then(displayInvite)
+  : Promise.resolve()
 referral.oninput = () => {
   referral.removeAttribute('aria-invalid')
   referralStatus.textContent = ''
 }
 async function prepareSignup() {
   await visitReady
-  if (!signupMode) return true
+  if (!signupMode || !invitesEnabled) return true
   if (inviteState === 'saved') {
     // The form may have stayed open beyond the signed visit's lifetime.
     if ((await captureInvite()) === 'saved') return true
@@ -392,7 +397,7 @@ async function loadProfile(message = '', afterSignup = false) {
       return
     }
     await visitReady
-    const binding = await bindInvite()
+    const binding = invitesEnabled ? await bindInvite() : 'none'
     if (binding) displayInvite()
     if (intent.connectGold === true) {
       location.replace('/?connect=gold#gold-connect')
@@ -803,6 +808,8 @@ try {
     if (saved && Date.now() - saved.at < 15 * 60000) intent = saved
   }
 } catch {}
+// A saved OAuth redirect may predate the pause.
+if (!invitesEnabled) intent.invite = false
 const purchase = purchasePlan(intent.purchase)
 const goldWalletToken = isOrderToken(intent.token) ? intent.token : null
 const { wallet: walletRequested, orders: ordersRequested, invite: inviteRequested } = intent
