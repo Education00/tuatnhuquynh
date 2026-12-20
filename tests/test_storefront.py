@@ -19,6 +19,8 @@ user = {
 me = {"display_name": "Thanh An", "username": "thanh_an", "avatar": None}
 token = "1a0fae76-22c0-4567-a4d7-53f97c32abec"
 activation = {}
+refund_reason = "Lý do hoàn tiền: Kích hoạt thất bại"
+refund_notice = "Tiền hoàn sẽ được cộng vào ví Ha Account, kể cả khi bạn thanh toán bằng QR."
 install = "https://manhlocket.click/u/fixture/locketgold.mobileconfig"
 gold = {
     "token": token,
@@ -105,11 +107,18 @@ def fulfill(r):
         "user": user,
         "customer_accounts": me,
         "my_wallet_balance": 100000,
-        "my_wallet_activity": [{"kind": "credit", "amount": 100000, "created_at": "2026-12-12T01:11:00Z"}],
+        "my_wallet_activity": [
+            {"id":"r49", "kind":"refund", "order_code":49, "amount":9000,
+             "created_at":"2026-12-12T02:11:00Z", "paid_at":"2026-12-12T02:11:00Z"},
+            {"kind":"credit", "amount":100000, "created_at":"2026-12-12T01:11:00Z"}
+        ],
         "my_order_history": {
             "trials": [{"plan":"trial", "expires_at":"2099-01-01T00:00:00Z",
                         "dns_install_url":"https://manhlocket.click/u/trial/test.mobileconfig"}],
             "orders": [
+                {"order_code":49, "plan":"month", "amount":9000, "checkout_token":token,
+                 "paid_at":"2026-12-12T02:11:00Z", "created_at":"2026-12-12T02:11:00Z",
+                 "locket_handle":"refunded", "mod_state":"refunded", "dns_install_url":install},
                 {"order_code":48, "plan":"quarter", "amount":25000, "checkout_token":token,
                  "paid_at":"2026-12-12T01:11:00Z", "created_at":"2026-12-12T01:11:00Z",
                  "locket_handle":"tester", "dns_install_url":install},
@@ -440,6 +449,12 @@ with sync_playwright() as pw:
         page.locator("[data-go=wallet]").first.wait_for()
         page.locator("[data-go=wallet]").first.click()
         expect(page.locator("#wallet-history")).to_contain_text("Cộng tiền")
+        refund = page.locator("#wallet-history .wallet-entry").filter(has_text="#49")
+        expect(refund).to_contain_text("+9.000")
+        expect(refund).to_contain_text("Hoàn tiền Locket Mod")
+        expect(refund).to_contain_text(refund_reason)
+        expect(refund).not_to_contain_text("Nạp tiền")
+        expect(refund.locator("a")).to_have_count(0)
         fail_wallet = True
         page.locator("#wallet-refresh").click()
         expect(page.locator("#wallet-status")).to_contain_text("Chưa tải được")
@@ -548,6 +563,13 @@ with sync_playwright() as pw:
         expect(page.locator('[data-view=orders]')).to_be_visible()
         history = page.locator('#orders-history')
         expect(history.locator('.order-dns')).to_have_count(2)
+        refund = history.locator(".wallet-entry").filter(has_text="#49")
+        expect(refund).to_contain_text("9.000")
+        expect(refund).to_contain_text("Đã hoàn tiền vào ví Ha Account")
+        expect(refund).to_contain_text(refund_reason)
+        expect(refund).not_to_contain_text("Đã thanh toán")
+        expect(refund.locator(".order-dns")).to_have_count(0)
+        expect(refund.get_by_text("Xem biên nhận")).to_have_attribute("href", "https://payment.huuanh.shop/o/" + token)
         assert not gold_activations
         history.locator('.zio-gold button').click()
         expect(history.locator('.zio-gold')).to_contain_text('@fixture')
@@ -783,6 +805,7 @@ with sync_playwright() as pw:
         page.reload()
         expect(page.locator('.transfer-qr')).to_be_visible()
         expect(page.get_by_text("Mã QR chỉ sử dụng 1 lần", exact=True)).to_be_visible()
+        expect(page.locator(".mod-qr-notice")).to_contain_text(refund_notice)
         activation.clear()
         activation.update(activation="review", amount=65000)
         page.get_by_text("Kiểm tra giao dịch ngay").click()
@@ -830,6 +853,7 @@ with sync_playwright() as pw:
         dialog.locator(".md-apply").click()
         expect(dialog.locator(".md-action")).to_contain_text("9.000")
         dialog.locator('input[value="wallet"]').check()
+        expect(dialog.locator(".md-methods")).to_contain_text(refund_notice)
         expect(dialog.locator(".md-action")).to_contain_text("Thanh toán bằng ví")
         for width in (320,390):
             page.set_viewport_size({"width":width,"height":844})
@@ -844,6 +868,45 @@ with sync_playwright() as pw:
         assert requests.count(("create-locket-order","wallet")) == 1
         assert requests.count(("create-locket-order","begin")) == 1
         print("Mod coupon, apply/remove, wallet and activation OK")
+
+        # A refund is final, even if a cached response includes a stale DNS link.
+        for method, amount, price in (("wallet", 9000, "9.000"), ("qr", 65000, "65.000")):
+            plan = "year" if method == "qr" else "month"
+            activation.clear()
+            activation.update(method=method, plan=plan, amount=amount)
+            if method == "qr":
+                activation.update(paid=False, transfer={"qr":"fixture", "bin":"test", "account":"12345"})
+                page.goto("https://payment.huuanh.shop/o/" + token)
+                expect(page.locator(".transfer-qr")).to_be_visible()
+            activation.update(paid=True, activation="refunded", links={"dns_install_url":install})
+            if method == "qr":
+                page.get_by_text("Kiểm tra giao dịch ngay").click()
+            else:
+                page.reload()
+            for width in (320, 390):
+                page.set_viewport_size({"width":width, "height":844})
+                if width == 390:
+                    page.reload()
+                receipt = page.locator("#checkout-content")
+                expect(receipt.locator(".gold-tag")).to_have_text("VietQR" if method=="qr" else "Ví Ha Account")
+                expect(receipt.locator("h2")).to_have_text("Đã hoàn tiền vào ví Ha Account")
+                expect(receipt.locator(".gold-card")).to_contain_text(price)
+                expect(receipt).to_contain_text(refund_reason)
+                expect(receipt).not_to_contain_text("Thanh toán thành công")
+                expect(page.locator(".transfer-qr, #mod-dialog, .payment-redirect-notice, .dns-install")).to_have_count(0)
+                expect(receipt.get_by_text("Xem số dư ví")).to_have_attribute("href", "https://www.huuanh.shop/tai-khoan/?view=wallet")
+                assert receipt.evaluate("e=>e.scrollWidth<=e.clientWidth && document.documentElement.scrollWidth<=innerWidth")
+            receipt.get_by_text("Xem số dư ví").click()
+            expect(page.locator("#wallet-history")).to_contain_text(refund_reason)
+            go("payment.html?plan=" + plan + "#handle=tester")
+            expect(dialog.locator(".md-description")).to_contain_text(refund_reason)
+            expect(dialog.locator(".md-description")).to_contain_text(price)
+            expect(dialog.locator(".md-action")).to_have_text("Xem đơn hàng")
+            assert requests.count(("create-locket-order","wallet")) == 1
+            assert requests.count(("create-locket-order","begin")) == 1
+        activation.clear()
+        activation.update(activation="ready", links={"dns_install_url":install})
+        print("Wallet and QR refund receipt, wallet, order history, reload and no repeat payment OK")
         gold.update({"state": "paid", "method": "wallet"})
         page.goto("https://payment.huuanh.shop/gold-payment.html#" + token)
         expect(page.locator(".payment-redirect-notice")).to_contain_text("10 giây")

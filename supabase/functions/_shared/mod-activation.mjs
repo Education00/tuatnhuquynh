@@ -1,11 +1,8 @@
-import { accountMod, issueMod, lookupMod, modKey, modPlans, paidModLinks, recoverMod } from './manhlocket.mjs'
+import { accountMod, InsufficientModCredit, issueMod, lookupMod, modKey, modPlans, paidModLinks, recoverMod } from './manhlocket.mjs'
 
 // Reserving an unpaid order requires a valid package, provider and Locket UID.
 export async function checkModOrder(plan, handle, key, send = fetch) {
   if (!modPlans.has(plan) || !key) throw Error('mod_unavailable')
-  // Check extended plans before a wallet debit and again before issuing a new QR.
-  // Reads of paid orders and trials do not pass through this gate.
-  if (plan !== 'month' && !(await modFunded(plan, key, send))) throw Error('mod_unavailable')
   return lookupMod(handle, key, send)
 }
 
@@ -49,28 +46,52 @@ export async function activateMod(order, key, send = fetch) {
 export async function fulfillMod(db, code, key = modKey(), send = fetch) {
   if (!key) return
   const orders = () => db.from('locket_orders')
-  const claim = await orders().update({ mod_state: 'sending', mod_started_at: new Date().toISOString() })
-    .eq('order_code', code).eq('mod_state', 'queued').not('paid_at', 'is', null)
+  const queued = query => query.eq('order_code', code).eq('mod_state', 'queued')
+    .not('paid_at', 'is', null).is('mod_started_at', null)
+  const pending = await queued(orders().select('plan,amount,user_id')).maybeSingle()
+  if (pending.error) throw pending.error
+  if (!pending.data) return
+
+  async function refund(rejectedAt = null) {
+    if (!(pending.data.amount > 0) || !pending.data.user_id) return false
+    const result = await db.rpc('refund_unfunded_mod', {
+      p_code: code, ...(rejectedAt && { p_rejected_at: rejectedAt })
+    })
+    if (result.error) throw result.error
+    return result.data === true
+  }
+
+  // The live balance matters only after payment. A missing reading does not
+  // prove insufficient credit. A failed refund transaction leaves the row queued.
+  const funded = await modFunded(pending.data.plan, key, send).catch(() => null)
+  if (!funded) {
+    if (funded === false && await refund()) return
+    const review = await queued(orders().update({ mod_state: 'review' }))
+    if (review.error) throw review.error
+    return
+  }
+
+  const claim = await queued(orders().update({ mod_state: 'sending', mod_started_at: new Date().toISOString() }))
     .select('plan,locket_handle,paid_at,mod_uid,amount,discount_amount,coupon_code,plan_discount_percent,order_code,mod_state,mod_started_at').maybeSingle()
   if (claim.error) throw claim.error
   if (!claim.data) return
   let links = null
   try {
-    // Recheck at fulfillment since funds may change after QR issuance. Send failures to
-    // manual review so a later poll cannot duplicate a support activation.
-    if (await modFunded(claim.data.plan, key, send)) {
-      try {
-        links = await activateMod(claim.data, key, send)
-      } catch {
-        // Read-only fallback. Never send a second activation on a timeout.
-        links = await recoverPaidMod(claim.data, key, send)
-      }
+    links = await activateMod(claim.data, key, send)
+  } catch (error) {
+    if (error instanceof InsufficientModCredit) {
+      // Reconciliation cannot redispatch a sending order. Retry only the
+      // idempotent wallet credit if its first response was lost.
+      const credit = () => refund(claim.data.mod_started_at)
+      if (await credit().catch(credit)) return
+    } else {
+      // Never refund on a timeout or send a second activation. The original
+      // call may have succeeded and only its DNS receipt was lost.
+      links = await recoverPaidMod(claim.data, key, send).catch(() => null)
     }
-  } catch {
-    // Owner checks CTV history before any manual intervention.
   }
   const saved = await orders().update({ mod_state: links ? 'ready' : 'review', mod_links: links })
-    .eq('order_code', code).eq('mod_state', 'sending')
+    .eq('order_code', code).eq('mod_state', 'sending').eq('mod_started_at', claim.data.mod_started_at)
   if (saved.error) throw saved.error
 }
 

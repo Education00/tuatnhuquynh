@@ -209,8 +209,17 @@ Deno.serve(async (req) => {
           transfer_details: transfer,
           expires_at: expiresAt
         })
-        .eq('order_code', o.order_code)
+        .eq('order_code', o.order_code).is('paid_at', null)
+        .select('order_code').maybeSingle()
       if (saved.error) throw saved.error
+      if (!saved.data) {
+        // payOS may confirm and the webhook may even finish a refund before
+        // our create response arrives. Do not show another QR for a paid order.
+        const current = await find()
+        if (current.error || !current.data?.paid_at) throw new Error('order_unavailable')
+        o = current.data
+        return await paidReceipt()
+      }
       url = link.checkoutUrl
     }
     return reply({ ...summary, transfer, expiresAt })

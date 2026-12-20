@@ -5,7 +5,7 @@ import { trialHandles, historyMod, lookupMod, issueMod, modPlans } from '../supa
 import { paymentPlans } from '../assets/js/payment/mod-plans.js'
 
 const order = { paid_at: '2026-12-14', plan: 'year', amount: 65000, locket_handle: 'tester',
-  mod_uid: 'UID', order_code: 42 }
+  mod_uid: 'UID', order_code: 42, user_id: 'buyer' }
 const profile = { success: true, uid: 'UID', username: '@tester', has_gold: false, trial_eligible: true }
 const result = {
   success: true, is_trial: false, username: '@tester', uid: 'UID', cost_vnd: 59000, vip_token: 'private',
@@ -62,7 +62,7 @@ test('unpaid, unclaimed and already delivered Mod orders cannot request receipt 
   const { paid } = paidRecovery()
   for (const patch of [
     { paid_at: null }, { amount: 8000 }, { mod_state: 'queued' }, { mod_state: 'ready' },
-    { mod_started_at: null }, { mod_links: links }
+    { mod_started_at: null }, { mod_links: links }, { mod_state: 'refunded' }
   ]) {
     let calls = 0
     await assert.rejects(recoverPaidMod({ ...paid, ...patch }, 'key', async () => { calls++ }), /invalid_/)
@@ -134,10 +134,9 @@ test('Mod checkout prices, UID and paid packages agree', async () => {
     await assert.rejects(issueMod(profile, 'year', 'key', async () => Response.json({ ...result, ...patch })))
 })
 
-test('extended plans verify funding before reservation and all plans check exact provider cost at fulfillment', async () => {
+test('all plans only look up the buyer before payment and check the exact CTV cost at fulfillment', async () => {
   for (const [plan, terms] of modPlans) {
     const account = await checkModOrder(plan, 'tester', 'key', async url => {
-      if (plan !== 'month' && url.endsWith('/me')) return Response.json({ balance: terms.cost })
       assert.ok(url.endsWith('/lookup'))
       return Response.json(profile)
     })
@@ -260,7 +259,7 @@ test('active paid Mod owner restores only the delivered DNS without another acti
   assert.deepEqual((await read('original', null)).links, links)
   for (const account of [null, 'stranger']) assert.equal((await read('fresh', account)).error, 'trial_active')
   for (const patch of [
-    { mod_uid: 'other' }, { paid_at: null }, { mod_state: 'queued' }, { mod_state: 'review' },
+    { mod_uid: 'other' }, { paid_at: null }, { mod_state: 'queued' }, { mod_state: 'review' }, { mod_state: 'refunded' },
     { plan: 'gold-1' }, { mod_links: null }, { mod_links: result.dns_install_url },
     { mod_links: { dns_install_url: result.dns_install_url } }
   ]) {
@@ -321,17 +320,31 @@ test('a matching receipt can recover missing links by lookup alone within its ow
 })
 
 function modOrderDb(row) {
-  return { from(table) {
+  return { credits: [], rpc(name, params) {
+    assert.equal(name, 'refund_unfunded_mod')
+    const rejected = params.p_rejected_at != null
+    assert.deepEqual(params, { p_code: row.order_code, ...(rejected && { p_rejected_at: row.mod_started_at }) })
+    const eligible = rejected
+      ? row.mod_state === 'sending' && row.mod_started_at === params.p_rejected_at
+      : row.mod_state === 'queued' && !row.mod_started_at
+    if (eligible && row.paid_at && row.user_id && row.amount > 0 &&
+        !row.mod_links && (row.wallet_paid_at || row.payment_link_id)) {
+      this.credits.push(row.amount)
+      row.mod_state = 'refunded'
+    }
+    return { data: row.mod_state === 'refunded', error: null }
+  }, from(table) {
     assert.equal(table, 'locket_orders')
     const filters = []
     return {
       update(change) { this.change = change; return this },
       eq(k, v) { filters.push(() => row[k] === v); return this },
-      not(k, op, v) { filters.push(() => row[k] !== v); return this },
-      select(columns) { this.columns = columns.split(','); return this },
+      is(k, v) { filters.push(() => (row[k] ?? null) === v); return this },
+      not(k, op, v) { assert.equal(op, 'is'); filters.push(() => (row[k] ?? null) !== v); return this },
+      select(columns) { this.columns = columns.split(',').map(k => k.trim()); return this },
       maybeSingle() {
         if (!filters.every(f => f())) return { data: null }
-        Object.assign(row, this.change)
+        if (this.change) Object.assign(row, this.change)
         return { data: this.columns ? Object.fromEntries(this.columns.map(k => [k, row[k]])) : null }
       },
       then(resolve) { resolve(this.maybeSingle()) }
@@ -356,10 +369,14 @@ test('monthly wallet orders costing 9,000 after 10% off need 5,000 CTV credit an
       return Response.json({ ...result, months: 1, cost_vnd: 5000, ...dns })
     })
     await Promise.all([run(), run(), run()])
+    const count = calls.length
     await run()
+    assert.equal(calls.length, count)
     const funded = balance >= 5000
-    assert.deepEqual(calls, funded ? ['GET me', 'POST lookup', 'POST activate'] : ['GET me'], 'balance ' + balance)
-    assert.equal(row.mod_state, funded ? 'ready' : 'review')
+    assert.equal(calls[0], 'GET me')
+    assert.deepEqual(calls.filter(path => path !== 'GET me'), funded ? ['POST lookup', 'POST activate'] : [])
+    assert.equal(row.mod_state, funded ? 'ready' : 'refunded')
+    assert.deepEqual(db.credits, funded ? [] : [9000])
     assert.deepEqual(row.mod_links, funded ? dns : null)
     assert.equal(row.amount, 9000)
   }
@@ -383,13 +400,177 @@ test('12-month wallet and QR receipts accept 45,000 CTV and do not bill or activ
         ...(wallet ? { cost_vnd: 45000 } : { amount_vnd: '45000' }) })
     })
     await Promise.all([run(), run(), run()])
+    const count = calls.length
     await run()
+    assert.equal(calls.length, count)
     const funded = balance >= 45000
-    assert.deepEqual(calls, funded ? ['me', 'lookup', 'activate'] : ['me'])
-    assert.equal(row.mod_state, funded ? 'ready' : 'review')
+    assert.equal(calls[0], 'me')
+    assert.deepEqual(calls.filter(path => path !== 'me'), funded ? ['lookup', 'activate'] : [])
+    assert.equal(row.mod_state, funded ? 'ready' : 'refunded')
+    assert.deepEqual(db.credits, funded ? [] : [58500])
     assert.deepEqual(row.mod_links, funded ? dns : null)
     assert.equal(row.amount, 58500)
   }
+})
+
+test('a stale CTV balance cannot activate a refunded order or refund an activated order', async () => {
+  for (const funded of [false, true]) {
+    const row = { ...order, payment_link_id: 'qr', mod_state: 'queued' }
+    const db = modOrderDb(row)
+    const pending = Promise.withResolvers()
+    const started = Promise.withResolvers()
+    let activations = 0
+    const run = balance => fulfillMod(db, 42, 'key', async url => {
+      if (url.endsWith('/me')) {
+        started.resolve()
+        return Response.json({ balance: await balance })
+      }
+      if (url.endsWith('/lookup')) return Response.json(profile)
+      activations++
+      return Response.json(result)
+    })
+    const stale = run(pending.promise)
+    await started.promise
+    await run(funded ? 45000 : 0)
+    pending.resolve(funded ? 0 : 45000)
+    await stale
+    assert.equal(activations, funded ? 1 : 0)
+    assert.equal(row.mod_state, funded ? 'ready' : 'refunded')
+    assert.deepEqual(db.credits, funded ? [] : [order.amount])
+  }
+})
+
+test('only an unambiguous activation rejection for insufficient CTV credit can refund a claimed order', async () => {
+  const rejection = { success: false, code: 'INSUFFICIENT_BALANCE' }
+  for (const wallet of [false, true]) for (const [status, response, refund] of [
+    ...[200, 400, 402, 409, 422].map(status => [status, rejection, true]),
+    [402, { success: false, code: 'INSUFFICIENT_FUNDS', data: null }, true],
+    [503, rejection, false],
+    [400, { ...rejection, ...links }, false],
+    [400, { ...rejection, message: links }, false],
+    [402, { ...rejection, data: { ...links } }, false],
+    [409, { ...rejection, success: true }, false],
+    [400, { success: false, message: 'Insufficient balance' }, false],
+    [200, { success: false, code: 'UNKNOWN' }, false]
+  ]) {
+    const row = { ...order, mod_state: 'queued',
+      wallet_paid_at: wallet ? order.paid_at : null, payment_link_id: wallet ? null : 'qr' }
+    const db = modOrderDb(row)
+    const calls = []
+    const run = () => fulfillMod(db, 42, 'key', async url => {
+      const path = url.split('/').pop()
+      calls.push(path)
+      if (path === 'me') return Response.json({ balance: 45000 })
+      if (path === 'lookup') return Response.json(profile)
+      if (path === 'history?limit=50') return Response.json({ history: [] })
+      assert.equal(path, 'activate')
+      return Response.json(response, { status })
+    })
+    await run()
+    const count = calls.length
+    await run()
+    assert.equal(calls.length, count)
+    assert.deepEqual(calls.filter(path => path !== 'history?limit=50'), ['me', 'lookup', 'activate'])
+    assert.equal(row.mod_state, refund ? 'refunded' : 'review', status + ' ' + JSON.stringify(response))
+    assert.deepEqual(db.credits, refund ? [order.amount] : [])
+    assert.ok(!row.mod_links)
+  }
+})
+
+test('a lost refund response after an explicit rejection retries only the wallet credit', async () => {
+  for (const committed of [false, true]) {
+    const row = { ...order, mod_state: 'queued', payment_link_id: 'qr' }
+    const db = modOrderDb(row)
+    const credit = db.rpc.bind(db)
+    let attempts = 0
+    db.rpc = (...args) => {
+      if (++attempts === 1) {
+        if (committed) credit(...args)
+        throw Error('network')
+      }
+      return credit(...args)
+    }
+    const calls = []
+    await fulfillMod(db, 42, 'key', async url => {
+      calls.push(url.split('/').pop())
+      if (url.endsWith('/me')) return Response.json({ balance: 45000 })
+      if (url.endsWith('/lookup')) return Response.json(profile)
+      return Response.json({ success: false, code: 'INSUFFICIENT_BALANCE' }, { status: 402 })
+    })
+    assert.equal(attempts, 2)
+    assert.equal(row.mod_state, 'refunded')
+    assert.deepEqual(db.credits, [order.amount])
+    assert.deepEqual(calls, ['me', 'lookup', 'activate'])
+  }
+})
+
+test('unpaid and previously processed orders never enter the refund flow', async () => {
+  for (const patch of [
+    { paid_at: null }, { mod_started_at: order.paid_at },
+    ...['sending', 'ready', 'review', 'refunded'].map(mod_state => ({ mod_state }))
+  ]) {
+    const row = { ...order, payment_link_id: 'qr', mod_state: 'queued', ...patch }
+    const db = modOrderDb(row)
+    const calls = []
+    await fulfillMod(db, 42, 'key', async url => {
+      calls.push(url)
+      return Response.json({ balance: 0 })
+    })
+    assert.deepEqual(calls, [])
+    assert.equal(row.mod_state, patch.mod_state ?? 'queued')
+    assert.deepEqual(db.credits, [])
+  }
+})
+
+test('a free order or order with no verified owner cannot be converted to wallet balance', async () => {
+  for (const patch of [
+    { amount: 0, coupon_code: 'FREE', discount_amount: 65000 },
+    { payment_link_id: 'qr', user_id: null }
+  ]) {
+    const row = { ...order, mod_state: 'queued', ...patch }
+    const db = modOrderDb(row)
+    await fulfillMod(db, 42, 'key', async () => Response.json({ balance: 0 }))
+    assert.equal(row.mod_state, 'review')
+    assert.deepEqual(db.credits, [])
+  }
+})
+
+test('an unknown CTV balance cannot issue wallet credit or start activation', async () => {
+  for (const response of [
+    () => Response.json({ balance: null }),
+    () => Response.json({ success: false, balance: 0 }),
+    () => Response.json({ balance: 0 }, { status: 503 }),
+    () => { throw Error('timeout') }
+  ]) {
+    const row = { ...order, mod_state: 'queued', wallet_paid_at: order.paid_at }
+    const db = modOrderDb(row)
+    const calls = []
+    await fulfillMod(db, 42, 'key', async url => {
+      calls.push(url.split('/').pop())
+      return response()
+    })
+    assert.deepEqual(calls, ['me'])
+    assert.equal(row.mod_state, 'review')
+    assert.deepEqual(db.credits, [])
+  }
+})
+
+test('a failed wallet credit leaves the paid order retryable without activating', async () => {
+  const row = { ...order, mod_state: 'queued', payment_link_id: 'qr' }
+  const db = modOrderDb(row)
+  const calls = []
+  const run = client => fulfillMod(client, 42, 'key', async url => {
+    calls.push(url.split('/').pop())
+    return Response.json({ balance: 0 })
+  })
+  await assert.rejects(run({ ...db, rpc: () => ({ error: Error('credit_unavailable') }) }), /credit_unavailable/)
+  assert.equal(row.mod_state, 'queued')
+  assert.deepEqual(db.credits, [])
+  await run(db)
+  await run(db)
+  assert.deepEqual(calls, ['me', 'me'])
+  assert.equal(row.mod_state, 'refunded')
+  assert.deepEqual(db.credits, [order.amount])
 })
 
 test('annual recovery accepts current and historical CTV receipts for the exact term and identity', async () => {
@@ -406,7 +587,7 @@ test('annual recovery accepts current and historical CTV receipts for the exact 
 
 test('Concurrent receipt, webhook and scheduler claim once even on lost response', async () => {
   for (const lost of [false, true]) {
-    const row = { ...order, order_code: 42, mod_state: 'queued' }
+    const row = { ...order, order_code: 42, payment_link_id: 'qr', mod_state: 'queued' }
     const db = modOrderDb(row)
     const actions = []
     const run = () => fulfillMod(db, 42, 'key', async (url, init) => {
@@ -420,6 +601,7 @@ test('Concurrent receipt, webhook and scheduler claim once even on lost response
     await Promise.all([run(), run(), run()])
     await run()
     assert.deepEqual(actions, lost ? ['POST activate', 'GET history?limit=50'] : ['POST activate'])
+    assert.deepEqual(db.credits, [])
     assert.equal(row.mod_state, lost ? 'review' : 'ready')
   }
 })

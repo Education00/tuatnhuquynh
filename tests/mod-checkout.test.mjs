@@ -24,9 +24,19 @@ function checkout(plan, promo = null, { wallet = false, planDiscount = 0 } = {})
   const owner = crypto.randomUUID()
   const request = { action: wallet ? 'wallet' : 'begin', plan, handle: 'tester', promo, expectedAmount: amount,
     expectedOwner: owner, requestId: crypto.randomUUID() }
-  const state = { balance: 0, checks: 0, qrs: 0, debits: 0, activations: 0, row: undefined }
+  const state = { balance: 0, checks: 0, qrs: 0, debits: 0, refunds: [], activations: 0, row: undefined }
   let handle
   const db = { rpc(name, data) {
+    if (name === 'refund_unfunded_mod') {
+      assert.deepEqual(data, { p_code: 42 })
+      assert.equal(state.row.mod_state, 'queued')
+      assert.ok(state.row.paid_at)
+      assert.ok(wallet ? state.row.wallet_paid_at : state.row.payment_link_id)
+      assert.equal(state.row.user_id, owner)
+      state.refunds.push(state.row.amount)
+      state.row.mod_state = 'refunded'
+      return { data: true, error: null }
+    }
     assert.equal(name, 'reserve_mod_order')
     assert.equal(state.row, undefined)
     assert.equal(data.p_wallet, wallet)
@@ -56,12 +66,16 @@ function checkout(plan, promo = null, { wallet = false, planDiscount = 0 } = {})
     assert.equal(data.amount, amount)
     assert.equal(Boolean(state.row.qr_claim_at), Boolean(promo))
     state.qrs++
+    if (state.earlyRefund) {
+      Object.assign(state.row, { paid_at: 'today', payment_link_id: 'link', mod_state: 'refunded' })
+      state.refunds.push(amount)
+    }
     return { ...data, paymentLinkId: 'link', qrCode: 'qr' }
   } } }
   const send = async (url, init) => {
     if (url.endsWith('/me')) {
       state.checks++
-      if (plan === 'month') assert.ok(state.row.paid_at)
+      assert.ok(state.row.paid_at)
       return Response.json({balance: state.balance})
     }
     if (url.endsWith('/activate')) {
@@ -91,60 +105,54 @@ function checkout(plan, promo = null, { wallet = false, planDiscount = 0 } = {})
     resolve: status => call({action:'resolve',token}, status), read: () => call({action:'read',token}) }
 }
 
-test('all plans reuse a single QR and recheck funds after payment before activation', async () => {
-  for (const plan of modPlans.keys()) for (const promo of [null, 'SAVE10']) {
-    const { state, token, start, resolve, read } = checkout(plan, promo)
-    const preflight = plan !== 'month'
-    if (preflight) state.balance = tiers[plan].cost
-    const order = await start()
-    assert.equal(order.checkoutPath, '/o/' + token)
-    assert.equal((await resolve()).transfer.qr, 'qr')
-    assert.equal((await resolve()).orderCode, order.orderCode)
-    assert.equal(state.qrs, 1)
-    assert.equal(state.checks, preflight ? 2 : 0)
-    state.balance = 0
-    state.row.paid_at = new Date().toISOString()
-    for (let i = 0; i < 2; i++) {
-      const receipt = await read()
-      assert.equal(receipt.paid, true)
-      assert.equal(receipt.activation, 'review')
-      assert.equal(receipt.links, undefined)
-      assert.equal(receipt.transfer, undefined)
-    }
-    assert.equal(state.checks, preflight ? 3 : 1)
-    assert.equal(state.qrs, 1)
-    assert.equal(state.activations, 0)
-  }
-})
-
 for (const [plan, { cost, discount, total }] of Object.entries(tiers)) for (const wallet of [true, false]) {
+  test(`${plan} Mod accepts ${wallet ? 'wallet' : 'QR'} payment with low CTV credit and refunds the settled total once`, async () => {
+    for (const promo of [null, 'SAVE10']) {
+      const { state, token, start, resolve, read } = checkout(plan, promo, { wallet, planDiscount: promo ? 0 : discount })
+      const paid = promo ? modPlans.get(plan).price * 0.9 : total
+      state.balance = promo ? 0 : cost - 1
+      const order = await start()
+      assert.equal(order.checkoutPath, '/o/' + token)
+      if (!wallet) {
+        assert.equal((await resolve()).transfer.qr, 'qr')
+        assert.equal((await resolve()).orderCode, order.orderCode)
+        assert.equal((await read()).paid, false)
+        state.row.paid_at = new Date().toISOString()
+      }
+      assert.equal(state.checks, 0)
+      assert.deepEqual(state.refunds, [])
+      for (const load of [read, resolve]) {
+        const receipt = await load()
+        assert.equal(receipt.paid, true)
+        assert.equal(receipt.activation, 'refunded')
+        assert.equal(receipt.method, wallet ? 'wallet' : 'qr')
+        assert.equal(receipt.amount, paid)
+        assert.equal(receipt.links, undefined)
+        assert.equal(receipt.transfer, undefined)
+        assert.deepEqual(state.refunds, [paid])
+        // A later CTV top-up cannot turn a refunded receipt into another purchase.
+        state.balance = cost
+        assert.equal((await start()).checkoutPath, order.checkoutPath)
+      }
+      assert.equal(state.checks, 1)
+      assert.equal(state.qrs, wallet ? 0 : 1)
+      assert.equal(state.debits, wallet ? 1 : 0)
+      assert.equal(state.activations, 0)
+    }
+  })
+
   test(`${plan} Mod at ${cost} CTV credit using ${wallet ? 'wallet' : 'QR'}`, async () => {
     const { state, token, start, resolve, read } = checkout(plan, null, { wallet, planDiscount: discount })
-    const blocked = plan === 'month' ? [] : [cost - 1, null]
-    for (const balance of blocked) {
-      state.balance = balance
-      assert.equal((await start(503)).error, 'mod_unavailable')
-      assert.equal(state.row, undefined)
-      assert.equal(state.debits, 0)
-      assert.equal(state.qrs, 0)
-    }
-    state.balance = cost
     assert.equal((await start()).checkoutPath, '/o/' + token)
     assert.equal(state.row.amount, total)
     if (!wallet) {
-      // Credit could be spent between reserving the order and opening the QR.
-      for (const balance of blocked) {
-        state.balance = balance
-        assert.equal((await resolve(503)).error, 'mod_unavailable')
-        assert.equal(state.qrs, 0)
-      }
-      state.balance = cost
       assert.equal((await resolve()).transfer.qr, 'qr')
       state.row.paid_at = new Date().toISOString()
     }
+    assert.equal(state.checks, 0)
     assert.equal(state.activations, 0)
+    state.balance = cost
     assert.equal((await read()).activation, 'ready')
-    const checks = state.checks
     state.balance = 0
     assert.equal((await start()).checkoutPath, '/o/' + token)
     const receipt = await read()
@@ -152,12 +160,26 @@ for (const [plan, { cost, discount, total }] of Object.entries(tiers)) for (cons
     assert.equal(receipt.activation, 'ready')
     assert.equal(receipt.amount, total)
     assert.equal(receipt.links.dns_install_url, 'https://manhlocket.click/' + plan + '-fixture')
-    assert.equal(state.checks, checks)
+    assert.equal(state.checks, 1)
+    assert.deepEqual(state.refunds, [])
     assert.equal(state.activations, 1)
     assert.equal(state.debits, wallet ? 1 : 0)
     assert.equal(state.qrs, wallet ? 0 : 1)
   })
 }
+
+test('a webhook completing the refund while a QR is generated takes precedence over the transfer form', async () => {
+  const { state, start, resolve } = checkout('month')
+  state.earlyRefund = true
+  await start()
+  const receipt = await resolve()
+  assert.equal(receipt.paid, true)
+  assert.equal(receipt.activation, 'refunded')
+  assert.equal(receipt.transfer, undefined)
+  assert.equal(state.row.transfer_details, undefined)
+  assert.deepEqual(state.refunds, [10000])
+  assert.equal(state.activations, 0)
+})
 
 test('wallet needs the verified buyer, reuses the paid order and never issues a QR', async () => {
   const token = crypto.randomUUID()

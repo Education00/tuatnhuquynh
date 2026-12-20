@@ -36,20 +36,29 @@ async function request(path, key, body, send) {
     redirect: 'error', cache: 'no-store', credentials: 'omit',
     signal: AbortSignal.timeout(body && path !== 'lookup' ? 10000 : 5000)
   })
-  if (!response.ok && path !== 'trial') throw Error('provider_error')
+  if (!response.ok && path !== 'trial' && path !== 'activate') throw Error('provider_error')
   const json = await response.json()
+  // Credit can change between /me and /activate. Only accept an explicit
+  // refusal with no receipt fields. Ambiguous responses go through recovery.
+  if (path === 'activate' && [200, 400, 402, 409, 422].includes(response.status) &&
+      json?.success === false && ['INSUFFICIENT_BALANCE', 'INSUFFICIENT_FUNDS'].includes(json.code) &&
+      json.data == null && (json.message == null || typeof json.message === 'string') &&
+      Object.keys(json).every(k => ['success', 'code', 'message', 'data'].includes(k)))
+    throw new InsufficientModCredit()
   if (path === 'trial' && (!response.ok || json?.success === false)) {
     const result = json?.data ?? json
     // Report only status and presence of link fields, never URLs, identifiers or credentials.
     const hasLinks = Boolean(result?.dns_install_url || result?.dns_guide_url)
     throw Error('trial_rejected_' + response.status + (hasLinks ? '_with_links' : ''))
   }
-  if (!json || json.success === false) throw Error('provider_error')
+  if (!response.ok || !json || json.success === false) throw Error('provider_error')
   // An activation can carry success on the envelope or the receipt itself.
   if (path === 'activate' && json.success === true && json.data && json.data.success == null)
     return { ...json.data, success: true }
   return json.data ?? json
 }
+
+export class InsufficientModCredit extends Error {}
 
 // Never forward raw provider JSON, credentials, or private DNS links from lookup.
 export async function lookupMod(value, key, send = fetch) {

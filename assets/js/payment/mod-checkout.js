@@ -1,5 +1,5 @@
 import { ordersUrl } from './dns-links.js'
-import { openModDialog } from './mod-dialog.js?v=dnsplans1'
+import { openModDialog, modRefundNotice, modRefundReason } from './mod-dialog.js?v=refund1'
 import { showReceiptActions } from './receipt.js'
 import { money } from '../format.js'
 import { checkoutSkeleton } from '../loading.js'
@@ -70,6 +70,7 @@ export function openCheckout({
     const notice = node('div', '', 'mod-qr-notice')
     notice.append(
       node('strong', 'Mã QR chỉ sử dụng 1 lần'),
+      node('small', modRefundNotice),
       node('small', 'Một số đơn cần hỗ trợ kích hoạt qua Zalo sau khi thanh toán.')
     )
     return notice
@@ -147,6 +148,19 @@ export function openCheckout({
     return clock
   }
   function paid(order, attempts = 0) {
+    if (order.activation === 'refunded') {
+      page(order.method === 'wallet' ? 'Ví Ha Account' : 'VietQR', 'Đã hoàn tiền vào ví Ha Account')
+      summary('@' + handle, 'Mã đơn ' + order.orderCode, money(order.amount))
+      const reason = node('p', modRefundReason)
+      reason.setAttribute('role', 'status')
+      panel.append(
+        reason,
+        Object.assign(node('a', 'Xem số dư ví', 'gold-primary gold-contact'), {
+          href: new URL('/tai-khoan/?view=wallet', storeOrigin).href, rel: 'noreferrer'
+        })
+      )
+      return
+    }
     if (order.amount === 0) page('Miễn phí', 'Đã xác nhận đơn 0đ')
     else page(order.method === 'wallet' ? 'Ví Ha Account' : 'VietQR', 'Thanh toán thành công')
     summary('@' + handle, 'Mã đơn ' + order.orderCode, price)

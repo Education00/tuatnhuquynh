@@ -28,7 +28,11 @@ trials = [{'order_code':'TR-123ABC', 'plan':'trial', 'amount':0, 'created_at':'2
            'issued':True, 'expires_at':'2001-12-13T05:45:00Z'},
           {'order_code':'TR-000', 'plan':'trial', 'amount':0, 'created_at':now, 'issued':False}]
 mod_orders = [{'plan':'month','amount':10000,'order_code':801,'locket_handle':'locket_test',
-               'created_at':now,'wallet_paid_at':now}]
+               'created_at':now,'wallet_paid_at':now},
+              {'plan':'quarter','amount':22500,'order_code':802,'locket_handle':'refund_qr',
+               'created_at':now,'paid_at':now,'mod_state':'refunded'},
+              {'plan':'year','amount':58500,'order_code':803,'locket_handle':'refund_wallet',
+               'created_at':now,'paid_at':now,'wallet_paid_at':now,'mod_state':'refunded'}]
 actions, errors = [], []
 write = True
 empty = False
@@ -244,8 +248,18 @@ with sync_playwright() as pw:
         fits()
         click('Đơn hàng')
         expect(page.get_by_role('button',name='DNS',exact=True)).to_have_count(0)
-        expect(page.locator('tbody tr')).to_have_count(15)
+        expect(page.locator('tbody tr')).to_have_count(17)
         expect(page.locator('tbody tr').first).to_contain_text('Mod dùng thử 3 ngày')
+        expect(page.get_by_text('Đã hoàn vào ví',exact=True)).to_have_count(2)
+        fits()
+        click('Đã hoàn')
+        expect(page.locator('tbody tr')).to_have_count(2)
+        for handle, method, amount in [('refund_qr','QR','22.500 ₫'),('refund_wallet','ví','58.500 ₫')]:
+            row = page.locator('tbody tr').filter(has_text='@'+handle)
+            expect(row).to_contain_text('Đã hoàn vào ví')
+            expect(row).to_contain_text('Thanh toán bằng '+method)
+            expect(row).to_contain_text('Lý do hoàn tiền: Kích hoạt thất bại')
+            expect(row).to_contain_text(amount)
         fits()
         click('Dùng thử')
         expect(page.locator('tbody tr')).to_have_count(3)
@@ -264,8 +278,10 @@ with sync_playwright() as pw:
         fits()
         click('Chưa ghi nhận')
         expect(page.locator('tbody tr')).to_have_count(4)
+        expect(page.locator('tbody')).not_to_contain_text('@refund_')
         click('Đã trả')
         expect(page.locator('tbody tr')).to_have_count(8)
+        expect(page.locator('tbody')).not_to_contain_text('@refund_')
         expect(page.locator('tbody')).to_contain_text('Mod 1 tháng')
         page.fill('[type=search]','@locket_test')
         expect(page.locator('td[data-label="Username Locket"]')).to_have_text('@locket_test')

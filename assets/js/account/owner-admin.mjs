@@ -336,7 +336,8 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
       control.disabled = !ownerWrite(snapshot)
     }
   }
-  const paid = (o) => Boolean(o.wallet_paid_at || o.paid_at)
+  const refunded = (o) => o.mod_state === 'refunded'
+  const paid = (o) => !refunded(o) && Boolean(o.wallet_paid_at || o.paid_at)
   const sum = (rows) => rows.reduce((total, o) => total + Number(o.amount), 0)
   function recentOrders() {
     return [...snapshot.orders, ...array(snapshot.modOrders), ...array(snapshot.trials)]
@@ -346,6 +347,15 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     if (o.plan === 'trial') {
       if (!o.issued) return pill('Chưa xác nhận', 'wait')
       return Date.parse(o.expires_at) > Date.now() ? pill('Còn hạn', 'ok') : pill('Đã hết hạn')
+    }
+    if (refunded(o)) {
+      const state = el('div')
+      state.append(
+        pill('Đã hoàn vào ví'),
+        el('div', 'ha-admin-muted', o.wallet_paid_at ? 'Thanh toán bằng ví' : 'Thanh toán bằng QR'),
+        el('div', 'ha-admin-muted', 'Lý do hoàn tiền: Kích hoạt thất bại')
+      )
+      return state
     }
     if (o.wallet_paid_at) return pill('Bằng ví', 'ok')
     return o.paid_at ? pill('Đã trả', 'ok') : pill('Chưa ghi nhận', 'wait')
@@ -1460,6 +1470,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     ['orders', 'Tất cả'],
     ['paid', 'Đã trả'],
     ['unpaid', 'Chưa ghi nhận'],
+    ['refunded', 'Đã hoàn'],
     ['trials', 'Dùng thử'],
     ['dns', 'DNS']
   ]
@@ -1512,8 +1523,9 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     if (parent === 'orders') {
       const rows = recentOrders().filter((o) => {
         if (dest === 'orders') return true
-        if (dest === 'trials') return o.plan === 'trial'
-        return o.plan !== 'trial' && paid(o) === (dest === 'paid')
+        if (o.plan === 'trial') return dest === 'trials'
+        if (refunded(o)) return dest === 'refunded'
+        return dest === (paid(o) ? 'paid' : 'unpaid')
       })
       const orders = section(
         dest === 'trials' ? 'Dùng thử 3 ngày' : 'Danh sách đơn hàng',

@@ -6,6 +6,9 @@ import { lookupLocketProfile } from '../locket-lookup.js?v=upgrade1'
 import { paymentPlans } from './mod-plans.js'
 import { orderApi, trialSession, checkoutTokenPattern, paymentOrigin } from './mod-client.js?v=triallogin1'
 
+export const modRefundNotice = 'Tiền hoàn sẽ được cộng vào ví Ha Account, kể cả khi bạn thanh toán bằng QR.'
+export const modRefundReason = 'Lý do hoàn tiền: Kích hoạt thất bại'
+
 // Share only anonymous list prices. The checkout always requests its own quote.
 let catalog
 export function modCatalog() {
@@ -349,7 +352,12 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
         if (order.plan === plan && order.handle.toLowerCase() === selected.toLowerCase() && !order.expired) {
           if (order.paid || order.review) {
             if (order.paid) store(key, '')
-            description.textContent = order.paid ? 'Đơn này đã thanh toán.' : 'Đơn đang được đối soát. Vui lòng không chuyển thêm tiền.'
+            if (order.activation === 'refunded') {
+              description.textContent = 'Đã hoàn ' + money(order.amount) + ' vào ví Ha Account.'
+              description.append(el('div', '', modRefundReason))
+            } else {
+              description.textContent = order.paid ? 'Đơn này đã thanh toán.' : 'Đơn đang được đối soát. Vui lòng không chuyển thêm tiền.'
+            }
             card.append(button('Xem đơn hàng', () => go(previous)))
             return
           }
@@ -389,7 +397,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     account.target = '_blank'
     account.rel = 'noopener'
     const reload = button('Cập nhật giá và số dư', () => coupon.refresh(true), 'md-refresh')
-    methods.append(funds, account, reload)
+    methods.append(funds, account, reload, el('small', '', modRefundNotice))
     function update() {
       const total = pricing?.amount ?? amount
       if (!pending) {

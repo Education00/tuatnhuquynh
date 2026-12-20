@@ -7,10 +7,19 @@ import { $, client, unwrap } from './client.js'
 
 const node = (tag, text) => Object.assign(document.createElement(tag), { textContent: text })
 const expired = (row) => row.expires_at && Date.parse(row.expires_at) <= Date.now()
+const modRefundReason = 'Lý do hoàn tiền: Kích hoạt thất bại'
 
 function activityEntry(row) {
   const entry = document.createElement('article')
   entry.className = 'wallet-entry'
+  if (row.kind === 'refund') {
+    entry.append(
+      node('strong', '+' + money(row.amount) + ' · Hoàn tiền Locket Mod'),
+      node('small', '#' + row.order_code + ' · ' + date(row.created_at)),
+      node('span', modRefundReason)
+    )
+    return entry
+  }
   const title =
     row.kind === 'debit'
       ? (row.id.startsWith('z') ? 'Thanh toán ứng dụng và DNS' : row.id.startsWith('m') ? 'Thanh toán Locket Mod' : 'Thanh toán Locket Gold')
@@ -76,7 +85,9 @@ function orderEntry(row) {
     if (!expired(row)) appendDns(entry, row)
     return entry
   }
-  const status = row.paid_at ? 'Đã thanh toán' : expired(row) ? 'Đã hết hạn' : 'Chờ thanh toán'
+  const refunded = row.mod_state === 'refunded'
+  const status = refunded ? 'Đã hoàn tiền vào ví Ha Account' :
+    row.paid_at ? 'Đã thanh toán' : expired(row) ? 'Đã hết hạn' : 'Chờ thanh toán'
   const link = node(
     'a',
     row.paid_at ? 'Xem biên nhận' : expired(row) ? 'Kiểm tra giao dịch' : 'Tiếp tục thanh toán'
@@ -85,9 +96,13 @@ function orderEntry(row) {
   entry.append(
     node('strong', row.locket_handle ? plan + ' · @' + row.locket_handle : plan),
     node('small', '#' + row.order_code + ' · ' + date(row.created_at)),
-    node('span', money(row.amount) + ' · ' + status),
-    link
+    node('span', money(row.amount) + ' · ' + status)
   )
+  if (refunded) {
+    entry.append(node('span', modRefundReason), link)
+    return entry
+  }
+  entry.append(link)
   if (gold && row.paid_at) goldActivation(entry,row.order_code)
   if (!gold && row.paid_at) appendDns(entry, row)
   return entry

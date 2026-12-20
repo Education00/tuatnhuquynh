@@ -20,7 +20,7 @@ function destination() {
 }
 
 if (isStorefront()) {
-  import('./auth.js?v=invite2')
+  import('./auth.js?v=refund1')
 } else {
   location.replace(destination())
 }
