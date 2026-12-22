@@ -9,7 +9,6 @@ import { orderApi, trialSession, checkoutTokenPattern, paymentOrigin } from './m
 export const modRefundNotice = 'Tiền hoàn sẽ được cộng vào ví Ha Account, kể cả khi bạn thanh toán bằng QR.'
 export const modRefundReason = 'Lý do hoàn tiền: Kích hoạt thất bại'
 
-// Share only anonymous list prices. The checkout always requests its own quote.
 let catalog
 export function modCatalog() {
   if (!catalog || performance.now() - catalog.at > 60000) {
@@ -83,7 +82,6 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
   }, { once: true })
   dialog.onclick = event => { if (event.target === dialog && !card.inert) dialog.close() }
 
-  // A page restored from the back-forward cache must recheck the previous order.
   window.addEventListener('pageshow', event => {
     if (event.persisted && card.inert) location.reload()
   }, { signal: scope.signal })
@@ -291,8 +289,6 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       trialWatch?.abort()
       trialWatch = new AbortController()
       session.watch(trialWatch.signal, () => confirmProfile(profile))
-      // A lifetime package may have no expiry. Only the server can match the
-      // signed-in buyer to the saved receipt, so never request a new trial here.
       const checkGoldReceipt = profile.membership === 'Gold' &&
         (profile.lifetime === true || profile.expiresAt == null || Date.parse(profile.expiresAt) > Date.now())
       if (session.restoring || checkGoldReceipt) {
@@ -543,7 +539,6 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     if (Number.isFinite(Date.parse(result.expiresAt))) row('Hết hạn', day.format(Date.parse(result.expiresAt)))
     else {
       const period = row('Thời hạn', trial ? '3 ngày' : duration.replace('Thời hạn ', ''))
-      // First-time trials can return only links. Show them immediately while reading the saved expiry.
       if (trial && !restored) session.read().then(receipt => {
         const end = Date.parse(receipt.expiresAt)
         if (!period.isConnected || !Number.isFinite(end)) return

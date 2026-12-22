@@ -27,7 +27,6 @@ Deno.serve(async req => {
     const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
       auth: { persistSession: false }
     })
-    // Like owner-admin, verify with Auth, then bind the signed session to the live DB session.
     const { data: { user }, error } = await db.auth.getUser(token)
     const session = user && !error && verifiedSessionId(token, user.id)
     if (!user?.email_confirmed_at || !session || user.id !== body.expectedOwner)
@@ -44,7 +43,6 @@ Deno.serve(async req => {
     if (!prior.lookup) return reply(prior)
     const profile = await lookupMod(body.handle, modKey()).catch(() => null)
     if (!profile) return reply({ error: 'lookup_failed' })
-    // The existing receipt and reconciliation worker fulfill this paid order.
     return reply(await reserve(profile.uid))
   } catch {
     return reply({ error: 'unconfirmed' }, 503)

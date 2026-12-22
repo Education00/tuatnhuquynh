@@ -1,6 +1,5 @@
 import { accountMod, InsufficientModCredit, issueMod, lookupMod, modKey, modPlans, paidModLinks, recoverMod } from './manhlocket.mjs'
 
-// Reserving an unpaid order requires a valid package, provider and Locket UID.
 export async function checkModOrder(plan, handle, key, send = fetch) {
   if (!modPlans.has(plan) || !key) throw Error('mod_unavailable')
   return lookupMod(handle, key, send)
@@ -19,8 +18,6 @@ function validatePaidMod(order) {
     throw Error('invalid_order')
   const plan = modPlans.get(order.plan)
   if (!plan) throw Error('invalid_plan')
-  // The database freezes the retail price at reservation. Only orders from
-  // before price overrides use the original list price.
   const price = order.retail_list_amount ?? plan.price
   if (!Number.isSafeInteger(price) || price < 2000 || price > 100000000) throw Error('invalid_plan')
   const discount = order.discount_amount ?? 0
@@ -46,8 +43,6 @@ export async function activateMod(order, key, send = fetch) {
   return issueMod(profile, order.plan, key, send, 'Don #' + order.order_code)
 }
 
-// Only the winner of the conditional UPDATE can spend provider credit.
-// An interrupted POST may already have succeeded. Never replay it automatically.
 export async function fulfillMod(db, code, key = modKey(), send = fetch) {
   if (!key) return
   const orders = () => db.from('locket_orders')
@@ -66,8 +61,6 @@ export async function fulfillMod(db, code, key = modKey(), send = fetch) {
     return result.data === true
   }
 
-  // The live balance matters only after payment. A missing reading does not
-  // prove insufficient credit. A failed refund transaction leaves the row queued.
   const funded = await modFunded(pending.data.plan, key, send).catch(() => null)
   if (!funded) {
     if (funded === false && await refund()) return
@@ -85,13 +78,9 @@ export async function fulfillMod(db, code, key = modKey(), send = fetch) {
     links = await activateMod(claim.data, key, send)
   } catch (error) {
     if (error instanceof InsufficientModCredit) {
-      // Reconciliation cannot redispatch a sending order. Retry only the
-      // idempotent wallet credit if its first response was lost.
       const credit = () => refund(claim.data.mod_started_at)
       if (await credit().catch(credit)) return
     } else {
-      // Never refund on a timeout or send a second activation. The original
-      // call may have succeeded and only its DNS receipt was lost.
       links = await recoverPaidMod(claim.data, key, send).catch(() => null)
     }
   }
@@ -100,8 +89,6 @@ export async function fulfillMod(db, code, key = modKey(), send = fetch) {
   if (saved.error) throw saved.error
 }
 
-// Reuse only a delivered receipt. The current UID comes from the provider,
-// and an older buyer must not receive a later buyer's DNS after a renewal.
 async function activePaidReceipt(db, profile, accountId) {
   const { data: order, error } = await db.from('locket_orders')
     .select('user_id,plan,order_code,mod_links')
@@ -110,7 +97,6 @@ async function activePaidReceipt(db, profile, accountId) {
     .order('order_code', { ascending: false }).limit(1).maybeSingle()
   if (error) throw error
   if (!order || order.user_id !== accountId || !modPlans.has(order.plan)) return null
-  // Missing expiry alone cannot turn a time-limited receipt into lifetime access.
   if ((profile.lifetime === true || !profile.expiresAt) && order.plan !== 'lifetime') return null
   if (order.plan === 'lifetime' && profile.lifetime === false) return null
   const links = {}
@@ -133,7 +119,6 @@ export async function trialMod(db, trialToken, handle, key, send = fetch, readOn
     const paid = await activePaidReceipt(db, profile, accountId)
     if (paid) return paid
   }
-  // Never issue a trial or substitute a prior trial receipt for perpetual Gold.
   if (noExpiry || (profile.membership === 'Gold' && profile.lifetime === true))
     return { error: 'trial_active', expiresAt: profile.expiresAt }
   const existing = async () => {
@@ -149,8 +134,6 @@ export async function trialMod(db, trialToken, handle, key, send = fetch, readOn
     const end = data.expires_at ? Date.parse(data.expires_at) : Date.parse(data.created_at) + 3 * 86400000
     if (!(end > Date.now())) return denied
 
-    // If the first response was lost, restore from a matching active profile.
-    // Never replay /trial or fetch a later paid package with an older receipt.
     let links = data.links
     if (!links) {
       if (!active || Date.parse(profile.expiresAt) > end + 60000) return denied
@@ -160,15 +143,12 @@ export async function trialMod(db, trialToken, handle, key, send = fetch, readOn
       if (saved.error) throw saved.error
     }
 
-    // A verified receipt may be linked once. Neither a handle nor a newly
-    // generated token can take ownership, even in two concurrent browsers.
     if (hasToken && accountId && !data.receipt_account_id) {
       const bound = await trials().update({ receipt_account_id: accountId })
         .eq('uid', profile.uid).eq('trial_token', trialToken).is('receipt_account_id', null)
       if (bound.error) throw bound.error
     }
     const expiresAt = !data.links ? profile.expiresAt : data.expires_at ?? new Date(end).toISOString()
-    // Do not turn an account-only lookup into a persistent guest credential.
     return { links, expiresAt, ...(!hasToken && { accountReceipt: true }) }
   }
   if (readOnly) return existing()
@@ -177,7 +157,6 @@ export async function trialMod(db, trialToken, handle, key, send = fetch, readOn
     if (saved.error) throw saved.error
   }
   if (active && profile.trialEligible === false) {
-    // A username alone cannot authorize retrieval of a private DNS configuration.
     const receipt = await trials().update({ recovery_pending: false })
       .eq('uid', profile.uid).eq('trial_token', trialToken).eq('recovery_pending', true)
       .gt('expires_at', new Date().toISOString()).select('uid').maybeSingle()

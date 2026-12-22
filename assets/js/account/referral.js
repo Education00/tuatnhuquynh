@@ -6,7 +6,6 @@ const setupKey = 'ha-invite-setup'
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i
 const ttl = 24 * 60 * 60 * 1000
 
-// A random first-party browser ID is a secondary signal, never proof of identity.
 export function deviceId() {
   let id = localStorage.getItem(deviceKey)
   if (!uuid.test(id || '')) {
@@ -56,7 +55,6 @@ export async function checkInviteCode(code) {
   }
 }
 
-// Get server time before signup. A link opened after account creation cannot backdate a visit.
 export async function captureInvite(code) {
   try {
     const visit = savedVisit()
@@ -75,7 +73,6 @@ export async function captureInvite(code) {
   }
 }
 
-// A falsy result means retry later. All other outcomes allow the invite dashboard to load.
 export async function bindInvite() {
   try {
     const visit = savedVisit()
@@ -100,7 +97,6 @@ export async function bindInvite() {
     sessionStorage.removeItem(setupKey)
     return data.status
   } catch {
-    // Retry on the next account visit while the ticket or pending code is valid.
     return false
   }
 }

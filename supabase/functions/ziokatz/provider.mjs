@@ -1,4 +1,3 @@
-// Server only. Never forward upstream errors, credentials or account data to a buyer.
 export function provider(key, request = fetch) {
   if (!key?.trim()) throw Error('not_configured')
   async function call(path, body, id) {
@@ -13,7 +12,6 @@ export function provider(key, request = fetch) {
       signal: AbortSignal.timeout(9000)
     })
     const result = await response.json()
-    // Only an explicit rejection is safe to retry. Never infer failure from a timeout.
     if (
       body &&
       response.status < 500 &&
@@ -186,7 +184,6 @@ export function parseGoldLogin(data, fallbackEmail) {
   }
 }
 
-// The browser only receives a shop-local id and the public display handle.
 export async function goldAccount(db, owner) {
   const { data, error } = await db.rpc('gold_account_status', { p_owner: owner })
   if (error || !data) throw Error('account_unavailable')
@@ -286,7 +283,6 @@ export function delivery(data, kind) {
 
 export class InsufficientCredit extends Error {}
 
-// Checkout validates the offer independently of the supplier wallet.
 export async function supplierCost(api, item) {
   const catalog =
     item.kind === 'dns'

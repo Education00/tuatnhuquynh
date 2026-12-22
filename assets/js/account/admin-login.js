@@ -1,4 +1,3 @@
-// Persist only in this origin. Never accept credentials from URLs.
 const form = document.querySelector('#login form')
 const message = document.querySelector('#message')
 const code = document.querySelector('#email-code')
@@ -55,7 +54,6 @@ async function start() {
     try {
       await client.auth.signOut({ scope: 'local' })
     } catch {
-      // Clear this device even when the revocation request cannot reach Auth.
     } finally {
       localStorage.removeItem(adminStorageKey)
       localStorage.removeItem(adminStorageKey + '-code-verifier')
@@ -83,8 +81,6 @@ async function start() {
   })
   window.addEventListener('pagehide', reset)
 
-  // A stored session is only a hint. Auth and the owner endpoint must both
-  // authorize this page before any dashboard UI is mounted.
   async function openSession() {
     form.hidden = true
     signOut.hidden = true

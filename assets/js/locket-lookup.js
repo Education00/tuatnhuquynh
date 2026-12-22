@@ -9,7 +9,6 @@ export async function lookupLocketProfile(query) {
     const profile = await lookup.json()
     if (lookup.ok && profile?.username) return profile
   } catch {
-    // Public invite pages remain useful when the reseller service is unavailable.
   }
   const response = await fetch('/api/locket-profile?q=' + encodeURIComponent(query.trim()))
   const result = await response.json().catch(() => null)

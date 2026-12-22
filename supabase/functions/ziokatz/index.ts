@@ -275,7 +275,6 @@ Deno.serve(async (req) => {
     if (data.error) return reply(data, data.error === 'rate_limit' ? 429 : 409)
     const order = data.order
     if (order.state !== 'unpaid') {
-      // A committed debit is final even when the upstream delivery is delayed.
       const result = data.created ? await refresh(db, payos, api, order).catch(() => order) : order
       return reply({ receipt: receipt(result) })
     }

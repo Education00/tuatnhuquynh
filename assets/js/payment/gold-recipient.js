@@ -91,7 +91,6 @@ export function setupGoldRecipient() {
   let stepsEl, graphicEl, titleEl, infoEl, bodyEl, statusEl
   let mounted = false
 
-  // Keep auth secrets strictly in memory; never persist credentials, OTPs or challenge tokens.
   let account = null
   let version = 0
   let checked = false

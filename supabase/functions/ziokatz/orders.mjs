@@ -13,7 +13,6 @@ export async function startGold(db, api, owner, body) {
       !(gold.paid_at || gold.wallet_paid_at) || !/^gold-(1|2|3|6|12)$/.test(gold.plan))
     throw Error('not_available')
   const months = Number(gold.plan.slice(5))
-  // The unique gold_id allows a single submission even across devices.
   const { data, error: conflict } = await db
     .from('zio_orders')
     .insert({
@@ -63,7 +62,6 @@ export async function refresh(db, payos, api, row) {
   return fulfill(db, api, paid)
 }
 
-// A DNS buy may succeed even if the response timed out. Never repeat the purchase.
 export async function existingDnsDelivery(api, row) {
   if (row.kind !== 'dns' || !row.paid_at || !Number.isSafeInteger(row.order_code)) throw Error('order')
   const { keys } = await api.dnsKeys()
@@ -75,7 +73,6 @@ export async function existingDnsDelivery(api, row) {
   return delivery({ key }, 'dns')
 }
 
-// Persist payment before contacting the supplier. Only one worker may submit a paid order.
 async function fulfill(db, api, row) {
   if (!row.paid_at || row.state !== 'queued') return row
   try {
@@ -84,7 +81,6 @@ async function fulfill(db, api, row) {
       supplierCost(api, { ...row, amount: row.gold_list_amount ?? row.list_amount ?? row.amount })
     ])
     const credit = profile.account?.balanceVnd
-    // Only log fixed reasons. Keep supplier responses and customer details private.
     if (cost == null || !Number.isSafeInteger(credit) || credit < cost) {
       if (cost == null) console.warn('zio_queue: offer_unavailable')
       else if (!Number.isSafeInteger(credit)) console.warn('zio_queue: invalid_balance')
@@ -99,7 +95,6 @@ async function fulfill(db, api, row) {
   let values
   try {
     if (row.kind === 'gold') {
-      // Never accept a supplier token from the browser, receipt or queue.
       const { data: accountToken, error } = await db.rpc('gold_fulfillment_token', { p_order: claimed.id })
       if (error || typeof accountToken !== 'string' || !/^acc_[!-~]+$/.test(accountToken))
         throw Error('connection_unavailable')

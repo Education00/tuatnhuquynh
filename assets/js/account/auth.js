@@ -4,7 +4,6 @@ import { setupDashboard } from './dashboard.js?v=cleanup1'
 import { captureInvite, bindInvite, checkInviteCode, saveSetupInvite } from './referral.js?v=invite6'
 import { openGoldWallet } from './wallet.js'
 
-// The host redirect preserves the PKCE code on the active storefront.
 const callbackUrl = 'https://www.huuanh.shop/tai-khoan/'
 let signupMode = new URLSearchParams(location.search).get('mode') === 'signup'
 const invitesEnabled = !$('[data-go="invite"]').hidden
@@ -43,7 +42,6 @@ async function prepareSignup() {
   await visitReady
   if (!signupMode || !invitesEnabled) return true
   if (inviteState === 'saved') {
-    // The form may have stayed open beyond the signed visit's lifetime.
     if ((await captureInvite()) === 'saved') return true
     displayInvite('expired')
   }
@@ -75,7 +73,6 @@ let busy = false
 let avatar = null
 let avatarVersion = 0
 
-// The visual cells decorate one native field so iPhone AutoFill and full-code paste still work.
 const otpForm = $('[data-pane="otp"]')
 const otpInput = otpForm.elements.code
 const otpCells = [...otpForm.querySelectorAll('.otp-cell')]
@@ -147,7 +144,6 @@ function onOtpInput() {
     }
   }
   paintOtp(true)
-  // The live project sends six digits. The existing button remains a manual fallback.
   if (value.length !== otpLength || value === lastAutoOtp || typeof otpForm.requestSubmit !== 'function')
     return
   otpTimer = setTimeout(() => {
@@ -308,8 +304,6 @@ async function sendCode(kind, signup = false) {
   sessionStorage.setItem(pendingKey, JSON.stringify(challenge))
   show('otp', 'Đã gửi yêu cầu xác minh. Hãy kiểm tra hộp thư và thư rác.')
 }
-// A fragment identifies this tab's recovery flow. It never grants access.
-// Supabase verifies the session, MFA level and password change on the server.
 const resetForm = $('[data-pane="reset"]')
 let recoverySession
 let resetTimer
@@ -469,7 +463,6 @@ submit('reset', async (form) => {
     form.elements.totp.value = ''
     const verified = unwrap(await client.auth.mfa.challengeAndVerify({ factorId: factor.id, code }))
     if (!verified?.access_token || verified.user?.id !== user.id) return expireReset()
-    // Verification rotates the token. Keep the original deadline for a password retry.
     const flow = JSON.parse(sessionStorage.getItem(resetKey))
     if (!flow || location.hash !== '#reset=' + flow.id || !(flow.expires > Date.now())) return expireReset()
     flow.fingerprint = await sessionFingerprint(verified)
@@ -615,7 +608,6 @@ submit('setup', async (form) => {
       throw problem('Mật khẩu cần ít nhất 8 ký tự, 1 chữ hoa và 1 chữ thường.')
     if (password.value !== form.elements.confirm.value) throw problem('Hai mật khẩu chưa khớp.')
     const result = await client.auth.updateUser({ password: password.value })
-    // A previous attempt may already have saved the password before a username conflict.
     if (result.error && result.error.code !== 'same_password') throw result.error
   }
   const result = await client.from('customer_accounts').insert({
@@ -694,7 +686,6 @@ $('#from-otp-review').onclick = () => moveSignupStep('setup')
 document.querySelectorAll('[data-signout]').forEach((b) => (b.onclick = () => dashboard.logout()))
 $('#retry').onclick = () => action(init)
 
-// Google is configured in production. Reconcile in the background without gating first paint.
 async function checkGoogleAvailability() {
   try {
     const response = await fetch(authUrl + '/auth/v1/settings', {
@@ -705,7 +696,6 @@ async function checkGoogleAvailability() {
     $('#google').hidden = true
     $('#google-divider').hidden = true
   } catch {
-    // Email login works independently of provider discovery.
   }
 }
 $('#google').onclick = () =>
@@ -727,7 +717,6 @@ async function signOut() {
   $('#title').focus({ preventScroll: true })
 }
 
-// A verified previous history entry can restore the existing home document and scroll.
 for (const link of document.querySelectorAll('a[href="/"]'))
   link.addEventListener('click', (event) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -772,7 +761,6 @@ async function init() {
     if (!session) clearReset()
     if (params.has('code') || fragment.has('code') || callbackError) history.replaceState(null, '', location.pathname)
     if (session) {
-      // A recovery challenge may be in progress while the old session is still active.
       if (
         challenge?.kind === 'recovery' &&
         !recoverySession && !sessionStorage.getItem(resetKey) &&
@@ -818,7 +806,6 @@ try {
     if (saved && Date.now() - saved.at < 15 * 60000) intent = saved
   }
 } catch {}
-// A saved OAuth redirect may predate the pause.
 if (!invitesEnabled) intent.invite = false
 const purchase = purchasePlan(intent.purchase)
 const goldWalletToken = isOrderToken(intent.token) ? intent.token : null

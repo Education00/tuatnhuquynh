@@ -1,4 +1,3 @@
-// Called only after owner role, origin and active session have been verified.
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
 const hosts = new Set(['dns.ziokatzhub.online', 'ziokatzhub.online', 'www.ziokatzhub.online'])
 function safeLink(value) {

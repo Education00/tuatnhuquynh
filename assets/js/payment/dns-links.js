@@ -11,7 +11,6 @@ function brandedInstallUrl(url) {
   return shopOrigin + '/dns' + parsed.pathname + parsed.search
 }
 
-// Both the private receipt and the account history use branded shop install URLs.
 export function dnsLinks(links) {
   const trusted = url => typeof url === 'string' && url.startsWith(providerOrigin + '/') ? url : null
   return { install: brandedInstallUrl(trusted(links?.dns_install_url)), guide: trusted(links?.dns_guide_url) }

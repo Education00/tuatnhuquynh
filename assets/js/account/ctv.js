@@ -75,7 +75,6 @@ export function renderCtv(panel, data, live, refresh) {
       if (!confirm('Kích hoạt ' + paymentPlans.get(plan)[0] + ' cho @' + username + '?\nTrừ ' + money(price) + ' từ ví Ha Account.')) return
       submit.disabled = plans.disabled = handle.disabled = true
       status.textContent = 'Đang kiểm tra tài khoản và tạo đơn…'
-      // Keep the original request across timeouts and reloads until we have a receipt.
       const key = ['ctv', data.owner, username.toLowerCase(), plan, price].join(':')
       try {
         const requestId = sessionStorage.getItem(key) || crypto.randomUUID()

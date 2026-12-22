@@ -230,14 +230,12 @@ export function setupInvite(state) {
     message.textContent = copyMessage.textContent = claimMessage.textContent = ''
     feedback.textContent = username ? 'Đang gửi yêu cầu…' : 'Đang cập nhật…'
     try {
-      // Do not create a new inviter record while a signup referral is pending.
       if (!(await bindInvite())) throw new Error('invite_pending')
       if (!current()) return
       let data = await rewards(username, username ? batch : null)
       if (!current()) return
       const stale = data?.error === 'stale_batch'
       if (stale) {
-        // A different tab may have claimed this group. Never submit the next group automatically.
         data = await rewards(null, null)
         if (!current()) return
       }

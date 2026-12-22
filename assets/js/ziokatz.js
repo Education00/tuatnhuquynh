@@ -168,7 +168,6 @@ export function storefront(root) {
     pay.onclick = null
   }
 
-  // Reuse the same request if a customer opens a card while its price is loading.
   const catalogs = new Map()
   function catalog(card, refresh = false) {
     const app = card.dataset.app
@@ -313,7 +312,6 @@ export function storefront(root) {
             showQuote(data)
             return
           }
-          // An uncertain response must never turn a retry into a second debit.
           const checking = !!attempt && attempt.method !== 'qr'
           attempt ??= {
             action: 'begin', id: crypto.randomUUID(), ...details(), amount: quote.amount,
@@ -402,7 +400,6 @@ export function storefront(root) {
     const trigger = card.querySelector('button') || card
     trigger.onclick = () => openPlans(card)
   }
-  // Reset the controls when returning from payOS via the browser's back cache.
   window.addEventListener('pageshow', event => {
     if (event.persisted && busy) {
       busy = pay.disabled = close.disabled = field.disabled = false

@@ -21,8 +21,6 @@ function parseInstallRequest(query = {}) {
   return { url: url.href, filename }
 }
 
-// Only rewrite the top-level PayloadOrganization display label on unsigned XML plists.
-// Never alter DNSSettings.ServerURL, certificates, or binary CMS-signed profiles.
 function rewriteMobileconfig(buffer) {
   const text = buffer.toString('utf8')
   const trimmed = text.trimStart()

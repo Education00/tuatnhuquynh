@@ -16,7 +16,6 @@ function lookupKey(raw) {
   return null
 }
 
-// Read the public invite page when the lookup provider is unavailable.
 async function publicProfile(handle) {
   const response = await fetch('https://locket.cam/' + encodeURIComponent(handle), {
     signal: AbortSignal.timeout(5000),

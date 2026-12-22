@@ -38,8 +38,6 @@ async function request(path, key, body, send) {
   })
   if (!response.ok && path !== 'trial' && path !== 'activate') throw Error('provider_error')
   const json = await response.json()
-  // Credit can change between /me and /activate. Only accept an explicit
-  // refusal with no receipt fields. Ambiguous responses go through recovery.
   if (path === 'activate' && [200, 400, 402, 409, 422].includes(response.status) &&
       json?.success === false && ['INSUFFICIENT_BALANCE', 'INSUFFICIENT_FUNDS'].includes(json.code) &&
       json.data == null && (json.message == null || typeof json.message === 'string') &&
@@ -47,12 +45,10 @@ async function request(path, key, body, send) {
     throw new InsufficientModCredit()
   if (path === 'trial' && (!response.ok || json?.success === false)) {
     const result = json?.data ?? json
-    // Report only status and presence of link fields, never URLs, identifiers or credentials.
     const hasLinks = Boolean(result?.dns_install_url || result?.dns_guide_url)
     throw Error('trial_rejected_' + response.status + (hasLinks ? '_with_links' : ''))
   }
   if (!response.ok || !json || json.success === false) throw Error('provider_error')
-  // An activation can carry success on the envelope or the receipt itself.
   if (path === 'activate' && json.success === true && json.data && json.data.success == null)
     return { ...json.data, success: true }
   return json.data ?? json
@@ -60,7 +56,6 @@ async function request(path, key, body, send) {
 
 export class InsufficientModCredit extends Error {}
 
-// Never forward raw provider JSON, credentials, or private DNS links from lookup.
 export async function lookupMod(value, key, send = fetch) {
   const target = normalizeTarget(value)
   const data = await request('lookup', key, { target }, send)
@@ -99,8 +94,6 @@ async function historyRows(key, limit, send) {
   return rows.slice(0, limit)
 }
 
-// Match older trials to the same display reference as owner_admin_op. Never
-// send raw provider IDs, DNS links or any other receipt data to the browser.
 export async function trialHandles(key, trials, send = fetch) {
   const missing = new Set(trials.filter(t => !t.locket_handle).map(t => t.order_code))
   if (!missing.size) return {}
@@ -119,14 +112,11 @@ export async function trialHandles(key, trials, send = fetch) {
   return Object.fromEntries([...handles].filter(([, handle]) => handle))
 }
 
-// Some paid responses and the CTV ledger use amount_vnd instead of cost_vnd.
 function charge(data) {
   const cost = integer(data.cost_vnd ?? data.amount_vnd)
   return data.amount_vnd != null && cost !== integer(data.amount_vnd) ? null : cost
 }
 
-// Keep historical tariffs recognizable when validating a receipt or recovering
-// DNS, without using them as the minimum balance for new orders.
 function validPaidCharge(cost, plan) {
   return cost === plan.cost || cost === plan.previousCost
 }
@@ -165,7 +155,6 @@ export async function issueMod(profile, planId, key, send = fetch, note = '') {
 function dnsLinks(data, key) {
   const links = {}
   for (const field of ['dns_guide_url', 'dns_install_url', 'cert_url']) {
-    // A malformed optional certificate must not discard a valid DNS link.
     if (typeof data[field] !== 'string' || !URL.canParse(data[field])) continue
     const url = new URL(data[field])
     if (url.origin === origin && !url.username && !url.password && !url.href.includes(key)) links[field] = url.href
@@ -174,7 +163,6 @@ function dnsLinks(data, key) {
   return links
 }
 
-// Called only after the private receipt and the active UID have both been checked.
 export async function recoverMod(profile, key, send = fetch, latestEnd = Infinity) {
   const target = normalizeTarget(profile.username)
   const data = await request('lookup', key, { target }, send)
@@ -184,8 +172,6 @@ export async function recoverMod(profile, key, send = fetch, latestEnd = Infinit
   return dnsLinks(data, key)
 }
 
-// Only restore a missing receipt for the same activation. A current Gold
-// subscription on its own does not identify which purchase funded it.
 export async function paidModLinks(order, key, send = fetch) {
   const plan = modPlans.get(order.plan)
   const start = Date.parse(order.mod_started_at)
@@ -200,8 +186,6 @@ export async function paidModLinks(order, key, send = fetch) {
   const at = Date.parse(row.activated_at)
   const expires = Date.parse(row.expires_at)
   const cost = charge(row)
-  // No expiry exists to disambiguate perpetual subscriptions. Require explicit
-  // lifetime evidence and reject any later or ambiguous activation for that UID.
   const termMatches = lifetime
     ? row.is_lifetime === true && (row.expires_at == null || expires > Date.now()) &&
       !history.some(other => other !== row && other.uid === order.mod_uid &&

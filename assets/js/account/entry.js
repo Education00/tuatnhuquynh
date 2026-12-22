@@ -1,8 +1,6 @@
 import { purchasePlan } from './purchase.js?v=triallogin1'
 import { isStorefront } from './store-session.js'
 
-// Both storefront hosts serve accounts. Old bookmarks may
-// carry an order or a view, never forward auth codes or arbitrary redirects.
 const account = 'https://www.huuanh.shop'
 const params = new URLSearchParams(location.search)
 function destination() {

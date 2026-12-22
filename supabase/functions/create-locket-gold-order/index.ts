@@ -44,7 +44,6 @@ Deno.serve(async (req) => {
     const { db, payos } = c
     const starting = args?.action === 'begin'
     if (starting && !req.headers.get('X-Account-Token')) return reply({ error: 'session_expired' }, 401)
-    // These reads are independent. Never reserve until both have succeeded.
     const [owner, { data: control, error: configError }] = await Promise.all([
       starting ? buyerId(req, db) : null,
       db.from('gold_qr_checkout_control')
@@ -143,7 +142,6 @@ Deno.serve(async (req) => {
         if (!data) {
           const latest = await find(order.token)
           if (latest?.payment) return latest.payment
-          // Fail closed after an ambiguous provider result; never make a second link.
           throw new Error('qr_in_progress_or_unavailable')
         }
         const result = await make(row(data))

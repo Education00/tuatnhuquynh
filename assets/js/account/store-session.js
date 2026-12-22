@@ -1,11 +1,9 @@
-// Use a fresh key to avoid reviving a storefront login from before the subdomain split.
 export const customerStorageKey = 'huuanh-shop-session'
 
 export function isStorefront() {
   return location.origin === 'https://huuanh.shop' || location.origin === 'https://www.huuanh.shop'
 }
 
-// The vendored UMD build attaches its client to the classic script global.
 let sdkReady
 function loadSupabase() {
   if (window.supabase) return Promise.resolve()

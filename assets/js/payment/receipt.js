@@ -1,4 +1,3 @@
-// Both checkout pages start the countdown only after a confirmed payment.
 export function showReceiptActions(panel, orderCode, home) {
   const heading = panel.querySelector('h2')
   const seconds = document.createElement('strong')

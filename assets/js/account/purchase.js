@@ -1,6 +1,5 @@
 import { storeSession } from './store-session.js'
 
-// Only the plan ID goes in the login URL. Keep the handle and private receipt in this tab.
 export function purchasePlan(value) {
   return /^(gold-(1|2|3|6|12)|trial|month|quarter|halfYear|year|lifetime)$/.test(value) ? value : null
 }
@@ -33,7 +32,6 @@ export async function requireBuyer(plan, handle = '', returning = false, receipt
     const session = await storeSession(true)
     if (session.signedIn) return true
   } catch {
-    // An expired session must not cause a redirect loop.
   } finally {
     checking = false
   }

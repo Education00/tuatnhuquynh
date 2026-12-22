@@ -8,7 +8,6 @@ import { lastLookupProfile } from './locket-lookup.js?v=upgrade1'
 
 const one = (selector) => document.querySelector(selector)
 const all = (selector) => [...document.querySelectorAll(selector)]
-// Remove data-mod-only from <main> to reopen the other products.
 if (one('main[data-mod-only]')) {
   const zalo = one('.zalo-fab')
   for (const button of all('[data-gold-plan], .vip-bottom button, .vip-shop')) {
@@ -65,7 +64,6 @@ function showTrialPricing() {
 }
 if (one('#mod-plans') && new URLSearchParams(location.search).get('plan') === 'trial') {
   showTrialPricing()
-  // Keep standalone trial links working. The pricing shortcut only shows the card.
   if (!location.hash) void choosePlan(one('#mod-plans [data-plan="trial"]').closest('.plan').querySelector('button'))
 }
 one('.shop-receive')?.addEventListener('click', event => {
@@ -100,7 +98,6 @@ const quoteValid = (q) =>
   q.discountAmount >= 0 &&
   q.amount === q.baseAmount - q.discountAmount &&
   (q.amount === 0 || q.amount >= 2000)
-// Only reuse public, coupon-free prices. Reservation checks expectedAmount atomically.
 const publicQuotes = new Map()
 function rememberPrice(q) {
   if (!quoteValid(q) || q.promo != null) return
@@ -283,7 +280,6 @@ goldUpgrade?.addEventListener('click', (event) => {
   if (event.target === goldUpgrade) goldUpgrade.close()
 })
 async function choosePlan(button, returning = false) {
-  // Direct buy and login return links also enter here without clicking a button.
   if (button.disabled) return
   const card = button.closest('.plan')
   const gold = button.dataset.goldPlan
@@ -307,7 +303,6 @@ async function choosePlan(button, returning = false) {
 
 all('.plan button').forEach(button => button.addEventListener('click', () => choosePlan(button)))
 
-// Resume only the review step. Returning from sign-in never submits an order.
 const query = new URLSearchParams(location.search)
 const resume = purchasePlan(query.get('resume'))
 const selected = resume || purchasePlan(query.get('buy'))

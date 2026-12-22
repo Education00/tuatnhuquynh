@@ -57,7 +57,6 @@ export function setupDashboard(state, { signOut, explain, prepareAvatar, initial
       .toUpperCase()
     $('#account-initials').textContent = initials || '?'
     const photo = $('#account-avatar')
-    // Existing signup stores only re-encoded JPEG/PNG/WebP data URIs.
     const src = /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/]+=*$/i.test(profile.avatar || '')
       ? profile.avatar
       : ''
@@ -72,7 +71,6 @@ export function setupDashboard(state, { signOut, explain, prepareAvatar, initial
       photo.src = src
       if (photo.complete && photo.naturalWidth) photoState(true)
     } else photo.removeAttribute('src')
-    // app_metadata is server-managed; this badge never grants access.
     const admin = state.user.app_metadata?.role === 'admin'
     const role = $('#account-role')
     role.dataset.accountRole = admin ? 'admin' : 'member'
@@ -146,7 +144,6 @@ export function setupDashboard(state, { signOut, explain, prepareAvatar, initial
   function storeViewEntry(method, view, depth) {
     history[method]({ ...history.state, [historyField]: { key: historyKey, view, depth } }, '')
   }
-  // Give native Safari Back/Forward an entry for each in-page view. The URL and auth callback stay unchanged.
   function openHa(next, trigger, keyboard) {
     if (state.busy || state.stage !== 'profile' || next === haView ||
         !haViews.some(el => el.dataset.view === next)) return
@@ -191,7 +188,6 @@ export function setupDashboard(state, { signOut, explain, prepareAvatar, initial
     if (haDialog.open && !haSigningOut) haDialog.close()
     goHa(entry.view, null, backward, keyboard, viewEntries.get(entry.depth))
   })
-  // Touch navigation swaps content immediately. Only the incoming view moves.
   function goHa(next, trigger, backward = false, keyboard = false, previous = null) {
     const incoming = haViews.find((el) => el.dataset.view === next)
     if (!incoming || next === haView) return

@@ -108,7 +108,6 @@ function orderEntry(row) {
   return entry
 }
 
-// The extra row is only a next-page indicator. Append after a complete response.
 function pagedHistory(state, kind, request, render, empty) {
   const list = $('#' + kind + '-history'),
     more = $('#' + kind + '-more'),
@@ -131,7 +130,6 @@ function pagedHistory(state, kind, request, render, empty) {
     try {
       const { items, pinned = [] } = await request(last)
       if (!current()) return
-      // Active trials have no order number and must not shift the paid-order cursor.
       const rows = items.slice(0, 20)
       if (!append && kind === 'orders') list.append(productHistory())
       list.append(...pinned.map(render), ...rows.map(render))

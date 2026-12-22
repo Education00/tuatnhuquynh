@@ -50,7 +50,6 @@ export function trialSession(handle, direct, resumedReceipt) {
   } catch { /* Storage is optional. */ }
   trialToken ??= crypto.randomUUID()
   function remember(expiresAt) {
-    // Only persist a verified receipt, never the DNS URL. The server rechecks it on every visit.
     const limit = Date.now() + 3 * 86400000
     const until = Math.min(Date.parse(expiresAt) || limit, limit)
     try {

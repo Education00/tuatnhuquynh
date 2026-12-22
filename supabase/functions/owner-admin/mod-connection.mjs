@@ -1,4 +1,3 @@
-// Owner-initiated account check only. No customer input, checkout or fulfillment.
 export async function checkModConnection(readSecret, send = fetch) {
   try {
     const key = readSecret('LOCKET_MOD_PROVIDER_API_KEY')?.trim()
@@ -12,8 +11,6 @@ export async function checkModConnection(readSecret, send = fetch) {
       cache: 'no-store',
       signal: AbortSignal.timeout(5000)
     })
-    // Do not return, log or persist account details. A 200 response indicates
-    // reachability only; it cannot establish fulfillment rights or available funds.
     await response.body?.cancel()
     if (response.status === 401 || response.status === 403) return 'rejected'
     if (response.status === 429) return 'limited'

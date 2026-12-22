@@ -17,7 +17,6 @@ export function clients() {
 
 export type Clients = NonNullable<ReturnType<typeof clients>>
 
-// The gateway uses the shop's public key. Only Auth can identify the buyer.
 export async function buyerId(req: Request, db: Clients['db']) {
   const access = req.headers.get('X-Account-Token')
   if (!access) return null

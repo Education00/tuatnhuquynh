@@ -183,7 +183,6 @@ function revealTheme(control, dark) {
     transition.finished.then(done, done)
     return
   }
-  // Older WebKit: a single, non-interactive colour wash masks the palette change.
   if (!root.animate) { change(); done(); return }
   const layer = document.createElement('div')
   layer.className = 'theme-wash'

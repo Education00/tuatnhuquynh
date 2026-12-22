@@ -274,7 +274,6 @@ function renderGoldPayment() {
     card('Thanh toán', 'Đang tải thông tin đơn', '')
     read(token)
   } else if (Object.hasOwn(priceByPlan, plan)) {
-    // Only the storefront can access the customer's account session.
     location.replace('https://www.huuanh.shop/?buy=' + plan + '#pricing')
   } else card('VietQR', 'Chưa chọn gói Gold', 'Quay lại bảng giá để chọn gói.')
 }

@@ -6,7 +6,6 @@ export function ownerAllowed(user) {
   )
 }
 
-// Only use after getUser has verified this exact token with Auth.
 export function verifiedSessionId(token, subject) {
   try {
     const raw = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')

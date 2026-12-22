@@ -10,7 +10,6 @@ export async function reconcile(c: Clients, table: PaymentTable, code: number) {
   if (error || !row) throw new Error('order_unavailable')
   if (row.paid_at || row.wallet_paid_at) return 'paid'
   const now = new Date().toISOString()
-  // Never release a claim on timeout, only on a definite "link not found".
   let link
   try {
     link = await c.payos.paymentRequests.get(row.payment_link_id || code)

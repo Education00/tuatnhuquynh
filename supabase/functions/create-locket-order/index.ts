@@ -128,8 +128,6 @@ Deno.serve(async (req) => {
         links: o.mod_state === 'ready' ? o.mod_links : undefined
       })
     }
-    // checked_at is only a scheduler timestamp. It cannot distinguish a partial transfer
-    // from an unpaid order, so never return a QR from that timestamp alone.
     if (!o.paid_at && o.payment_link_id && !o.closed_at) {
       const state = await reconcile(c, 'locket_orders', o.order_code)
       if (state === 'review') return reply({ ...summary, review: true })
@@ -150,7 +148,6 @@ Deno.serve(async (req) => {
         const profile = await checkModOrder(o.plan, o.locket_handle, modKey())
         if (profile.uid !== o.mod_uid) return reply({ error: 'invalid_profile' }, 409)
       }
-      // A coupon reservation cannot be extended by reopening the checkout URL.
       const expires = o.coupon_code ? Math.floor(Date.parse(o.expires_at) / 1000) : Math.floor(Date.now() / 1000) + 900
       if (o.coupon_code && expires <= Date.now() / 1000) return reply({ ...summary, expired: true })
       const claimAt = new Date().toISOString()
@@ -216,8 +213,6 @@ Deno.serve(async (req) => {
         .select('order_code').maybeSingle()
       if (saved.error) throw saved.error
       if (!saved.data) {
-        // payOS may confirm and the webhook may even finish a refund before
-        // our create response arrives. Do not show another QR for a paid order.
         const current = await find()
         if (current.error || !current.data) throw new Error('order_unavailable')
         o = current.data

@@ -194,8 +194,6 @@ function confirmAction(root, title, description, label) {
   })
 }
 
-// invoke must remain same-origin and use the existing authenticated owner session.
-// Terms and amounts in the UI are advisory; authorization/limits are server-side.
 export async function launchAdmin({ invoke, email, onClose, standalone = false } = {}) {
   if (typeof invoke !== 'function') throw new Error('admin_api_missing')
   let snapshot = await invoke('admin_snapshot', {})
@@ -307,7 +305,6 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
   const live = (token) => !ended && token === turn
   function renderNotice() {
     notice.replaceChildren()
-    // This notice is mounted only after the owner endpoint has authorized the snapshot.
     if (!standalone && location.origin === 'https://www.huuanh.shop') {
       const link = el('a', 'ha-admin-button ha-admin-secondary', 'Mở trang quản trị riêng ↗')
       link.href = 'https://adminhuuanh.huuanh.shop/'
@@ -627,7 +624,6 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
           snapshot.audit.map((row) => {
             const action = asText(row?.action)
             const d = row?.detail
-            // Never expose arbitrary fields from the event detail.
             const detail =
               d && typeof d === 'object'
                 ? [
@@ -820,7 +816,6 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
           return
         }
         const key = value + '|' + note
-        // Reuse request ID after timeout only for the exact same submission.
         if (attempt?.key !== key) attempt = { key, id: idempotencyId(), sent: false }
         const dialogTitle = attempt.sent ? 'Kiểm tra lại yêu cầu cộng số dư' : 'Xác nhận cộng ' + money(value)
         const copy =

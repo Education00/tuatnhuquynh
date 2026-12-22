@@ -15,7 +15,6 @@ Deno.serve(async (req) => {
   }
   if (data.code !== '00' || data.currency !== 'VND') return Response.json({ ok: true })
   try {
-    // The three order types allocate unique codes from one sequence.
     for (const table of paymentTables) {
       const orders = c.db.from(table)
       const { data: row, error } = await orders
@@ -34,7 +33,6 @@ Deno.serve(async (req) => {
           .is('paid_at', null)
         if (saved.error) throw saved.error
       } else {
-        // A webhook can precede the create response or cover a partial transfer.
         await reconcile(c, table, row.order_code)
       }
       if (table === 'locket_orders') await fulfillMod(c.db, row.order_code)

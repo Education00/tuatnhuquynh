@@ -87,5 +87,4 @@ function startPaymentPage() {
   })
 }
 startPaymentPage()
-// Opening another private receipt in the same tab can change only the fragment.
 if (chosenPlan === 'trial') window.addEventListener('hashchange', () => location.reload())
