@@ -56,6 +56,10 @@
       "destination": "/payment.html"
     },
     {
+      "source": "/dns/:path*",
+      "destination": "/api/dns?path=:path*"
+    },
+    {
       "source": "/assets/img-locket/float-1.webp",
       "destination": "/assets/index/bubbles/float-1.webp"
     },
@@ -69,6 +73,27 @@
     }
   ],
   "headers": [
+    {
+      "source": "/dns/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    },
     {
       "source": "/o/:token",
       "headers": [

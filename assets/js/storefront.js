@@ -1,7 +1,7 @@
 import { setupGoldRecipient } from './payment/gold-recipient.js?v=zioauth5'
 import { storefront } from './ziokatz.js?v=zioauth1'
 import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js?v=triallogin1'
-import { openModDialog, modCatalog } from './payment/mod-dialog.js?v=refund1'
+import { openModDialog, modCatalog } from './payment/mod-dialog.js?v=dnsbrand1'
 import { goldOrderApi } from './payment/gold-order-client.mjs?v=linked1'
 import { money as goldCurrency } from './format.js'
 import { lastLookupProfile } from './locket-lookup.js?v=upgrade1'

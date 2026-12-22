@@ -1,4 +1,4 @@
-import { dnsLinks, ordersUrl } from './dns-links.js'
+import { dnsLinks, ordersUrl } from './dns-links.js?v=dnsbrand1'
 import { loginForPurchase, requireBuyer } from '../account/purchase.js?v=triallogin1'
 import { storeSession } from '../account/store-session.js'
 import { money } from '../format.js'

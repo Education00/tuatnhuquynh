@@ -24,6 +24,7 @@ ctv_calls = []
 refund_reason = "Lý do hoàn tiền: Kích hoạt thất bại"
 refund_notice = "Tiền hoàn sẽ được cộng vào ví Ha Account, kể cả khi bạn thanh toán bằng QR."
 install = "https://manhlocket.click/u/fixture/locketgold.mobileconfig"
+branded_install = "https://huuanh.shop/dns/u/fixture/locketgold.mobileconfig"
 gold = {
     "token": token,
     "orderCode": "45",
@@ -390,7 +391,7 @@ with sync_playwright() as pw:
     private = open_page()
     private.goto("https://www.huuanh.shop/payment.html?plan=trial#handle=active&receipt=" + token)
     login_for_trial(private)
-    expect(private.locator(".dns-install")).to_have_attribute("href", install)
+    expect(private.locator(".dns-install")).to_have_attribute("href", branded_install)
     assert requests.count(("create-locket-order", "trial_receipt")) == 1
     assert ("create-locket-order", "trial") not in requests
     private.close()
@@ -426,19 +427,19 @@ with sync_playwright() as pw:
         return tab
     authorized = new_tab()
     authorized.goto("https://www.huuanh.shop/payment.html?plan=trial#handle=active&receipt="+token)
-    expect(authorized.locator(".dns-install")).to_have_attribute("href", install)
+    expect(authorized.locator(".dns-install")).to_have_attribute("href", branded_install)
     expect(authorized.locator("#dns-url, .dns-copy")).to_have_count(0)
     assert 'receipt=' not in authorized.url
     authorized.close()
-    expect(guest.locator(".dns-install")).to_have_attribute("href", install)
+    expect(guest.locator(".dns-install")).to_have_attribute("href", branded_install)
     expect(guest.locator("#dns-url, .dns-copy")).to_have_count(0)
-    expect(guest.get_by_text('Cài đặt hồ sơ DNS ngay')).to_have_attribute('href', install)
+    expect(guest.get_by_text('Cài đặt hồ sơ DNS ngay')).to_have_attribute('href', branded_install)
     guest.evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async s=>window.copied=s}})")
     guest.locator('.md-save').click()
     assert guest.evaluate('window.copied') == "https://www.huuanh.shop/payment.html?plan=trial#handle=active&receipt="+token
     reopened = new_tab()
     reopened.goto("https://www.huuanh.shop/payment.html?plan=trial#handle=active")
-    expect(reopened.locator(".dns-install")).to_have_attribute("href", install)
+    expect(reopened.locator(".dns-install")).to_have_attribute("href", branded_install)
     expect(reopened.locator("#dns-url, .dns-copy")).to_have_count(0)
     assert reopened.evaluate("!JSON.stringify(localStorage).includes('mobileconfig')")
     assert requests.count(("create-locket-order","trial_receipt")) == 4
@@ -636,14 +637,14 @@ with sync_playwright() as pw:
         expect(history.locator('.zio-gold')).to_contain_text('Đã hoàn tất')
         assert len(gold_activations) == 2 and gold_activations[-1]["connectionId"] == connection["connectionId"]
         expect(history.locator('.wallet-entry').first).to_contain_text('dùng thử')
-        expect(history.locator('.order-dns input').first).to_have_value('https://manhlocket.click/u/trial/test.mobileconfig')
+        expect(history.locator('.order-dns input').first).to_have_value('https://huuanh.shop/dns/u/trial/test.mobileconfig')
         paid = history.locator('.wallet-entry').filter(has_text="@tester")
-        expect(paid.locator('.order-dns input')).to_have_value(install)
-        expect(paid.locator('.order-dns a')).to_have_attribute("href", install)
+        expect(paid.locator('.order-dns input')).to_have_value(branded_install)
+        expect(paid.locator('.order-dns a')).to_have_attribute("href", branded_install)
         page.evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async s=>window.copied=s}})")
         paid.get_by_text('Sao chép', exact=True).click()
         expect(paid.get_by_role('status')).to_contain_text('Đã sao chép')
-        assert page.evaluate('window.copied') == install
+        assert page.evaluate('window.copied') == branded_install
         page.evaluate("Object.defineProperty(navigator,'clipboard',{value:null})")
         paid.get_by_text('Sao chép', exact=True).click()
         expect(paid.get_by_role('status')).to_contain_text('Nhấn giữ')
@@ -789,7 +790,7 @@ with sync_playwright() as pw:
         go("?plan=trial")
         dialog.locator(".md-target").fill("tester")
         dialog.get_by_text("Kiểm tra link Locket").click()
-        expect(dialog.locator(".dns-install")).to_have_attribute("href", install)
+        expect(dialog.locator(".dns-install")).to_have_attribute("href", branded_install)
         expect(dialog.locator("#dns-url, .dns-copy")).to_have_count(0)
         # A second browser has the same verified Ha Account but no local guest token.
         page.evaluate("localStorage.clear(); sessionStorage.clear()")
@@ -797,7 +798,7 @@ with sync_playwright() as pw:
         go("?plan=trial")
         dialog.locator(".md-target").fill("tester")
         dialog.get_by_text("Kiểm tra link Locket").click()
-        expect(dialog.locator(".dns-install")).to_have_attribute("href", install)
+        expect(dialog.locator(".dns-install")).to_have_attribute("href", branded_install)
         expect(dialog.locator("#dns-url, .dns-copy")).to_have_count(0)
         expect(dialog.locator(".md-save")).to_have_count(0)
         assert not page.evaluate("localStorage.getItem('mod-trial:tester:receipt')")
@@ -806,7 +807,7 @@ with sync_playwright() as pw:
         go("?plan=trial")
         dialog.locator(".md-target").fill("tester")
         dialog.get_by_text("Kiểm tra link Locket").click()
-        expect(dialog.get_by_text("Cài đặt hồ sơ DNS ngay")).to_have_attribute("href", install)
+        expect(dialog.get_by_text("Cài đặt hồ sơ DNS ngay")).to_have_attribute("href", branded_install)
         expect(dialog.locator(".md-receipt")).to_contain_text("Locket Mod 1 tháng")
         expect(dialog.locator(".md-receipt")).to_contain_text("123")
         expect(dialog.locator(".md-receipt")).not_to_contain_text("Free 3 Days")
@@ -823,7 +824,7 @@ with sync_playwright() as pw:
                 expect(dialog.locator(".dns-install, .md-receipt")).to_have_count(0)
                 assert install not in dialog.inner_html()
             else:
-                expect(dialog.locator(".dns-install")).to_have_attribute("href", install)
+                expect(dialog.locator(".dns-install")).to_have_attribute("href", branded_install)
                 expect(dialog.locator(".md-receipt")).to_contain_text("Locket Mod trọn đời")
                 expect(dialog.locator(".md-receipt")).to_contain_text("Không giới hạn thời gian")
                 expect(dialog.locator(".md-receipt")).to_contain_text("456")
@@ -903,7 +904,7 @@ with sync_playwright() as pw:
         page.reload()
         expect(page.locator("#mod-dialog").get_by_text("Xem hướng dẫn DNS")).to_have_count(0)
         expect(page.locator(".payment-redirect-notice")).to_have_count(0)
-        expect(page.get_by_text("Cài đặt hồ sơ DNS ngay")).to_have_attribute("href", install)
+        expect(page.get_by_text("Cài đặt hồ sơ DNS ngay")).to_have_attribute("href", branded_install)
         steps = page.get_by_role("link", name="4 bước cài DNS trên iPhone")
         expect(steps).to_have_attribute("href", "https://www.huuanh.shop/install-guide/#dns-steps")
         expect(steps).to_have_attribute("target", "_blank")
@@ -942,7 +943,7 @@ with sync_playwright() as pw:
         page.wait_for_url("**/o/*")
         expect(page.locator(".gold-tag")).to_have_text("Ví Ha Account")
         expect(page.locator("#order-price")).to_contain_text("9.000")
-        expect(page.locator(".dns-install")).to_have_attribute("href", install)
+        expect(page.locator(".dns-install")).to_have_attribute("href", branded_install)
         expect(page.locator("#dns-url, .dns-copy")).to_have_count(0)
         assert requests.count(("create-locket-order","wallet")) == 1
         assert requests.count(("create-locket-order","begin")) == 1
@@ -998,7 +999,7 @@ with sync_playwright() as pw:
         expect(dialog.locator(".md-methods")).to_be_hidden()
         dialog.get_by_text("Xác nhận kích hoạt 0đ").click()
         page.wait_for_url("**/o/*")
-        expect(page.locator(".dns-install")).to_have_attribute("href", install)
+        expect(page.locator(".dns-install")).to_have_attribute("href", branded_install)
         expect(page.locator("#dns-url, .dns-copy")).to_have_count(0)
         expect(page.locator(".gold-tag")).to_have_text("Miễn phí")
         assert requests.count(("create-locket-order","wallet")) == 1
