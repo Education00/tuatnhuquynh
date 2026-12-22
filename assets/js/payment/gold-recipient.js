@@ -6,7 +6,7 @@ import {
   goldLogin,
   goldSendOtp,
   goldVerifyOtp
-} from '../ziokatz.js?v=zioauth1'
+} from '../ziokatz.js?v=zioauth2'
 
 const ICONS = {
   mail: 'M5 4h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3M3 6l9 7 9-7',

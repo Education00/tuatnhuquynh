@@ -18,9 +18,17 @@ async function request(body) {
   const { client } = await import('./account/client.js')
   const { data, error } = await client.functions.invoke('ziokatz', { body })
   if (error || !data) {
-    let reason
-    try { reason = (await error.context.clone().json()).error } catch { /* offline */ }
-    if (reason) throw Error(reason)
+    let reason, detail
+    try {
+      const payload = await error.context.clone().json()
+      reason = payload.error
+      if (typeof payload.detail === 'string' && /^[A-Za-z0-9_,.-]{1,64}$/.test(payload.detail)) detail = payload.detail
+    } catch { /* offline */ }
+    if (reason) {
+      const err = Error(reason)
+      if (detail) err.detail = detail
+      throw err
+    }
     if (error?.context?.status === 401) throw Error('login')
     throw Error('unavailable')
   }

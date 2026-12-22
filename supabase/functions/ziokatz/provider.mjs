@@ -82,9 +82,10 @@ export function provider(key, request = fetch) {
 }
 
 export class GoldAuthError extends Error {
-  constructor(code) {
+  constructor(code, detail) {
     super(code)
     this.code = code
+    if (detail) this.detail = detail
   }
 }
 
@@ -162,8 +163,12 @@ export function parseGoldLogin(data, fallbackEmail) {
       validUntil: safeValidUntil(data)
     }
   }
-  if (typeof sessionToken !== 'string' || !/^lkt_[!-~]{1,2044}$/.test(sessionToken))
-    throw new GoldAuthError('auth_unavailable')
+  if (typeof sessionToken !== 'string' || !/^lkt_[!-~]{1,2044}$/.test(sessionToken)) {
+    const keys = data && typeof data === 'object'
+      ? Object.keys(data).slice(0, 8).map(k => k.replace(/[^a-zA-Z0-9_]/g, '')).join(',')
+      : typeof data
+    throw new GoldAuthError('auth_unavailable', `shape_${keys || 'empty'}`)
+  }
   const phone = normalizePhone(data?.phone ?? data?.phoneNumber ?? '')
   return {
     needPhoneVerify: true,

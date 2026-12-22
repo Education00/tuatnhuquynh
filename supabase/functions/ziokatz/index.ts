@@ -117,7 +117,10 @@ Deno.serve(async (req) => {
         })
       } catch (err) {
         const code = err instanceof GoldAuthError ? err.code : 'auth_unavailable'
-        return reply({ error: code }, authStatus(code))
+        const detail = err instanceof GoldAuthError
+          ? err.detail
+          : String((err as any)?.name ?? 'err').slice(0, 32).replace(/[^A-Za-z0-9_]/g, '')
+        return reply(code === 'auth_unavailable' && detail ? { error: code, detail } : { error: code }, authStatus(code))
       }
     }
     if (body.action === 'gold_send_otp') {
