@@ -1199,8 +1199,8 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
 
   async function showReferrals(token) {
     const card = section(
-      'Thưởng giới thiệu · 2 tháng Locket Gold Mod',
-      'Mỗi đợt cần 3 bạn mới kích hoạt, kể cả dùng thử. Kiểm tra đúng đợt và tài khoản Locket trước khi cấp thủ công 2 tháng Gold Mod. Mỗi đợt chỉ cấp một lần.'
+      'Thưởng giới thiệu · 1 tháng Locket Gold Mod',
+      'Mỗi đợt cần 3 bạn mới kích hoạt, kể cả dùng thử. Kiểm tra đúng đợt và tài khoản Locket trước khi cấp thủ công 1 tháng Gold Mod. Mỗi đợt chỉ cấp một lần.'
     )
     const msg = status('Đang tải yêu cầu…')
     const list = el('div', 'ha-admin-directory')
@@ -1211,7 +1211,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     }
     const confirmations = {
       approve: 'Đã duyệt. Hãy cấp gói thủ công rồi đánh dấu đã cấp.',
-      deliver: 'Đã xác nhận cấp 2 tháng Locket Gold Mod.',
+      deliver: 'Đã xác nhận cấp 1 tháng Locket Gold Mod.',
       reject: 'Đã từ chối yêu cầu.'
     }
     const account = name => name ? '@' + asText(name).replace(/^@/, '') : '—'
@@ -1267,9 +1267,9 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
       addAction('reject', 'Từ chối', 'Khách sẽ nhận lý do từ chối trong ghi chú.')
       if (item.status === 'pending') {
         if (rows.length === 3)
-          addAction('approve', 'Duyệt yêu cầu', 'Hệ thống chỉ ghi nhận đã duyệt. Bạn cần cấp 2 tháng Locket Gold Mod thủ công.')
+          addAction('approve', 'Duyệt yêu cầu', 'Hệ thống chỉ ghi nhận đã duyệt. Bạn cần cấp 1 tháng Locket Gold Mod thủ công.')
       } else if (rows.length === 3) {
-        addAction('deliver', 'Đánh dấu đã cấp', 'Chỉ xác nhận sau khi đã cấp đủ 2 tháng Locket Gold Mod cho ' + recipient + ' trong đợt ' + item.round + '. Thao tác này không tự cấp gói.')
+        addAction('deliver', 'Đánh dấu đã cấp', 'Chỉ xác nhận sau khi đã cấp đủ 1 tháng Locket Gold Mod cho ' + recipient + ' trong đợt ' + item.round + '. Thao tác này không tự cấp gói.')
       }
       details.append(el('strong', '', reward), field('Ghi chú cho khách đợt ' + item.round + ' · Cần 5–200 ký tự khi từ chối hoặc xác nhận đã cấp', note), feedback, actions)
       return details

@@ -107,7 +107,7 @@ def fixture(route):
         else:
             before, after, note = {
                 'approve':('pending','approved',None),
-                'deliver':('approved','delivered','Đã cấp 2 tháng'),
+                'deliver':('approved','delivered','Đã cấp 1 tháng'),
                 'reject':('approved','rejected','Lượt không hợp lệ')
             }[action]
             assert body == {'p_claim':claim['id'],'p_action':action,'p_note':note}
@@ -429,10 +429,10 @@ with sync_playwright() as pw:
     note.fill('   ok   ')
     click('Đánh dấu đã cấp')
     expect(page.get_by_text('Ghi chú cho khách cần từ 5 đến 200 ký tự.')).to_be_visible()
-    note.fill('  Đã cấp 2 tháng  ')
+    note.fill('  Đã cấp 1 tháng  ')
     click('Đánh dấu đã cấp')
     expect(page.locator('dialog[open]')).to_contain_text('Đợt 2 · Locket @recipient')
-    expect(page.locator('dialog[open]')).to_contain_text('Ghi chú cho khách · Đã cấp 2 tháng')
+    expect(page.locator('dialog[open]')).to_contain_text('Ghi chú cho khách · Đã cấp 1 tháng')
     expect(page.locator('dialog[open]')).to_contain_text('không tự cấp')
     click('Xác nhận')
     expect(second).to_contain_text('Đã cấp')
@@ -441,7 +441,7 @@ with sync_playwright() as pw:
     open_second()
     first.get_by_role('button',name='Xem lượt kích hoạt').click()
     expect(previous).to_contain_text('Ghi chú đợt 1 đã gửi · Đã cấp đợt đầu')
-    expect(page.get_by_role('group',name='Đợt 2 · Locket @recipient')).to_contain_text('Ghi chú đợt 2 đã gửi · Đã cấp 2 tháng')
+    expect(page.get_by_role('group',name='Đợt 2 · Locket @recipient')).to_contain_text('Ghi chú đợt 2 đã gửi · Đã cấp 1 tháng')
     expect(page.locator('.ha-admin-user-detail button')).to_have_count(0)
     claim.update(status='pending',note=None)
     lost = claim['activations'].pop()

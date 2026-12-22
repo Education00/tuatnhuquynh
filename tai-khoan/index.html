@@ -9,12 +9,12 @@
     <link rel="icon" type="image/webp" href="/assets/logos/flat-yellow.webp" />
     <link rel="stylesheet" href="/assets/css/account.css?v=authflow1" />
     <link rel="stylesheet" href="/assets/css/dashboard.css?v=authwait1" />
-    <link rel="modulepreload" href="/assets/js/account/auth.js?v=ctv1" />
+    <link rel="modulepreload" href="/assets/js/account/auth.js?v=invite3" />
     <script defer src="/assets/vendor/supabase-js-2.120.0.js"></script>
-    <script type="module" src="/assets/js/account/entry.js?v=ctv1"></script>
+    <script type="module" src="/assets/js/account/entry.js?v=invite3"></script>
     <link rel="stylesheet" href="/assets/css/owner-admin.css" />
     <link rel="stylesheet" href="/assets/css/account-entry.css?v=recovery2" />
-    <link rel="stylesheet" href="/assets/css/invite.css?v=invite2" />
+    <link rel="stylesheet" href="/assets/css/invite.css?v=invite3" />
     <link rel="stylesheet" href="/assets/css/ctv.css?v=ctv1" />
   </head>
   <body data-account-stage="loading" data-dashboard-view="home">
@@ -432,7 +432,7 @@
                           ><svg aria-hidden="true" viewBox="0 0 24 24">
                             <rect x="3" y="8" width="18" height="4" rx="1"></rect>
                             <path d="M5 12v9h14v-9m-7 9V8C4 8 5 3 8 3c2 0 3 2 4 5 1-3 2-5 4-5 3 0 4 5-4 5"></path></svg></span
-                        ><span><b>Mời bạn bè</b><small>Mời 3 bạn nhận 2 tháng Locket Gold Mod</small></span
+                        ><span><b>Mời bạn bè</b><small>Mời 3 bạn nhận 1 tháng Locket Gold Mod</small></span
                         ><svg aria-hidden="true" class="tail" viewBox="0 0 24 24">
                           <path d="m9 5 7 7-7 7"></path>
                         </svg></button
@@ -455,14 +455,22 @@
                 <div class="invite-hero">
                   <div>
                     <span class="eyebrow">Cứ 3 bạn mới kích hoạt</span>
-                    <h2 tabindex="-1">Nhận miễn phí 2 tháng Locket Gold Mod</h2>
+                    <h2 tabindex="-1">Nhận miễn phí 1 tháng Locket Gold Mod</h2>
                     <p>Tính cả gói Mod dùng thử 3 ngày.</p>
                   </div>
                   <img src="/assets/seasonal/noel/gifts.webp" width="110" height="110" loading="lazy" alt="" />
                 </div>
-                <div class="panel invite-panel">
-                  <div class="invite-line">
-                    <h3><span id="invite-progress">–/3</span> lượt mời</h3>
+                <div class="panel invite-panel invite-progress-card">
+                  <div class="invite-card-head">
+                    <h3>Tiến độ mời bạn</h3>
+                    <span class="invite-pill" id="invite-badge">0/12 bạn</span>
+                  </div>
+                  <div class="invite-milestones" id="invite-milestones" role="list" aria-label="Các mốc thưởng mời bạn"></div>
+                  <p class="invite-callout" id="invite-callout" role="status">
+                    Mời thêm <b>3 bạn</b> để nhận <b>1 tháng Gold Mod</b>!
+                  </p>
+                  <div class="invite-line invite-subhead">
+                    <span><strong id="invite-progress">–/3</strong> lượt chưa dùng</span>
                     <button id="invite-refresh" type="button">Cập nhật</button>
                   </div>
                   <div id="invite-meter" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -477,7 +485,7 @@
                     <input id="invite-handle" placeholder="@tenlocket" maxlength="65" autocomplete="off" autocapitalize="none"
                       autocorrect="off" spellcheck="false" required aria-describedby="invite-handle-note" />
                     <p id="invite-handle-note">Kiểm tra kỹ tên trước khi gửi. Mỗi yêu cầu dùng 3 lượt mời và được shop duyệt riêng.</p>
-                    <button type="submit" class="invite-button">Gửi yêu cầu nhận 2 tháng Gold Mod</button>
+                    <button type="submit" class="invite-button">Gửi yêu cầu nhận 1 tháng Gold Mod</button>
                     <p id="invite-claim-message" role="status"></p>
                   </form>
                 </div>
@@ -489,6 +497,7 @@
                   </div>
                   <label for="invite-link">Link giới thiệu</label>
                   <input id="invite-link" type="url" readonly />
+                  <p class="invite-hint">Nếu gửi qua Zalo hoặc Messenger, hãy nhắc bạn mở link bằng Safari/Chrome hoặc nhập trực tiếp mã 10 ký tự khi đăng ký.</p>
                   <div class="invite-line">
                     <button class="invite-button" id="invite-copy" type="button">Sao chép link</button>
                     <button class="invite-button" id="invite-share" type="button" hidden>Chia sẻ</button>
@@ -501,10 +510,11 @@
                 </div>
                 <div class="panel invite-panel">
                   <h3>Thể lệ chương trình</h3>
-                  <p>Gửi link giới thiệu cho 3 bạn mới. Đối với người được mời cần nhập MÃ GIỚI THIỆU hoặc tạo tài khoản từ link giới thiệu và xác minh email và hoàn tất hồ sơ trong vòng 24 giờ.</p>
-                  <p>Người được giới thiệu cần thực hiện ít nhất một lượt kích hoạt Locket Gold thành công . Gói Locket gold Mod dùng thử (trail 3 ngày) cũng được coi là hợp lệ.</p>
-                  <p>Với mỗi 3 lượt giới thiệu thành công,bạn nhận được 2 tháng sử dụng locketgold free,</p>
-                  <p class="invite-limit">⚠️Lưu Ý: Mỗi tài khoản và tài khoản Locket chỉ được tính một lần. Các lượt trùng IP đăng nhập hoặc dùng chung trình duyệt sẽ không được tính. Dùng chung Wi-Fi có thể trùng IP.Nếu có sự sai sót vui lòng liên hệ chúng mình để được giải quyết !</p>
+                  <p>Gửi mã hoặc link giới thiệu cho 3 bạn mới. Người được mời cần nhập mã giới thiệu 10 ký tự hoặc tạo tài khoản từ link giới thiệu, xác minh email và hoàn tất hồ sơ trong vòng 24 giờ.</p>
+                  <p>Nếu mở link từ Zalo hoặc Messenger, bạn nên chọn mở bằng Safari/Chrome hoặc nhập trực tiếp mã 10 ký tự khi đăng ký để tránh mất ghi nhận.</p>
+                  <p>Người được giới thiệu cần thực hiện ít nhất một lượt kích hoạt Locket Gold thành công. Gói Locket Gold Mod dùng thử (trial 3 ngày) cũng được tính là hợp lệ.</p>
+                  <p>Cứ mỗi 3 lượt giới thiệu thành công, bạn nhận được 1 tháng Locket Gold Mod miễn phí (3 bạn → 1 tháng, 6 bạn → 2 tháng, 9 bạn → 3 tháng, 12 bạn → 4 tháng...).</p>
+                  <p class="invite-limit">⚠️ Lưu ý: Mỗi tài khoản và tài khoản Locket chỉ được tính một lần. Các lượt trùng IP đăng nhập hoặc dùng chung trình duyệt sẽ không được tính. Dùng chung Wi-Fi có thể trùng IP. Nếu có sự sai sót, vui lòng liên hệ chúng mình để được giải quyết!</p>
                   <a class="invite-support" href="https://zalo.me/0369587039" target="_blank" rel="noopener noreferrer">Liên hệ hỗ trợ qua Zalo</a>
                 </div>
               </section>

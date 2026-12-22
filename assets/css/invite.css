@@ -237,3 +237,146 @@
 #signup-referral-status:empty {
   display: none;
 }
+
+.invite-progress-card {
+  gap: 14px;
+}
+.invite-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ha-dashboard .invite-card-head h3 {
+  font-size: clamp(18px, 4.6vw, 22px);
+  letter-spacing: -.02em;
+}
+.invite-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #fdeeee;
+  color: #b43a40;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.invite-milestones {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px 0 2px;
+}
+.invite-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+  min-width: 0;
+}
+.invite-step:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  top: 23px;
+  right: 50%;
+  width: calc(100% + 6px);
+  height: 3px;
+  border-radius: 99px;
+  background: #e5e7eb;
+  z-index: 0;
+}
+.invite-step.is-reached:not(:first-child)::before {
+  background: linear-gradient(90deg, #efb23c, #f07b6b);
+}
+.invite-badge-icon {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 4px 12px #00000010;
+  filter: grayscale(.32) opacity(.78);
+  transition: transform .2s ease, filter .2s ease, box-shadow .2s ease;
+}
+.invite-step.is-reached .invite-badge-icon {
+  filter: none;
+  box-shadow: 0 6px 16px #efb23c42, 0 0 0 2px #ffe09a;
+}
+.invite-badge-svg {
+  width: 38px;
+  height: 38px;
+}
+.invite-step strong {
+  margin-top: 4px;
+  font-size: clamp(12.5px, 3.4vw, 15px);
+  line-height: 1.25;
+  color: var(--ink);
+}
+.invite-step small {
+  font-size: clamp(11px, 2.8vw, 12.5px);
+  line-height: 1.25;
+  color: var(--muted);
+}
+.ha-dashboard .invite-callout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #fff7e2;
+  color: #7c4d0f;
+  font-size: clamp(13px, 3.4vw, 14.5px);
+  line-height: 1.35;
+  text-align: center;
+}
+.invite-callout b {
+  color: #5b3504;
+}
+.invite-sparkle {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  color: #d98218;
+}
+.invite-subhead {
+  padding-top: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.invite-subhead #invite-progress {
+  font-size: 17px;
+  color: var(--green);
+}
+.ha-dashboard .invite-panel .invite-hint {
+  margin: -2px 0 2px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #5a4722;
+  background: #fff7e2;
+  border-radius: 12px;
+  padding: 8px 11px;
+}
+@media (max-width: 360px) {
+  .invite-badge-icon {
+    width: 42px;
+    height: 42px;
+  }
+  .invite-badge-svg {
+    width: 33px;
+    height: 33px;
+  }
+  .invite-step:not(:first-child)::before {
+    top: 20px;
+  }
+}

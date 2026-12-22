@@ -13,6 +13,7 @@ account = shop + "/tai-khoan/"
 code = str(uuid4())
 short_code = "A19B62C8EF"
 invite_url = account + "?mode=signup&ref=" + code
+short_invite_url = account + "?mode=signup&ref=" + short_code
 ticket = "signed-visit-fixture"
 user = {"id": str(uuid4()), "email": "friend@example.invalid", "email_confirmed_at": "2026-12-01T00:00:00Z",
         "app_metadata": {"provider": "google"}}
@@ -167,24 +168,29 @@ with sync_playwright() as pw:
         expect(page.locator("#invite-total")).to_have_text(str(total))
         expect(page.locator("#invite-available")).to_have_text(str(available))
         expect(page.locator("#invite-progress")).to_have_text(f"{min(available, 3)}/3")
+        expect(page.locator("#invite-badge")).to_have_text(f"{total}/12 bạn")
+        expect(page.locator("#invite-milestones .invite-step")).to_have_count(4)
+        expect(page.locator("#invite-milestones .invite-step.is-reached")).to_have_count(min(total // 3, 4))
         expect(page.locator("#invite-link")).to_be_visible()
         expect(page.locator("#invite-code")).to_have_text(short_code)
         if available >= 3:
             expect(page.locator("#invite-claim")).to_be_visible()
-            expect(page.locator("#invite-reward")).to_contain_text(f"{available // 3} phần thưởng")
+            expect(page.locator("#invite-reward")).to_contain_text(f"{available // 3} tháng Gold Mod")
+            expect(page.locator("#invite-callout")).to_contain_text(f"{available // 3} tháng Gold Mod")
         else:
             expect(page.locator("#invite-claim")).to_be_hidden()
+            expect(page.locator("#invite-callout")).to_contain_text(f"Mời thêm {3 - available} bạn")
 
     check_counts(2, 2)
     expect(page.locator("#invite-waiting")).to_contain_text("1 bạn")
-    expect(page.locator("#invite-link")).to_have_value(invite_url)
+    expect(page.locator("#invite-link")).to_have_value(short_invite_url)
     page.locator("#invite-copy").click()
-    assert page.evaluate("window.copied") == invite_url
+    assert page.evaluate("window.copied") == short_invite_url
     page.locator("#invite-copy-code").click()
     assert page.evaluate("window.copied") == short_code
     page.locator("#invite-share").click()
     shared = page.evaluate("window.shared")
-    assert shared["url"] == invite_url and short_code in shared["text"]
+    assert shared["url"] == short_invite_url and short_code in shared["text"]
     for width in (320, 390, 1280):
         page.set_viewport_size({"width": width, "height": 844})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -236,7 +242,7 @@ with sync_playwright() as pw:
     expect(history.last).to_have_attribute("data-round", "1")
     program["claims"][0].update(status="delivered", note="Đã xử lý")
     page.locator("#invite-refresh").click()
-    expect(page.locator("#invite-status-title")).to_contain_text("2 tháng Locket Gold Mod")
+    expect(page.locator("#invite-status-title")).to_contain_text("1 tháng Locket Gold Mod")
     expect(page.locator("#invite-note")).to_have_text("Đã xử lý")
     expect(history.last).to_contain_text("chờ shop duyệt")
     check_counts(7, 1)
