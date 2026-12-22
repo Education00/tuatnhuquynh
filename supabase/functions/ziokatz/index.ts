@@ -23,7 +23,7 @@ const supplier = () => provider(Deno.env.get('ZIOKATZ_API_KEY'))
 async function catalog(db: any, code: string, fresh = false) {
   const items = await retailCatalog(code, Deno.env.get('ZIOKATZ_RETAIL_API_KEY'), fresh)
   const overrides = await priceMap(db, items.map(retailKey))
-  return items.map(item => ({ ...item, amount: overrides.get(retailKey(item))?.amount ?? item.amount }))
+  return items.map((item: any) => ({ ...item, amount: overrides.get(retailKey(item))?.amount ?? item.amount }))
 }
 
 Deno.serve(async (req) => {
@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
       if (allowedLogin !== true) return reply({ error: 'rate_limited' }, 429)
       try {
         const result = parseGoldLogin(await supplier().goldLogin(email, password), email)
-        if (!result.needPhoneVerify) {
+        if (!result.needPhoneVerify && result.accountToken && result.validUntil) {
           const { data, error } = await db.rpc('gold_auth_store_connection', {
             p_owner: owner, p_challenge: null, p_account_token: result.accountToken,
             p_username: result.username, p_valid_until: result.validUntil
@@ -104,6 +104,8 @@ Deno.serve(async (req) => {
           if (data.error) return reply({ error: 'auth_unavailable' }, 503)
           return reply(data)
         }
+        if (!('sessionToken' in result) || typeof result.sessionToken !== 'string')
+          return reply({ error: 'auth_unavailable' }, 503)
         const { data, error } = await db.rpc('gold_auth_save_challenge', {
           p_owner: owner, p_session_token: result.sessionToken, p_username: result.username
         })
@@ -111,7 +113,7 @@ Deno.serve(async (req) => {
         if (data.error) return reply({ error: 'auth_unavailable' }, 503)
         return reply({
           state: 'phone', challengeId: data.challengeId, username: data.username,
-          ...(result.phoneMasked ? { phoneMasked: result.phoneMasked } : {})
+          ...('phoneMasked' in result && result.phoneMasked ? { phoneMasked: result.phoneMasked } : {})
         })
       } catch (err) {
         const code = err instanceof GoldAuthError ? err.code : 'auth_unavailable'

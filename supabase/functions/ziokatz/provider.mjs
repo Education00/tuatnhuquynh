@@ -34,8 +34,14 @@ export function provider(key, request = fetch) {
       signal: AbortSignal.timeout(15000)
     })
     const result = await response.json().catch(() => null)
-    if (!response.ok || !result || result.success === false || result.ok === false)
-      throw new GoldAuthError(mapAuthError(path, response.status, result?.code))
+    if (!response.ok || !result || result.success === false || result.ok === false) {
+      const mapped = mapAuthError(path, response.status, result?.code)
+      if (mapped === 'auth_unavailable') {
+        const safeCode = String(result?.code ?? '').slice(0, 40).replace(/[^A-Z0-9_]/gi, '')
+        console.error('zio_auth', path, response.status, safeCode || 'UNKNOWN')
+      }
+      throw new GoldAuthError(mapped)
+    }
     return result.data ?? result
   }
   return {
