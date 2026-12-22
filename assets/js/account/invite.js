@@ -203,8 +203,9 @@ export function setupInvite(state) {
     $('#invite-available').textContent = available
     waiting.hidden = !data.waiting
     waiting.textContent = data.waiting + ' bạn đã đăng ký nhưng chưa có lượt kích hoạt hợp lệ.'
-    code.textContent = data.invite_code
-    link.value = 'https://huuanh.shop/ref/' + encodeURIComponent(data.invite_code)
+    const shortCode = data.invite_code.toLowerCase()
+    code.textContent = shortCode
+    link.value = 'https://huuanh.shop/ref/' + encodeURIComponent(shortCode)
     share.hidden = typeof navigator.share !== 'function'
     $('#invite-share-box').hidden = false
 
