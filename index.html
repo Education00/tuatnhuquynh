@@ -51,7 +51,7 @@
     <link href="/assets/css/storefront.css?v=vipwallet1" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/css/checkout.css?v=zalocontact3" />
     <script type="module" src="/assets/js/navigation.js?v=menu2"></script>
-    <script type="module" src="/assets/js/storefront.js?v=zioauth1"></script>
+    <script type="module" src="/assets/js/storefront.js?v=zioauth3"></script>
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
     <link rel="stylesheet" href="/assets/css/hero-season.css?v=brand1" />
     <script defer src="/assets/js/hero-season.js"></script>
@@ -154,7 +154,7 @@
             >
           </nav>
         </dialog>
-        <main data-mod-only>
+        <main>
           <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-[9999]"></div>
           <section
             class="relative flex min-h-[var(--hero-min)] flex-col items-center justify-center px-6 tablet:min-h-[100svh]"
@@ -670,7 +670,7 @@
                 </div>
               </div>
               <section id="original-plan" class="official-tiers" aria-labelledby="official-gold-title" hidden>
-                <section id="gold-connect" aria-label="Kết nối tài khoản Locket" hidden>
+                <section id="gold-connect" aria-label="Kết nối tài khoản Locket" tabindex="-1">
                   <template id="gold-inline">
                     <link rel="stylesheet" href="/ket-noi-gold/gold.css?v=zioauth1" />
                     <article>
@@ -1073,7 +1073,7 @@
                   <button class="btn btn-cream btn-block" type="button">Chọn gói</button>
                 </div>
               </div>
-              <a id="invite-banner" hidden href="/tai-khoan/?view=invite">
+              <a id="invite-banner" href="/tai-khoan/?view=invite">
                 <img src="/assets/seasonal/noel/gifts.webp" width="60" height="60" loading="lazy" alt="" />
                 <span>
                   <strong>Cứ 3 bạn kích hoạt, bạn nhận 2 tháng Locket Gold Mod miễn phí</strong>

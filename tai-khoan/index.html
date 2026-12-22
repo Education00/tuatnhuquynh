@@ -427,7 +427,7 @@
                         </svg></span>
                         <span><b>Cộng tác viên</b><small>Đặt gói Mod giá sỉ và xem doanh số</small></span>
                         <svg aria-hidden="true" class="tail" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"></path></svg></button
-                      ><button type="button" class="row" data-go="invite" hidden>
+                      ><button type="button" class="row" data-go="invite">
                         <span class="tile gold"
                           ><svg aria-hidden="true" viewBox="0 0 24 24">
                             <rect x="3" y="8" width="18" height="4" rx="1"></rect>
@@ -741,6 +741,7 @@
         document.getElementById('title').textContent = signup ? 'Đăng ký' : params.has('purchase') ? 'Đăng nhập để mua gói' : 'Chào mừng trở lại'
         if (signup) {
           submit.textContent = 'Đăng ký'
+          document.getElementById('signup-referral-field').hidden = params.has('ref') || !!sessionStorage.getItem('ha-invite-visit')
           document.getElementById('to-signup').hidden = true
           document.getElementById('to-login').hidden = false
           document.getElementById('account-home').hidden = true

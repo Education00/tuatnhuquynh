@@ -24,7 +24,7 @@ batch = uuid4().hex
 attempts = []
 errors, events, devices = [], [], set()
 binding = "bound"
-reopen = False
+paused = True
 
 
 def rewards(body):
@@ -62,9 +62,10 @@ def serve(route):
         if path.is_dir():
             path /= "index.html"
         assert path.resolve().is_relative_to(Path.cwd()) and path.is_file(), path
-        if reopen and path.name == "index.html":
-            html = path.read_text().replace('id="invite-banner" hidden', 'id="invite-banner"')
-            html = html.replace('data-go="invite" hidden', 'data-go="invite"')
+        if paused and path.name == "index.html":
+            html = path.read_text().replace('id="invite-banner"', 'id="invite-banner" hidden')
+            html = html.replace('data-go="invite"', 'data-go="invite" hidden')
+            html = html.replace("          document.getElementById('signup-referral-field').hidden = params.has('ref') || !!sessionStorage.getItem('ha-invite-visit')\n", "")
             return route.fulfill(content_type="text/html", body=html)
         return route.fulfill(path=path, content_type=mimetypes.guess_type(path)[0])
 
@@ -152,8 +153,8 @@ with sync_playwright() as pw:
     page.context.close()
     print("PASS referrals hidden on home, signup, old links and account after login")
 
-    # Reopen only in the intercepted HTML to keep testing the original program.
-    reopen = True
+    # Run the remaining referral checks against the unlocked HTML.
+    paused = False
     events.clear()
     page = open_page()
     page.goto(shop)

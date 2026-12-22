@@ -302,7 +302,8 @@ with sync_playwright() as pw:
     expect(p.locator("[data-account-label] span")).to_have_text("Đăng nhập")
     p.locator('[aria-controls=original-plan]').click()
     connect = p.locator('#gold-connect')
-    expect(connect).to_be_hidden()
+    expect(connect).to_be_visible()
+    expect(connect).to_contain_text('Đăng nhập huuanh.shop')
     expect(connect.locator('input, form')).to_have_count(0)
     expect(connect).not_to_contain_text('@fixture')
     expect(p.locator('#gold-upgrade-dialog')).to_be_hidden()
@@ -353,21 +354,23 @@ with sync_playwright() as pw:
     assert 'gold_account' in gold_requests and 'begin' not in gold_requests
     p.keyboard.press('Escape')
 
-    # Legacy links lead to pricing without triggering a recipient lookup.
+    # Direct connect links open the original Gold connection panel without placing an order.
     gold_requests.clear()
     for path in ['/ket-noi-gold/', '/#gold-connect', '/?connect=gold']:
         p.goto('https://huuanh.shop/tai-khoan/')
         p.goto('https://huuanh.shop' + path)
-        p.wait_for_url('https://huuanh.shop/#pricing')
-        expect(connect).to_be_hidden()
-        expect(p.locator('[aria-controls=mod-plans]')).to_have_attribute('aria-pressed','true')
+        p.wait_for_url('https://huuanh.shop/#gold-connect')
+        expect(p.locator('[aria-controls=original-plan]')).to_have_attribute('aria-pressed','true')
+        expect(connect).to_be_visible()
+        expect(connect.locator('.account-chip')).to_contain_text('@fixture')
         expect(p.locator('#gold-upgrade-dialog')).to_be_hidden()
-    assert 'gold_account' not in gold_requests and 'begin' not in gold_requests
+    assert 'gold_account' in gold_requests and 'begin' not in gold_requests
     other = p.context.new_page()
     other.route('**/*',route)
     other.goto('https://huuanh.shop/')
     other.evaluate("localStorage.removeItem('huuanh-shop-session')")
-    expect(connect).to_be_hidden()
+    expect(connect).to_be_visible()
+    expect(connect).to_contain_text('Đăng nhập huuanh.shop')
     expect(connect).not_to_contain_text('@fixture')
     other.close()
     print("PASS Gold shop login, provider account check, sign-out and checkout review")

@@ -94,6 +94,7 @@ export function setupGoldRecipient() {
   // Keep auth secrets strictly in memory; never persist credentials, OTPs or challenge tokens.
   let account = null
   let version = 0
+  let checked = false
   let guest = false
   let subscription
   let challengeId = null
@@ -217,6 +218,7 @@ export function setupGoldRecipient() {
 
   function disconnected(notice = '') {
     ++version
+    checked = false
     clearAuthMemory()
     account = null
     guest = true
@@ -595,6 +597,7 @@ export function setupGoldRecipient() {
 
   async function check(revealOnUnlinked = false) {
     const run = ++version
+    checked = true
     account = null
     guest = false
     try {
@@ -638,25 +641,31 @@ export function setupGoldRecipient() {
     }
   }
 
+  const visible = () => !host.hidden && !host.closest('[hidden]')
   window.addEventListener('storage', (event) => {
     if (event.key !== customerStorageKey && event.key !== null) return
     const userId = (value) => { try { return JSON.parse(value)?.user?.id } catch { return null } }
     if (userId(event.newValue) && userId(event.newValue) === userId(event.oldValue)) return
     disconnected()
-    if (!host.hidden && event.newValue) check()
+    if (visible() && event.newValue) check()
   })
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) {
       disconnected()
-      if (!host.hidden) check()
+      if (visible()) check()
     }
   })
-  if (!host.hidden) {
+  if (visible()) {
     showCard()
     check()
   }
   return {
     get current() { return account },
+    activate() {
+      if (!visible()) return
+      showCard()
+      if (!checked) check()
+    },
     async prepare(onConnected) {
       pendingContinue = typeof onConnected === 'function' ? onConnected : null
       const result = await check(true)

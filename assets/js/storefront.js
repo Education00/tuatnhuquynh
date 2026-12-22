@@ -1,4 +1,4 @@
-import { setupGoldRecipient } from './payment/gold-recipient.js?v=zioauth1'
+import { setupGoldRecipient } from './payment/gold-recipient.js?v=zioauth3'
 import { storefront } from './ziokatz.js?v=zioauth1'
 import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js?v=triallogin1'
 import { openModDialog, modCatalog } from './payment/mod-dialog.js?v=refund1'
@@ -78,6 +78,14 @@ one('.shop-receive')?.addEventListener('click', event => {
 one('[aria-label="Cuộn xuống"]')?.addEventListener('click', () => one('#pricing')?.scrollIntoView())
 const goldUpgrade = one('#gold-upgrade-dialog')
 const recipient = setupGoldRecipient()
+const goldTab = one('[aria-controls="original-plan"]')
+goldTab?.addEventListener('click', () => {
+  if (!one('main[data-mod-only]')) recipient?.activate()
+})
+if (!one('main[data-mod-only]') && location.hash === '#gold-connect') {
+  goldTab?.click()
+  one('#gold-connect')?.scrollIntoView({ block: 'center' })
+}
 const goldPending = new Map()
 const goldPaymentOrigin = 'https://payment.huuanh.shop'
 const goldPrices = { 'gold-1': 10000, 'gold-2': 20000, 'gold-3': 30000, 'gold-6': 50000, 'gold-12': 90000 }

@@ -716,10 +716,12 @@ with sync_playwright() as pw:
         go("")
         expect(connect).to_be_hidden()
         expect(page.locator('[aria-controls=mod-plans]')).to_have_attribute('aria-pressed','true')
+        assert requests.count(("ziokatz","gold_account")) == before_checks
         page.locator('[aria-controls=original-plan]').click()
         expect(page.locator('#official-gold-title')).to_be_visible()
+        expect(connect.locator('.account-chip')).to_contain_text('@fixture')
         expect(review).to_be_hidden()
-        assert requests.count(("ziokatz","gold_account")) == before_checks
+        assert requests.count(("ziokatz","gold_account")) == before_checks + 1
         count_quotes = lambda: requests.count((gold_api, "quote"))
         before = count_quotes()
         page.locator('[data-gold-plan="gold-1"]').click()
