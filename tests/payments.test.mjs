@@ -89,3 +89,91 @@ test('zero Gold checkout requires a settled full discount and never invokes payO
   order.paidAt=null
   assert.equal((await handle({action:'read',token})).status,409)
 })
+
+test('customer-wallet restricts gold_quote to the order owner and guards top-up link updates', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { stripTypeScriptTypes } = await import('node:module')
+  const vm = await import('node:vm')
+  const { checkoutUrl } = await import('../supabase/functions/_shared/payment-state.mjs')
+  const source = readFileSync('supabase/functions/customer-wallet/index.ts', 'utf8').replace(/^import .*$/gm, '')
+  const owner = '11111111-1111-4111-8111-111111111111'
+  const other = '22222222-2222-4222-8222-222222222222'
+  let order = { user_id: other, order_code: 77, plan: 'gold-2', amount: 20000, expires_at: '2099-01-01T00:00:00Z' }
+  let topupRow = { order_code: 88, amount: 50000, expires_at: '2099-01-01T00:00:00Z', checkout_url: null }
+  let savedTopup = { checkout_url: 'https://pay.payos.vn/web/winner', paid_at: null }
+  let updateMatched = false
+  let serve
+  const chain = (table) => {
+    const q = {
+      isUpdate: false,
+      select() { return q },
+      eq() { return q },
+      is() { return q },
+      update() { q.isUpdate = true; return q },
+      single() { return { data: { enabled: true, wallet_enabled: true }, error: null } },
+      maybeSingle() {
+        if (table === 'gold_qr_orders') return { data: order, error: null }
+        if (table === 'gold_wallet_restrictions') return { data: null, error: null }
+        if (table === 'wallet_topups') return { data: q.isUpdate ? (updateMatched ? savedTopup : null) : savedTopup, error: null }
+        return { data: null, error: null }
+      }
+    }
+    return q
+  }
+  const db = {
+    auth: { getUser: async () => ({ data: { user: { id: owner, email_confirmed_at: '2026-01-01' } }, error: null }) },
+    from: chain,
+    rpc: (name) => name === 'my_wallet_balance_for_service'
+      ? { data: 50000, error: null }
+      : { single: () => ({ data: topupRow, error: null }) }
+  }
+  const payos = {
+    paymentRequests: {
+      create: async () => { throw new Error('race') },
+      get: async () => ({ id: 'late-link', orderCode: 88, amount: 50000, status: 'PENDING' })
+    }
+  }
+  vm.runInNewContext(stripTypeScriptTypes(source), {
+    Deno: { serve: fn => { serve = fn } }, Response, checkoutUrl, reconcile: async () => 'pending',
+    clients: () => ({ db, payos })
+  })
+  const call = (body) => serve(new Request('https://edge.invalid', {
+    method: 'POST', headers: { Origin: 'https://www.huuanh.shop', Authorization: 'Bearer tok' },
+    body: JSON.stringify(body)
+  }))
+  assert.deepEqual(await (await call({ action: 'gold_quote', token })).json(), { state: 'unavailable' })
+  order = { ...order, user_id: null }
+  assert.deepEqual(await (await call({ action: 'gold_quote', token })).json(), { state: 'unavailable' })
+  order = { ...order, user_id: owner }
+  assert.equal((await (await call({ action: 'gold_quote', token })).json()).state, 'ready')
+  assert.deepEqual(await (await call({ action: 'create', amount: 50000 })).json(), { url: savedTopup.checkout_url })
+  savedTopup = { checkout_url: 'https://pay.payos.vn/web/winner', paid_at: '2026-01-01' }
+  assert.equal((await call({ action: 'create', amount: 50000 })).status, 409)
+  updateMatched = true
+  assert.deepEqual(await (await call({ action: 'create', amount: 50000 })).json(), { url: 'https://pay.payos.vn/web/late-link' })
+})
+
+test('ziokatz cron rejects invalid keys with 403 and catches unexpected errors', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { stripTypeScriptTypes } = await import('node:module')
+  const vm = await import('node:vm')
+  const { checkoutUrl } = await import('../supabase/functions/_shared/payment-state.mjs')
+  const source = readFileSync('supabase/functions/ziokatz/index.ts', 'utf8').replace(/^import .*$/gm, '')
+  let rpcResult = { data: null, error: { code: '42501' } }
+  let serve
+  vm.runInNewContext(stripTypeScriptTypes(source), {
+    Deno: { serve: fn => { serve = fn }, env: { get: () => 'key' } }, Response, checkoutUrl,
+    clients: () => ({ db: { rpc: async () => rpcResult }, payos: {} }),
+    provider: () => ({}), refresh: async () => ({}), shopDatabase: () => ({})
+  })
+  const cron = () => serve(new Request('https://edge.invalid', {
+    method: 'POST', headers: { 'X-Reconcile-Key': 'a'.repeat(64) }
+  }))
+  assert.equal((await cron()).status, 403)
+  rpcResult = { data: null, error: null }
+  assert.equal((await cron()).status, 403)
+  rpcResult = { data: null, error: { code: 'XX000' } }
+  assert.equal((await cron()).status, 503)
+  rpcResult = { data: [], error: null }
+  assert.equal((await cron()).status, 204)
+})

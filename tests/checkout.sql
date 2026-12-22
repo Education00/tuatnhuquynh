@@ -7,8 +7,10 @@ set local role service_role;
 do $$
 declare
   buyer uuid:='28282828-2543-4632-8263-896462624222';
+  other_buyer uuid:='42282828-2543-4632-8263-896462624222';
   request_id uuid:=gen_random_uuid();
   reserved jsonb;
+  guest_token uuid;
   order_token uuid;
 begin
   reserved:=public.reserve_gold_qr_order_v3(request_id,'gold-1','TESTSAVE10',9000,buyer);
@@ -23,14 +25,27 @@ begin
   if public.gold_coupon_sales_usage('TESTSAVE10')<>0 then raise exception 'reservation not released';end if;
   reserved:=public.reserve_gold_qr_order_v3(gen_random_uuid(),'gold-1','TESTSAVE10',9000,buyer);
   order_token:=(reserved->'order'->>'checkout_token')::uuid;
+  guest_token:=(public.reserve_gold_qr_order_v3(gen_random_uuid(),'gold-2',null,20000,null)->'order'->>'checkout_token')::uuid;
   perform public.reserve_wallet_topup(buyer,50000);
   perform public.reserve_wallet_topup(buyer,50000);
-  update public.wallet_topups set paid_at=now() where user_id=buyer and paid_at is null;
+  perform public.reserve_wallet_topup(other_buyer,50000);
+  update public.wallet_topups set paid_at=now() where user_id in (buyer,other_buyer) and paid_at is null;
+  if public.pay_gold_from_wallet(order_token,other_buyer)->>'state' is distinct from 'unavailable' then
+    raise exception 'cross-account wallet payment allowed';
+  end if;
+  if public.pay_gold_from_wallet(guest_token,other_buyer)->>'state' is distinct from 'unavailable' then
+    raise exception 'guest order wallet payment allowed';
+  end if;
+  if public.my_wallet_balance_for_service(other_buyer)<>50000 then
+    raise exception 'other buyer debited';
+  end if;
   for i in 1..2 loop
     if public.pay_gold_from_wallet(order_token,buyer)->>'state' is distinct from 'paid' then
       raise exception 'wallet charge failed';
     end if;
   end loop;
+  insert into public.gold_plan_discounts(plan,percent,enabled) values ('gold-2',10,false);
+  insert into public.gold_coupons(code,percent,plan,max_uses,expires_at) values ('TESTGOLD2',10,'gold-2',1,now()+interval '1 day');
 end $$;
 set local role authenticated;
 set local request.jwt.claim.sub='28282828-2543-4632-8263-896462624222';

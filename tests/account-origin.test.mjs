@@ -48,8 +48,11 @@ test('both payOS top-up outcomes return to the main wallet page', async () => {
   const source = readFileSync('supabase/functions/customer-wallet/index.ts', 'utf8').replace(/^import .*$/gm, '')
   const row = { order_code: 12345, amount: 10000, expires_at: '2030-01-01T00:00:00Z' }
   const query = {
-    select() { return this }, update() { return this }, eq() { return this },
-    maybeSingle: async () => ({ data: null }), single: async () => ({ data: row })
+    updated: false,
+    select() { return this }, update(change) { this.updated = true; this.change = change; return this },
+    eq() { return this }, is() { return this },
+    maybeSingle: async function () { return { data: this.updated ? this.change : null } },
+    single: async () => ({ data: row })
   }
   const db = { auth: { getUser: async () => ({ data: { user: { id: 'user' } } }) },
     from: () => query, rpc: () => query }

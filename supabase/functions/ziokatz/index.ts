@@ -15,12 +15,17 @@ async function catalog(db: any, code: string, fresh = false) {
 Deno.serve(async (req) => {
   const job_key = req.headers.get('X-Reconcile-Key')
   if (req.method === 'POST' && job_key?.length === 64) {
-    const c = clients()
-    if (!c) return new Response(null, { status: 503 })
-    const { data, error } = await c.db.rpc('zio_due', { job_key })
-    if (error) return new Response(null, { status: 503 })
-    const results = await Promise.allSettled(data.map((row: any) => refresh(c.db, c.payos, supplier(), row)))
-    return new Response(null, { status: results.some((r) => r.status === 'rejected') ? 503 : 204 })
+    try {
+      const c = clients()
+      if (!c) return new Response(null, { status: 503 })
+      const { data, error } = await c.db.rpc('zio_due', { job_key })
+      if (error) return new Response(null, { status: error.code === '42501' ? 403 : 503 })
+      if (!Array.isArray(data)) return new Response(null, { status: 403 })
+      const results = await Promise.allSettled(data.map((row: any) => refresh(c.db, c.payos, supplier(), row)))
+      return new Response(null, { status: results.some((r) => r.status === 'rejected') ? 503 : 204 })
+    } catch {
+      return new Response(null, { status: 503 })
+    }
   }
   const origin = req.headers.get('Origin') || ''
   const headers = {
@@ -135,25 +140,49 @@ Deno.serve(async (req) => {
       return reply({ url: checkoutUrl(order.payment_link_id) })
     }
     const redirect = origin + '/?zio=' + order.id + '#additional-products'
-    const link = await payos.paymentRequests.create({
-      orderCode: order.order_code,
-      amount: order.amount,
-      description: 'HA' + order.order_code,
-      returnUrl: redirect,
-      cancelUrl: redirect,
-      expiredAt: Math.floor(Date.now() / 1000) + 900
-    })
-    if (link.amount !== order.amount || link.orderCode !== order.order_code || !link.paymentLinkId)
-      throw Error('payment')
+    let paymentLinkId: string
+    try {
+      const link = await payos.paymentRequests.create({
+        orderCode: order.order_code,
+        amount: order.amount,
+        description: 'HA' + order.order_code,
+        returnUrl: redirect,
+        cancelUrl: redirect,
+        expiredAt: Math.floor(Date.now() / 1000) + 900
+      })
+      if (link.amount !== order.amount || link.orderCode !== order.order_code || !link.paymentLinkId)
+        throw Error('payment')
+      paymentLinkId = link.paymentLinkId
+    } catch {
+      const existing = await payos.paymentRequests.get(order.order_code)
+      if (existing.orderCode !== order.order_code || existing.amount !== order.amount || !existing.id ||
+          existing.status !== 'PENDING') throw Error('payment')
+      paymentLinkId = existing.id
+    }
     const saved = await db
       .from('zio_orders')
-      .update({ payment_link_id: link.paymentLinkId })
+      .update({ payment_link_id: paymentLinkId })
       .eq('id', order.id)
       .eq('user_id', owner)
-      .select('id')
-      .single()
+      .eq('state', 'unpaid')
+      .is('payment_link_id', null)
+      .is('paid_at', null)
+      .select('payment_link_id')
+      .maybeSingle()
     if (saved.error) throw saved.error
-    return reply({ url: checkoutUrl(link.paymentLinkId) })
+    if (!saved.data) {
+      const current = await db
+        .from('zio_orders')
+        .select('payment_link_id,state')
+        .eq('id', order.id)
+        .eq('user_id', owner)
+        .maybeSingle()
+      if (current.error) throw current.error
+      if (!current.data || current.data.state !== 'unpaid' || !current.data.payment_link_id)
+        return reply({ error: 'conflict' }, 409)
+      return reply({ url: checkoutUrl(current.data.payment_link_id) })
+    }
+    return reply({ url: checkoutUrl(paymentLinkId) })
   } catch {
     return reply({ error: 'unavailable' }, 503)
   }

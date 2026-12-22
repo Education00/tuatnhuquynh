@@ -63,7 +63,7 @@ function checkout(plan, promo = null, { wallet = false, planDiscount = 0, price 
   }) }
   const payos = { paymentRequests: { create(data) {
     assert.equal(data.amount, amount)
-    assert.equal(Boolean(state.row.qr_claim_at), Boolean(promo))
+    assert.ok(state.row.qr_claim_at)
     state.qrs++
     if (state.earlyRefund) {
       Object.assign(state.row, { paid_at: 'today', payment_link_id: 'link', mod_state: 'refunded' })
@@ -90,13 +90,15 @@ function checkout(plan, promo = null, { wallet = false, planDiscount = 0, price 
     return Response.json({ uid: 'UID', username: '@tester' })
   }
   vm.runInNewContext(stripTypeScriptTypes(source), {
-    Error, Response, Deno: {serve: fn => {handle = fn}}, site: 'https://example.invalid',
+    Error, Response, Deno: {serve: fn => {handle = fn}},
     clients: () => ({db,payos}), buyerId: () => owner, modKey: () => 'key', modPlans,
     checkModOrder: (...args) => checkModOrder(...args,send),
     fulfillMod: (db,code) => fulfillMod(db, code, 'key', send), reconcile: () => 'pending'
   })
   async function call(body, expectedStatus = 200) {
-    const res = await handle(new Request('https://edge.invalid', {method:'POST', body:JSON.stringify(body)}))
+    const res = await handle(new Request('https://edge.invalid', {
+      method:'POST', headers:{Origin:'https://www.huuanh.shop'}, body:JSON.stringify(body)
+    }))
     assert.equal(res.status, expectedStatus)
     return res.json()
   }
@@ -227,12 +229,14 @@ test('wallet needs the verified buyer, reuses the paid order and never issues a 
     }
   }
   vm.runInNewContext(stripTypeScriptTypes(source), {
-    Response, Deno: {serve: fn => {handle = fn}}, site: 'https://example.invalid',
+    Response, Deno: {serve: fn => {handle = fn}},
     clients: () => ({db}), shopDatabase: () => db, buyerId: () => auth, modKey: () => 'key', modPlans,
     checkModOrder: () => ({uid:'UID'})
   })
   async function call(body) {
-    return (await handle(new Request('https://edge.invalid', {method:'POST',body:JSON.stringify(body)}))).json()
+    return (await handle(new Request('https://edge.invalid', {
+      method:'POST', headers:{Origin:'https://www.huuanh.shop'}, body:JSON.stringify(body)
+    }))).json()
   }
   const body = { action:'wallet', requestId:crypto.randomUUID(), expectedAmount:9000,
     plan:'month',handle:'tester',expectedOwner:owner,promo:'save10' }

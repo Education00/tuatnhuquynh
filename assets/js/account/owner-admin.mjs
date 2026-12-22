@@ -1,6 +1,7 @@
 import { money, date } from '../format.js'
 const PLANS = [
   ['gold-1', 'Gold 1 tháng'],
+  ['gold-2', 'Gold 2 tháng'],
   ['gold-3', 'Gold 3 tháng'],
   ['gold-6', 'Gold 6 tháng'],
   ['gold-12', 'Gold 12 tháng']

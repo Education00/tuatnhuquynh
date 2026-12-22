@@ -35,7 +35,7 @@ test('Mod trial activation and receipt access require a verified Ha Account befo
   const calls = []
   let serve
   vm.runInNewContext(stripTypeScriptTypes(source), {
-    Deno: { serve: fn => { serve = fn } }, Response, Error, site: 'https://example.invalid',
+    Deno: { serve: fn => { serve = fn } }, Response, Error,
     shopDatabase: () => ({}),
     async buyerId(req) {
       const access = req.headers.get('X-Account-Token')
@@ -50,9 +50,16 @@ test('Mod trial activation and receipt access require a verified Ha Account befo
       return { accountReceipt: true }
     }
   })
+  for (const origin of [null, 'https://uplocket-design-preview.hacteeeee.chatgpt.site']) {
+    const res = await serve(new Request('https://edge.invalid', {
+      method: 'POST', headers: origin ? { Origin: origin } : {},
+      body: JSON.stringify({ action: 'trial', trialToken, handle: 'tester' })
+    }))
+    assert.equal(res.status, 403)
+  }
   for (const action of ['trial', 'trial_receipt']) {
     const send = access => serve(new Request('https://edge.invalid', {
-      method: 'POST', headers: access ? { 'X-Account-Token': access } : {},
+      method: 'POST', headers: { Origin: 'https://www.huuanh.shop', ...(access ? { 'X-Account-Token': access } : {}) },
       body: JSON.stringify({ action, trialToken, handle: 'tester', accountId: crypto.randomUUID() })
     }))
     calls.length = 0

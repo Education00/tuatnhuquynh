@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '22'
+      - uses: denoland/setup-deno@v2.0.5
+        with:
+          deno-version: '2.x'
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Check JS syntax
+        run: |
+          set -euo pipefail
+          for f in api/*.js assets/js/*.js assets/js/*/*.js assets/js/*/*.mjs; do
+            node --check "$f"
+          done
+      - name: Run Node unit tests
+        run: node --test tests/*.test.mjs
+      - name: Type-check Supabase Edge Functions
+        run: deno check --no-lock supabase/functions/*/index.ts
+      - name: Install Playwright Chromium
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Run browser tests
+        run: |
+          python3 tests/test_storefront.py
+          python3 tests/test_home.py
+          python3 tests/test_admin.py
+          python3 tests/test_referrals.py

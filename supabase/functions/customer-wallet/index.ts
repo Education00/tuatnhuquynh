@@ -1,4 +1,5 @@
 import { reconcile } from '../_shared/reconcile.ts'
+import { checkoutUrl } from '../_shared/payment-state.mjs'
 import { clients } from '../_shared/clients.ts'
 
 const stores = new Set(['https://www.huuanh.shop', 'https://huuanh.shop'])
@@ -51,11 +52,11 @@ Deno.serve(async (req) => {
       if (!control?.enabled || !control?.wallet_enabled) return reply({ state: 'disabled' })
       const { data: order, error: orderError } = await c.db
         .from('gold_qr_orders')
-        .select('order_code,plan,amount,paid_at,wallet_paid_at,qr_claim_at,expires_at')
+        .select('user_id,order_code,plan,amount,paid_at,wallet_paid_at,qr_claim_at,expires_at')
         .eq('checkout_token', body.token)
         .maybeSingle()
       if (orderError) return reply({}, 503)
-      if (!order) return reply({ state: 'unavailable' })
+      if (!order || order.user_id !== user.id) return reply({ state: 'unavailable' })
       if (order.wallet_paid_at) {
         const { data: receipt, error } = await c.db
           .from('gold_wallet_debits')
@@ -85,9 +86,9 @@ Deno.serve(async (req) => {
         balance
       })
     }
-    const table = c.db.from('wallet_topups')
+    const table = () => c.db.from('wallet_topups')
     if (body.action === 'refresh' && Number.isSafeInteger(body.code)) {
-      const { data: row, error } = await table
+      const { data: row, error } = await table()
         .select('order_code,paid_at')
         .eq('user_id', user.id)
         .eq('order_code', body.code)
@@ -135,12 +136,26 @@ Deno.serve(async (req) => {
       if (p.orderCode !== row.order_code || p.amount !== row.amount || p.status !== 'PENDING')
         return reply({}, 409)
       id = p.id
-      url = 'https://pay.payos.vn/web/' + encodeURIComponent(id)
+      url = checkoutUrl(id)
     }
-    const update = await table
+    const update = await table()
       .update({ payment_link_id: id, checkout_url: url })
       .eq('order_code', row.order_code)
+      .is('payment_link_id', null)
+      .is('paid_at', null)
+      .select('checkout_url')
+      .maybeSingle()
     if (update.error) return reply({}, 503)
+    if (!update.data) {
+      const current = await table()
+        .select('checkout_url,paid_at')
+        .eq('order_code', row.order_code)
+        .eq('user_id', user.id)
+        .maybeSingle()
+      if (current.error) return reply({}, 503)
+      if (current.data?.paid_at || !current.data?.checkout_url) return reply({}, 409)
+      return reply({ url: current.data.checkout_url })
+    }
     return reply({ url })
   } catch {
     return reply({}, 503)

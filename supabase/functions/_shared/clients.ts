@@ -1,7 +1,6 @@
 import { PayOS } from 'npm:@payos/node@2.0.6'
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
 
-export const site = 'https://uplocket-design-preview.hacteeeee.chatgpt.site'
 export function shopDatabase() {
   return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false }

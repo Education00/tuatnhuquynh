@@ -327,7 +327,7 @@ with sync_playwright() as pw:
         fits()
         click('Ưu đãi')
         expect(page.get_by_role('button',name='Giới thiệu',exact=True)).to_have_count(0)
-        expect(page.locator('.ha-admin-rule')).to_have_count(9)
+        expect(page.locator('.ha-admin-rule')).to_have_count(10)
         expect(page.get_by_text('Lưu giảm giá').last).to_be_disabled()
         click('Mã ưu đãi')
         expect(page.get_by_text('Tạo mã',exact=True)).to_be_disabled()

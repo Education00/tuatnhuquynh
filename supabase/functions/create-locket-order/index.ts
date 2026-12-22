@@ -1,12 +1,12 @@
 import { modKey, modPlans, providerKey } from '../_shared/manhlocket.mjs'
 import { checkModOrder, fulfillMod, trialMod } from '../_shared/mod-activation.mjs'
 import { reconcile } from '../_shared/reconcile.ts'
-import { buyerId, clients, shopDatabase, site } from '../_shared/clients.ts'
+import { buyerId, clients, shopDatabase } from '../_shared/clients.ts'
 const production = 'https://www.huuanh.shop'
-const allowed = new Set([production, 'https://huuanh.shop', 'https://payment.huuanh.shop', site])
+const allowed = new Set([production, 'https://huuanh.shop', 'https://payment.huuanh.shop'])
 Deno.serve(async (req) => {
-  const origin = req.headers.get('Origin') || production
-  if (!allowed.has(origin)) return new Response(null, { status: 403 })
+  const origin = req.headers.get('Origin')
+  if (!origin || !allowed.has(origin)) return new Response(null, { status: 403 })
   const headers = {
     'Access-Control-Allow-Origin': origin,
     Vary: 'Origin',
@@ -152,22 +152,25 @@ Deno.serve(async (req) => {
       }
       // A coupon reservation cannot be extended by reopening the checkout URL.
       const expires = o.coupon_code ? Math.floor(Date.parse(o.expires_at) / 1000) : Math.floor(Date.now() / 1000) + 900
-      if (o.coupon_code) {
-        if (expires <= Date.now() / 1000) return reply({ ...summary, expired: true })
-        const claim = await c.db.from('locket_orders').update({ qr_claim_at: new Date().toISOString() })
-          .eq('order_code', o.order_code).is('qr_claim_at', null).is('paid_at', null)
-          .is('closed_at', null).gt('expires_at', new Date().toISOString()).select('order_code').maybeSingle()
-        if (claim.error) throw claim.error
-        if (!claim.data) {
-          const state = await reconcile(c, 'locket_orders', o.order_code)
-          if (state === 'paid') return await paidReceipt()
-          if (state === 'closed') return reply({ ...summary, expired: true })
-          if (state === 'pending') {
-            const saved = await find()
-            if (saved.data?.checkout_url) return reply({ ...summary, checkoutUrl: saved.data.checkout_url })
-          }
-          return reply({ ...summary, review: true })
+      if (o.coupon_code && expires <= Date.now() / 1000) return reply({ ...summary, expired: true })
+      const claimAt = new Date().toISOString()
+      let claimQuery = c.db.from('locket_orders').update({ qr_claim_at: claimAt })
+        .eq('order_code', o.order_code).is('qr_claim_at', null).is('paid_at', null)
+        .is('payment_link_id', null).is('closed_at', null)
+      claimQuery = o.expires_at ? claimQuery.gt('expires_at', claimAt) : claimQuery.is('expires_at', null)
+      const claim = await claimQuery.select('order_code').maybeSingle()
+      if (claim.error) throw claim.error
+      if (!claim.data) {
+        const state = await reconcile(c, 'locket_orders', o.order_code)
+        if (state === 'paid') return await paidReceipt()
+        if (state === 'closed') return reply({ ...summary, expired: true })
+        if (state === 'pending') {
+          const saved = await find()
+          if (saved.data?.transfer_details?.qr)
+            return reply({ ...summary, transfer: saved.data.transfer_details, expiresAt: saved.data.expires_at, paid: false })
+          if (saved.data?.checkout_url) return reply({ ...summary, checkoutUrl: saved.data.checkout_url })
         }
+        return reply({ ...summary, review: true })
       }
       let link
       try {
@@ -209,16 +212,20 @@ Deno.serve(async (req) => {
           transfer_details: transfer,
           expires_at: expiresAt
         })
-        .eq('order_code', o.order_code).is('paid_at', null)
+        .eq('order_code', o.order_code).is('paid_at', null).is('payment_link_id', null).eq('qr_claim_at', claimAt)
         .select('order_code').maybeSingle()
       if (saved.error) throw saved.error
       if (!saved.data) {
         // payOS may confirm and the webhook may even finish a refund before
         // our create response arrives. Do not show another QR for a paid order.
         const current = await find()
-        if (current.error || !current.data?.paid_at) throw new Error('order_unavailable')
+        if (current.error || !current.data) throw new Error('order_unavailable')
         o = current.data
-        return await paidReceipt()
+        if (o.paid_at) return await paidReceipt()
+        if (o.transfer_details?.qr)
+          return reply({ ...summary, transfer: o.transfer_details, expiresAt: o.expires_at, paid: false })
+        if (o.checkout_url) return reply({ ...summary, checkoutUrl: o.checkout_url, expiresAt: o.expires_at })
+        throw new Error('order_unavailable')
       }
       url = link.checkoutUrl
     }
