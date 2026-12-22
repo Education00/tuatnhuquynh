@@ -13,7 +13,7 @@ account = shop + "/tai-khoan/"
 code = str(uuid4())
 short_code = "A19B62C8EF"
 invite_url = account + "?mode=signup&ref=" + code
-short_invite_url = account + "?mode=signup&ref=" + short_code
+short_invite_url = shop + "/ref/" + short_code
 ticket = "signed-visit-fixture"
 user = {"id": str(uuid4()), "email": "friend@example.invalid", "email_confirmed_at": "2026-12-01T00:00:00Z",
         "app_metadata": {"provider": "google"}}

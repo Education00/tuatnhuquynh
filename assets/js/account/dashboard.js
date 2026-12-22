@@ -1,7 +1,7 @@
 import { date } from '../format.js'
 import { $, client, unwrap } from './client.js'
 import { setupWallet, setupOrders } from './history.js?v=refund1'
-import { setupInvite } from './invite.js?v=invite3'
+import { setupInvite } from './invite.js?v=invite4'
 
 export function setupDashboard(state, { signOut, explain, prepareAvatar, initialView, walletReturn }) {
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')

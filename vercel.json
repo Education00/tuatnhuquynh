@@ -38,6 +38,16 @@
       ],
       "destination": "https://www.huuanh.shop/tai-khoan/",
       "permanent": false
+    },
+    {
+      "source": "/ref/:code([A-Fa-f0-9]{10})",
+      "destination": "/tai-khoan/?mode=signup&ref=:code",
+      "permanent": false
+    },
+    {
+      "source": "/ref",
+      "destination": "/tai-khoan/?mode=signup",
+      "permanent": false
     }
   ],
   "rewrites": [

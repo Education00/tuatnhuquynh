@@ -204,7 +204,7 @@ export function setupInvite(state) {
     waiting.hidden = !data.waiting
     waiting.textContent = data.waiting + ' bạn đã đăng ký nhưng chưa có lượt kích hoạt hợp lệ.'
     code.textContent = data.invite_code
-    link.value = 'https://huuanh.shop/tai-khoan/?mode=signup&ref=' + encodeURIComponent(data.invite_code)
+    link.value = 'https://huuanh.shop/ref/' + encodeURIComponent(data.invite_code)
     share.hidden = typeof navigator.share !== 'function'
     $('#invite-share-box').hidden = false
 
