@@ -101,16 +101,16 @@ Deno.serve(async (req) => {
             p_username: result.username, p_valid_until: result.validUntil
           })
           if (error || !data) throw error
-          if (data.error) return reply({ error: 'auth_unavailable' }, 503)
+          if (data.error) return reply({ error: 'auth_unavailable', detail: 'rpc_store_' + String(data.error).slice(0, 24) }, 503)
           return reply(data)
         }
         if (!('sessionToken' in result) || typeof result.sessionToken !== 'string')
-          return reply({ error: 'auth_unavailable' }, 503)
+          return reply({ error: 'auth_unavailable', detail: 'no_session_token' }, 503)
         const { data, error } = await db.rpc('gold_auth_save_challenge', {
           p_owner: owner, p_session_token: result.sessionToken, p_username: result.username
         })
         if (error || !data) throw error
-        if (data.error) return reply({ error: 'auth_unavailable' }, 503)
+        if (data.error) return reply({ error: 'auth_unavailable', detail: 'rpc_save_' + String(data.error).slice(0, 24) }, 503)
         return reply({
           state: 'phone', challengeId: data.challengeId, username: data.username,
           ...('phoneMasked' in result && result.phoneMasked ? { phoneMasked: result.phoneMasked } : {})
@@ -119,7 +119,7 @@ Deno.serve(async (req) => {
         const code = err instanceof GoldAuthError ? err.code : 'auth_unavailable'
         const detail = err instanceof GoldAuthError
           ? err.detail
-          : String((err as any)?.name ?? 'err').slice(0, 32).replace(/[^A-Za-z0-9_]/g, '')
+          : String((err as any)?.code ?? (err as any)?.name ?? 'err').slice(0, 32).replace(/[^A-Za-z0-9_]/g, '')
         return reply(code === 'auth_unavailable' && detail ? { error: code, detail } : { error: code }, authStatus(code))
       }
     }
@@ -141,12 +141,15 @@ Deno.serve(async (req) => {
         return reply({ state: 'otp', challengeId: body.challengeId, phoneMasked: masked, retryAfter: 30 })
       } catch (err) {
         const code = err instanceof GoldAuthError ? err.code : 'auth_unavailable'
+        const detail = err instanceof GoldAuthError
+          ? err.detail
+          : String((err as any)?.code ?? (err as any)?.name ?? 'err').slice(0, 32).replace(/[^A-Za-z0-9_]/g, '')
         if (code === 'invalid_phone') {
           await db.rpc('gold_auth_release_send', { p_owner: owner, p_challenge: body.challengeId })
         } else if (code === 'auth_expired') {
           await db.rpc('gold_auth_clear_challenge', { p_owner: owner, p_challenge: body.challengeId })
         }
-        return reply({ error: code }, authStatus(code))
+        return reply(code === 'auth_unavailable' && detail ? { error: code, detail } : { error: code }, authStatus(code))
       }
     }
     if (body.action === 'gold_verify_otp') {
@@ -170,15 +173,18 @@ Deno.serve(async (req) => {
           p_username: verified.username, p_valid_until: verified.validUntil
         })
         if (error || !data) throw error
-        if (data.error) return reply({ error: 'auth_unavailable' }, 503)
+        if (data.error) return reply({ error: 'auth_unavailable', detail: 'rpc_store_' + String(data.error).slice(0, 24) }, 503)
         return reply(data)
       } catch (err) {
         const errCode = err instanceof GoldAuthError ? err.code : 'auth_unavailable'
+        const detail = err instanceof GoldAuthError
+          ? err.detail
+          : String((err as any)?.code ?? (err as any)?.name ?? 'err').slice(0, 32).replace(/[^A-Za-z0-9_]/g, '')
         if (errCode === 'auth_expired' || claim.attemptsLeft <= 0) {
           await db.rpc('gold_auth_clear_challenge', { p_owner: owner, p_challenge: body.challengeId })
           return reply({ error: 'auth_expired' }, 401)
         }
-        return reply({ error: errCode }, authStatus(errCode))
+        return reply(errCode === 'auth_unavailable' && detail ? { error: errCode, detail } : { error: errCode }, authStatus(errCode))
       }
     }
     const rows = () => db.from('zio_orders').select('*').eq('user_id', owner)

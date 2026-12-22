@@ -199,8 +199,8 @@ export function setupGoldRecipient() {
 
   function errorText(error) {
     const code = error?.message
-    if (Object.hasOwn(ERROR_MESSAGES, code)) return ERROR_MESSAGES[code]
-    return ERROR_MESSAGES.auth_unavailable
+    const base = Object.hasOwn(ERROR_MESSAGES, code) ? ERROR_MESSAGES[code] : ERROR_MESSAGES.auth_unavailable
+    return code === 'auth_unavailable' && error?.detail ? `${base} (${error.detail})` : base
   }
 
   function finishConnection(nextAccount) {
