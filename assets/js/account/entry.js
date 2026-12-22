@@ -20,7 +20,7 @@ function destination() {
 }
 
 if (isStorefront()) {
-  import('./auth.js?v=dnsbrand1')
+  import('./auth.js?v=cleanup1')
 } else {
   location.replace(destination())
 }

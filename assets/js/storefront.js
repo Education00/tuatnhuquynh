@@ -1,5 +1,5 @@
-import { setupGoldRecipient } from './payment/gold-recipient.js?v=zioauth5'
-import { storefront } from './ziokatz.js?v=zioauth1'
+import { setupGoldRecipient } from './payment/gold-recipient.js?v=cleanup1'
+import { storefront } from './ziokatz.js?v=cleanup1'
 import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js?v=triallogin1'
 import { openModDialog, modCatalog } from './payment/mod-dialog.js?v=dnsbrand1'
 import { goldOrderApi } from './payment/gold-order-client.mjs?v=linked1'

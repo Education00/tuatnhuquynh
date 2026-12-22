@@ -39,16 +39,14 @@ export function provider(key, request = fetch) {
       const timedOut = err?.name === 'TimeoutError' || err?.code === 23
       const detail = timedOut ? 'timeout_60s' : 'network_' + String(err?.name ?? 'err').slice(0, 24).replace(/[^A-Za-z0-9_]/g, '')
       console.error('zio_auth', path, detail)
-      throw new GoldAuthError('auth_unavailable', detail)
+      throw new GoldAuthError('auth_unavailable')
     }
     const result = await response.json().catch(() => null)
     if (!response.ok || !result || result.success === false || result.ok === false) {
       const mapped = mapAuthError(path, response.status, result?.code)
       if (mapped === 'auth_unavailable') {
         const safeCode = String(result?.code ?? '').slice(0, 40).replace(/[^A-Z0-9_]/gi, '')
-        const detail = `http_${response.status}${safeCode ? '_' + safeCode : ''}`
         console.error('zio_auth', path, response.status, safeCode || 'UNKNOWN')
-        throw new GoldAuthError(mapped, detail)
       }
       throw new GoldAuthError(mapped)
     }
@@ -92,10 +90,9 @@ export function provider(key, request = fetch) {
 }
 
 export class GoldAuthError extends Error {
-  constructor(code, detail) {
+  constructor(code) {
     super(code)
     this.code = code
-    if (detail) this.detail = detail
   }
 }
 
@@ -177,7 +174,8 @@ export function parseGoldLogin(data, fallbackEmail) {
     const keys = data && typeof data === 'object'
       ? Object.keys(data).slice(0, 8).map(k => k.replace(/[^a-zA-Z0-9_]/g, '')).join(',')
       : typeof data
-    throw new GoldAuthError('auth_unavailable', `shape_${keys || 'empty'}`)
+    console.error('zio_auth', '/gold/login', `shape_${keys || 'empty'}`)
+    throw new GoldAuthError('auth_unavailable')
   }
   const phone = normalizePhone(data?.phone ?? data?.phoneNumber ?? '')
   return {

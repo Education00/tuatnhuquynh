@@ -101,26 +101,35 @@ Deno.serve(async (req) => {
             p_username: result.username, p_valid_until: result.validUntil
           })
           if (error || !data) throw error
-          if (data.error) return reply({ error: 'auth_unavailable', detail: 'rpc_store_' + String(data.error).slice(0, 24) }, 503)
+          if (data.error) {
+            console.error('zio_auth', 'gold_login', 'rpc_store_' + String(data.error).slice(0, 24))
+            return reply({ error: 'auth_unavailable' }, 503)
+          }
           return reply(data)
         }
-        if (!('sessionToken' in result) || typeof result.sessionToken !== 'string')
-          return reply({ error: 'auth_unavailable', detail: 'no_session_token' }, 503)
+        if (!('sessionToken' in result) || typeof result.sessionToken !== 'string') {
+          console.error('zio_auth', 'gold_login', 'no_session_token')
+          return reply({ error: 'auth_unavailable' }, 503)
+        }
         const { data, error } = await db.rpc('gold_auth_save_challenge', {
           p_owner: owner, p_session_token: result.sessionToken, p_username: result.username
         })
         if (error || !data) throw error
-        if (data.error) return reply({ error: 'auth_unavailable', detail: 'rpc_save_' + String(data.error).slice(0, 24) }, 503)
+        if (data.error) {
+          console.error('zio_auth', 'gold_login', 'rpc_save_' + String(data.error).slice(0, 24))
+          return reply({ error: 'auth_unavailable' }, 503)
+        }
         return reply({
           state: 'phone', challengeId: data.challengeId, username: data.username,
           ...('phoneMasked' in result && result.phoneMasked ? { phoneMasked: result.phoneMasked } : {})
         })
       } catch (err) {
+        if (!(err instanceof GoldAuthError)) {
+          const tag = String((err as any)?.code ?? (err as any)?.name ?? 'err').slice(0, 32).replace(/[^A-Za-z0-9_]/g, '')
+          console.error('zio_auth', 'gold_login', tag || 'err')
+        }
         const code = err instanceof GoldAuthError ? err.code : 'auth_unavailable'
-        const detail = err instanceof GoldAuthError
-          ? err.detail
-          : String((err as any)?.code ?? (err as any)?.name ?? 'err').slice(0, 32).replace(/[^A-Za-z0-9_]/g, '')
-        return reply(code === 'auth_unavailable' && detail ? { error: code, detail } : { error: code }, authStatus(code))
+        return reply({ error: code }, authStatus(code))
       }
     }
     if (body.action === 'gold_send_otp') {
@@ -140,16 +149,17 @@ Deno.serve(async (req) => {
         await supplier().goldSendOtp(claim.sessionToken, phone)
         return reply({ state: 'otp', challengeId: body.challengeId, phoneMasked: masked, retryAfter: 30 })
       } catch (err) {
+        if (!(err instanceof GoldAuthError)) {
+          const tag = String((err as any)?.code ?? (err as any)?.name ?? 'err').slice(0, 32).replace(/[^A-Za-z0-9_]/g, '')
+          console.error('zio_auth', 'gold_send_otp', tag || 'err')
+        }
         const code = err instanceof GoldAuthError ? err.code : 'auth_unavailable'
-        const detail = err instanceof GoldAuthError
-          ? err.detail
-          : String((err as any)?.code ?? (err as any)?.name ?? 'err').slice(0, 32).replace(/[^A-Za-z0-9_]/g, '')
         if (code === 'invalid_phone') {
           await db.rpc('gold_auth_release_send', { p_owner: owner, p_challenge: body.challengeId })
         } else if (code === 'auth_expired') {
           await db.rpc('gold_auth_clear_challenge', { p_owner: owner, p_challenge: body.challengeId })
         }
-        return reply(code === 'auth_unavailable' && detail ? { error: code, detail } : { error: code }, authStatus(code))
+        return reply({ error: code }, authStatus(code))
       }
     }
     if (body.action === 'gold_verify_otp') {
@@ -173,18 +183,22 @@ Deno.serve(async (req) => {
           p_username: verified.username, p_valid_until: verified.validUntil
         })
         if (error || !data) throw error
-        if (data.error) return reply({ error: 'auth_unavailable', detail: 'rpc_store_' + String(data.error).slice(0, 24) }, 503)
+        if (data.error) {
+          console.error('zio_auth', 'gold_verify_otp', 'rpc_store_' + String(data.error).slice(0, 24))
+          return reply({ error: 'auth_unavailable' }, 503)
+        }
         return reply(data)
       } catch (err) {
+        if (!(err instanceof GoldAuthError)) {
+          const tag = String((err as any)?.code ?? (err as any)?.name ?? 'err').slice(0, 32).replace(/[^A-Za-z0-9_]/g, '')
+          console.error('zio_auth', 'gold_verify_otp', tag || 'err')
+        }
         const errCode = err instanceof GoldAuthError ? err.code : 'auth_unavailable'
-        const detail = err instanceof GoldAuthError
-          ? err.detail
-          : String((err as any)?.code ?? (err as any)?.name ?? 'err').slice(0, 32).replace(/[^A-Za-z0-9_]/g, '')
         if (errCode === 'auth_expired' || claim.attemptsLeft <= 0) {
           await db.rpc('gold_auth_clear_challenge', { p_owner: owner, p_challenge: body.challengeId })
           return reply({ error: 'auth_expired' }, 401)
         }
-        return reply(errCode === 'auth_unavailable' && detail ? { error: errCode, detail } : { error: errCode }, authStatus(errCode))
+        return reply({ error: errCode }, authStatus(errCode))
       }
     }
     const rows = () => db.from('zio_orders').select('*').eq('user_id', owner)

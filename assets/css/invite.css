@@ -92,21 +92,11 @@
   min-width: 0;
   font-size: 16px;
 }
-.invite-line,
-#invite-meter {
+.invite-line {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-#invite-meter span {
-  height: 9px;
-  flex: 1;
-  border-radius: 8px;
-  background: var(--mint);
-}
-#invite-meter .filled {
-  background: #efb23c;
 }
 #invite-progress {
   color: var(--green);

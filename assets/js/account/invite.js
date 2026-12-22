@@ -161,7 +161,6 @@ export function setupInvite(state) {
   const message = $('#invite-message')
   const claimMessage = $('#invite-claim-message')
   const waiting = $('#invite-waiting')
-  const meter = [...$('#invite-meter').children]
   const milestones = $('#invite-milestones')
   const badge = $('#invite-badge')
   const callout = $('#invite-callout')
@@ -177,7 +176,6 @@ export function setupInvite(state) {
     if (badge) badge.textContent = '0/12 bạn'
     buildMilestones(milestones, 0, 3)
     setCallout(callout, 0, 3)
-    meter.forEach(el => el.classList.remove('filled'))
     waiting.hidden = $('#invite-counts').hidden = true
     waiting.textContent = $('#invite-available').textContent = $('#invite-total').textContent = ''
     $('#invite-share-box').hidden = form.hidden = $('#invite-claim-status').hidden = true
@@ -189,7 +187,7 @@ export function setupInvite(state) {
   function render(data) {
     const { progress, available, total, goal, claims } = data
     if (!data.code || !data.invite_code || !Number.isInteger(available) ||
-        goal !== meter.length || progress !== Math.min(available, goal) || !Array.isArray(claims)) {
+        goal !== 3 || progress !== Math.min(available, goal) || !Array.isArray(claims)) {
       throw new Error('Invalid rewards')
     }
     const rows = claims.map(claimRow)
@@ -197,7 +195,6 @@ export function setupInvite(state) {
     if (badge) badge.textContent = total + '/' + ceiling + ' bạn'
     setCallout(callout, available, goal)
     $('#invite-progress').textContent = progress + '/' + goal
-    meter.forEach((el, index) => el.classList.toggle('filled', index < progress))
     $('#invite-counts').hidden = false
     $('#invite-total').textContent = total
     $('#invite-available').textContent = available

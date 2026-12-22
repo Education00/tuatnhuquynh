@@ -6,7 +6,7 @@ import {
   goldLogin,
   goldSendOtp,
   goldVerifyOtp
-} from '../ziokatz.js?v=zioauth2'
+} from '../ziokatz.js?v=cleanup1'
 
 const ICONS = {
   mail: 'M5 4h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3M3 6l9 7 9-7',
@@ -199,8 +199,8 @@ export function setupGoldRecipient() {
 
   function errorText(error) {
     const code = error?.message
-    const base = Object.hasOwn(ERROR_MESSAGES, code) ? ERROR_MESSAGES[code] : ERROR_MESSAGES.auth_unavailable
-    return code === 'auth_unavailable' && error?.detail ? `${base} (${error.detail})` : base
+    if (Object.hasOwn(ERROR_MESSAGES, code)) return ERROR_MESSAGES[code]
+    return ERROR_MESSAGES.auth_unavailable
   }
 
   function finishConnection(nextAccount) {
