@@ -26,19 +26,29 @@ export function provider(key, request = fetch) {
     return result.data ?? result
   }
   async function callAuth(path, body) {
-    const response = await request('https://ziokatzhub.online/api/v1' + path, {
-      method: 'POST',
-      headers: { 'X-Api-Key': key.trim(), Accept: 'application/json', 'Content-Type': 'application/json' },
-      redirect: 'error',
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15000)
-    })
+    let response
+    try {
+      response = await request('https://ziokatzhub.online/api/v1' + path, {
+        method: 'POST',
+        headers: { 'X-Api-Key': key.trim(), Accept: 'application/json', 'Content-Type': 'application/json' },
+        redirect: 'error',
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(60000)
+      })
+    } catch (err) {
+      const timedOut = err?.name === 'TimeoutError' || err?.code === 23
+      const detail = timedOut ? 'timeout_60s' : 'network_' + String(err?.name ?? 'err').slice(0, 24).replace(/[^A-Za-z0-9_]/g, '')
+      console.error('zio_auth', path, detail)
+      throw new GoldAuthError('auth_unavailable', detail)
+    }
     const result = await response.json().catch(() => null)
     if (!response.ok || !result || result.success === false || result.ok === false) {
       const mapped = mapAuthError(path, response.status, result?.code)
       if (mapped === 'auth_unavailable') {
         const safeCode = String(result?.code ?? '').slice(0, 40).replace(/[^A-Z0-9_]/gi, '')
+        const detail = `http_${response.status}${safeCode ? '_' + safeCode : ''}`
         console.error('zio_auth', path, response.status, safeCode || 'UNKNOWN')
+        throw new GoldAuthError(mapped, detail)
       }
       throw new GoldAuthError(mapped)
     }
