@@ -1,10 +1,24 @@
 import { clients, shopDatabase } from '../_shared/clients.ts'
 import { checkoutUrl } from '../_shared/payment-state.mjs'
-import { goldAccount, canSupply, provider } from './provider.mjs'
+import { goldAccount, canSupply, provider, GoldAuthError, normalizePhone, maskPhone, parseGoldLogin, parseGoldToken } from './provider.mjs'
 import { priceMap, retailCatalog, retailKey } from '../_shared/retail-prices.mjs'
 import { receipt, refresh, startGold } from './orders.mjs'
 
 const stores = ['https://www.huuanh.shop', 'https://huuanh.shop']
+const uuid = /^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i
+const exactKeys = (obj: Record<string, unknown>, allowed: string[]) =>
+  Object.keys(obj).length === allowed.length && allowed.every(k => Object.hasOwn(obj, k))
+async function phoneHash(challengeId: string, phone: string) {
+  const bytes = new TextEncoder().encode(challengeId + ':' + phone)
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  return Array.from(digest, b => b.toString(16).padStart(2, '0')).join('')
+}
+function authStatus(code: string) {
+  if (['invalid_credentials', 'auth_expired'].includes(code)) return 401
+  if (['rate_limited', 'resend_wait'].includes(code)) return 429
+  if (['invalid_phone', 'invalid_otp', 'phone_not_sent', 'phone_mismatch'].includes(code)) return 400
+  return 503
+}
 const supplier = () => provider(Deno.env.get('ZIOKATZ_API_KEY'))
 async function catalog(db: any, code: string, fresh = false) {
   const items = await retailCatalog(code, Deno.env.get('ZIOKATZ_RETAIL_API_KEY'), fresh)
@@ -56,6 +70,111 @@ Deno.serve(async (req) => {
     if (body.action === 'gold_account') {
       if (Object.keys(body).length !== 1) return reply({}, 400)
       return reply(await goldAccount(db, owner))
+    }
+    if (body.action === 'gold_disconnect') {
+      if (Object.keys(body).length !== 1) return reply({}, 400)
+      const { data, error } = await db.rpc('gold_account_disconnect', { p_owner: owner })
+      if (error || !data) throw Error('unavailable')
+      return reply(data)
+    }
+    if (body.action === 'gold_cancel_auth') {
+      if (!exactKeys(body, ['action', 'challengeId']) || typeof body.challengeId !== 'string' || !uuid.test(body.challengeId))
+        return reply({}, 400)
+      const { error } = await db.rpc('gold_auth_clear_challenge', { p_owner: owner, p_challenge: body.challengeId })
+      if (error) throw error
+      return reply({ state: 'unlinked' })
+    }
+    if (body.action === 'gold_login') {
+      if (!exactKeys(body, ['action', 'email', 'password'])) return reply({}, 400)
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
+      const password = typeof body.password === 'string' ? body.password : ''
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || !password || password.length > 256)
+        return reply({ error: 'invalid_credentials' }, 400)
+      const { data: allowedLogin, error: rateError } = await db.rpc('gold_auth_begin_login', { p_owner: owner })
+      if (rateError) throw rateError
+      if (allowedLogin !== true) return reply({ error: 'rate_limited' }, 429)
+      try {
+        const result = parseGoldLogin(await supplier().goldLogin(email, password), email)
+        if (!result.needPhoneVerify) {
+          const { data, error } = await db.rpc('gold_auth_store_connection', {
+            p_owner: owner, p_challenge: null, p_account_token: result.accountToken,
+            p_username: result.username, p_valid_until: result.validUntil
+          })
+          if (error || !data) throw error
+          if (data.error) return reply({ error: 'auth_unavailable' }, 503)
+          return reply(data)
+        }
+        const { data, error } = await db.rpc('gold_auth_save_challenge', {
+          p_owner: owner, p_session_token: result.sessionToken, p_username: result.username
+        })
+        if (error || !data) throw error
+        if (data.error) return reply({ error: 'auth_unavailable' }, 503)
+        return reply({
+          state: 'phone', challengeId: data.challengeId, username: data.username,
+          ...(result.phoneMasked ? { phoneMasked: result.phoneMasked } : {})
+        })
+      } catch (err) {
+        const code = err instanceof GoldAuthError ? err.code : 'auth_unavailable'
+        return reply({ error: code }, authStatus(code))
+      }
+    }
+    if (body.action === 'gold_send_otp') {
+      if (!exactKeys(body, ['action', 'challengeId', 'phone']) ||
+          typeof body.challengeId !== 'string' || !uuid.test(body.challengeId))
+        return reply({}, 400)
+      const phone = normalizePhone(body.phone)
+      if (!phone) return reply({ error: 'invalid_phone' }, 400)
+      const masked = maskPhone(phone)
+      const { data: claim, error: claimError } = await db.rpc('gold_auth_claim_otp_send', {
+        p_owner: owner, p_challenge: body.challengeId,
+        p_phone_hash: await phoneHash(body.challengeId, phone), p_phone_masked: masked
+      })
+      if (claimError || !claim) throw claimError
+      if (claim.error) return reply(claim, authStatus(claim.error))
+      try {
+        await supplier().goldSendOtp(claim.sessionToken, phone)
+        return reply({ state: 'otp', challengeId: body.challengeId, phoneMasked: masked, retryAfter: 30 })
+      } catch (err) {
+        const code = err instanceof GoldAuthError ? err.code : 'auth_unavailable'
+        if (code === 'invalid_phone') {
+          await db.rpc('gold_auth_release_send', { p_owner: owner, p_challenge: body.challengeId })
+        } else if (code === 'auth_expired') {
+          await db.rpc('gold_auth_clear_challenge', { p_owner: owner, p_challenge: body.challengeId })
+        }
+        return reply({ error: code }, authStatus(code))
+      }
+    }
+    if (body.action === 'gold_verify_otp') {
+      if (!exactKeys(body, ['action', 'challengeId', 'phone', 'code']) ||
+          typeof body.challengeId !== 'string' || !uuid.test(body.challengeId))
+        return reply({}, 400)
+      const phone = normalizePhone(body.phone)
+      const code = typeof body.code === 'string' ? body.code.replace(/[\s-]+/g, '') : ''
+      if (!phone) return reply({ error: 'invalid_phone' }, 400)
+      if (!/^\d{4,10}$/.test(code)) return reply({ error: 'invalid_otp' }, 400)
+      const { data: claim, error: claimError } = await db.rpc('gold_auth_claim_otp_verify', {
+        p_owner: owner, p_challenge: body.challengeId,
+        p_phone_hash: await phoneHash(body.challengeId, phone)
+      })
+      if (claimError || !claim) throw claimError
+      if (claim.error) return reply(claim, authStatus(claim.error))
+      try {
+        const verified = parseGoldToken(await supplier().goldVerifyOtp(claim.sessionToken, phone, code), claim.username)
+        const { data, error } = await db.rpc('gold_auth_store_connection', {
+          p_owner: owner, p_challenge: body.challengeId, p_account_token: verified.accountToken,
+          p_username: verified.username, p_valid_until: verified.validUntil
+        })
+        if (error || !data) throw error
+        if (data.error) return reply({ error: 'auth_unavailable' }, 503)
+        return reply(data)
+      } catch (err) {
+        const errCode = err instanceof GoldAuthError ? err.code : 'auth_unavailable'
+        if (errCode === 'auth_expired' || claim.attemptsLeft <= 0) {
+          await db.rpc('gold_auth_clear_challenge', { p_owner: owner, p_challenge: body.challengeId })
+          return reply({ error: 'auth_expired' }, 401)
+        }
+        return reply({ error: errCode }, authStatus(errCode))
+      }
     }
     const rows = () => db.from('zio_orders').select('*').eq('user_id', owner)
     if (body.action === 'history') {

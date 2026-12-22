@@ -64,7 +64,7 @@ def check_gold_begin(request):
 
 
 def fulfill(r):
-    global needs_profile
+    global needs_profile, linked
     u = urlsplit(r.request.url)
     assert connection["connectionId"] not in r.request.url
     assert "/referrals/" not in unquote(r.request.url)
@@ -185,6 +185,24 @@ def fulfill(r):
             assert r.request.headers["authorization"] == "Bearer " + session["access_token"]
             assert body == {"action":"gold_account"}
             data[k] = {"state":"ready", **connection} if linked else {"state":"unlinked"}
+        elif body["action"] == "gold_login":
+            assert r.request.headers["authorization"] == "Bearer " + session["access_token"]
+            if body.get("password") == "wrongpass":
+                return r.fulfill(status=401, json={"error":"invalid_credentials"}, headers={"Access-Control-Allow-Origin":"*"})
+            assert body == {"action":"gold_login", "email":"khach@gmail.com", "password":"secret"}
+            data[k] = {"state":"phone", "challengeId":token, "username":"fixture"}
+        elif body["action"] == "gold_send_otp":
+            assert body == {"action":"gold_send_otp", "challengeId":token, "phone":"0987654321"}
+            data[k] = {"state":"otp", "challengeId":token, "phoneMasked":"09•••••321", "retryAfter":30}
+        elif body["action"] == "gold_verify_otp":
+            if body.get("code") == "000000":
+                return r.fulfill(status=400, json={"error":"invalid_otp"}, headers={"Access-Control-Allow-Origin":"*"})
+            assert body == {"action":"gold_verify_otp", "challengeId":token, "phone":"0987654321", "code":"123456"}
+            linked = True
+            data[k] = {"state":"ready", **connection}
+        elif body["action"] in ("gold_cancel_auth", "gold_disconnect"):
+            linked = False
+            data[k] = {"state":"unlinked"}
         elif body["action"] == "gold":
             assert r.request.headers["authorization"] == "Bearer " + session["access_token"]
             gold_activations.append(body)
@@ -661,16 +679,36 @@ with sync_playwright() as pw:
 
         # Only the authenticated account response may enable the review, including on deep links.
         go("?resume=gold-1#pricing")
-        expect(status).to_contain_text('Chưa kết nối')
-        expect(connect.locator('form, input')).to_have_count(0)
+        expect(connect).to_be_visible()
         expect(review).to_be_hidden()
-        for plan in ['1','2','3','6','12']:
-            with page.expect_response(lambda r: r.url.endswith('/ziokatz') and r.request.method == 'POST'
-                                      and r.request.post_data_json.get('action') == 'gold_account'):
-                page.locator('[data-gold-plan="gold-'+plan+'"]').click()
-            expect(status).to_contain_text('Chưa kết nối')
-            expect(review).to_be_hidden()
+        expect(connect.locator('#gold-email')).to_be_visible()
+        connect.locator('#gold-email').fill('khach@gmail.com')
+        connect.locator('#gold-password').fill('wrongpass')
+        connect.locator('button[type="submit"]').click()
+        expect(connect.locator('#gold-status')).to_contain_text('Email hoặc mật khẩu')
+        expect(connect.locator('#gold-password')).to_have_value('')
+        connect.locator('#gold-password').fill('secret')
+        connect.locator('button[type="submit"]').click()
+        expect(connect.locator('#gold-phone')).to_be_visible()
+        expect(connect.locator('#gold-info')).to_contain_text('@fixture')
+        connect.locator('#gold-phone').fill('0987654321')
+        connect.locator('button[type="submit"]').click()
+        expect(connect.locator('#gold-otp')).to_be_visible()
+        connect.locator('#gold-otp').fill('000000')
+        connect.locator('button[type="submit"]').click()
+        expect(connect.locator('#gold-status')).to_contain_text('Mã OTP')
+        expect(connect.locator('#gold-otp')).to_have_value('')
+        connect.locator('#gold-otp').fill('123456')
+        connect.locator('button[type="submit"]').click()
+        expect(review).to_be_visible()
+        expect(page.locator('#gold-recipient')).to_contain_text('@fixture')
         assert (gold_api,'begin') not in requests
+        page.keyboard.press('Escape')
+        expect(connect.locator('.account-chip')).to_contain_text('@fixture')
+        connect.get_by_text('Đổi tài khoản Locket').click()
+        expect(connect.locator('#gold-email')).to_be_visible()
+        linked = False
+        assert not page.evaluate("JSON.stringify(localStorage).includes('secret') || JSON.stringify(sessionStorage).includes('secret')")
 
         # Opening pricing alone never requests the linked account or submits an order.
         before_checks = requests.count(("ziokatz","gold_account"))

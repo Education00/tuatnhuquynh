@@ -25,6 +25,19 @@ export function provider(key, request = fetch) {
       throw Error('upstream_error')
     return result.data ?? result
   }
+  async function callAuth(path, body) {
+    const response = await request('https://ziokatzhub.online/api/v1' + path, {
+      method: 'POST',
+      headers: { 'X-Api-Key': key.trim(), Accept: 'application/json', 'Content-Type': 'application/json' },
+      redirect: 'error',
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15000)
+    })
+    const result = await response.json().catch(() => null)
+    if (!response.ok || !result || result.success === false || result.ok === false)
+      throw new GoldAuthError(mapAuthError(path, response.status, result?.code))
+    return result.data ?? result
+  }
   return {
     dnsKeys: () => call('/dns/keys'),
     account: () => call('/me'),
@@ -32,6 +45,25 @@ export function provider(key, request = fetch) {
     shopBuy: (productId, customerInput) =>
       call('/shop/buy', { productId, quantity: 1, customerInput, voucherCode: '' }),
     goldPackages: () => call('/gold/packages'),
+    goldLogin: (email, password) => {
+      if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
+          typeof password !== 'string' || !password || password.length > 256)
+        throw new GoldAuthError('invalid_credentials')
+      return callAuth('/gold/login', { email, password })
+    },
+    goldSendOtp: (sessionToken, phone) => {
+      if (typeof sessionToken !== 'string' || !/^lkt_[!-~]{1,2044}$/.test(sessionToken) ||
+          typeof phone !== 'string' || !/^\+?\d{8,15}$/.test(phone))
+        throw new GoldAuthError('invalid_phone')
+      return callAuth('/gold/verify-phone', { sessionToken, action: 'send', phone })
+    },
+    goldVerifyOtp: (sessionToken, phone, code) => {
+      if (typeof sessionToken !== 'string' || !/^lkt_[!-~]{1,2044}$/.test(sessionToken) ||
+          typeof phone !== 'string' || !/^\+?\d{8,15}$/.test(phone) ||
+          typeof code !== 'string' || !/^\d{4,10}$/.test(code))
+        throw new GoldAuthError('invalid_otp')
+      return callAuth('/gold/verify-phone', { sessionToken, action: 'verify', phone, code })
+    },
     goldBuy: (accountToken, months, id) => {
       if (typeof accountToken !== 'string' || !/^acc_[!-~]+$/.test(accountToken) ||
           ![1,2,3,6,12].includes(months) || !id) throw Error('invalid_gold_order')
@@ -40,6 +72,98 @@ export function provider(key, request = fetch) {
     goldJob: (jobId) => call('/gold/jobs/' + encodeURIComponent(jobId)),
     dnsPackages: (app) => call('/dns/packages?app=' + encodeURIComponent(app)),
     dnsBuy: (app, packageId, name) => call('/dns/buy', { app, packageId, name })
+  }
+}
+
+export class GoldAuthError extends Error {
+  constructor(code) {
+    super(code)
+    this.code = code
+  }
+}
+
+function mapAuthError(path, status, code) {
+  const key = String(code ?? '').toUpperCase()
+  if (status === 429 || key.includes('RATE_LIMIT') || key.includes('TOO_MANY')) return 'rate_limited'
+  if (key.includes('SESSION') && (key.includes('EXPIRE') || key.includes('INVALID'))) return 'auth_expired'
+  if (path === '/gold/login') {
+    if (status === 401 || status === 400 || key.includes('CREDENTIAL') || key.includes('PASSWORD') || key.includes('USER_NOT_FOUND'))
+      return 'invalid_credentials'
+  }
+  if (path === '/gold/verify-phone') {
+    if (status === 401 || key.includes('UNAUTHORIZED')) return 'auth_expired'
+    if (key.includes('OTP') || key.includes('CODE')) return 'invalid_otp'
+    if (key.includes('PHONE')) return 'invalid_phone'
+  }
+  return 'auth_unavailable'
+}
+
+export function normalizePhone(raw) {
+  if (typeof raw !== 'string') return null
+  const cleaned = raw.trim().replace(/[\s().-]+/g, '')
+  if (/^0\d{8,11}$/.test(cleaned)) return cleaned
+  if (/^\+[1-9]\d{7,14}$/.test(cleaned)) return cleaned
+  if (/^84\d{8,10}$/.test(cleaned)) return '+' + cleaned
+  return null
+}
+
+export function maskPhone(phone) {
+  if (typeof phone !== 'string' || phone.length < 6) return ''
+  return phone.slice(0, 2) + '•'.repeat(Math.max(3, Math.min(6, phone.length - 5))) + phone.slice(-3)
+}
+
+function safeUsername(data, fallback) {
+  const raw = data?.username ?? data?.account?.username ?? data?.user?.username ?? data?.locket?.username ?? data?.handle
+  if (typeof raw === 'string') {
+    const clean = raw.trim().replace(/^@/, '')
+    if (/^[A-Za-z0-9_.-]{1,64}$/.test(clean)) return clean
+  }
+  if (typeof fallback === 'string') {
+    const clean = fallback.split('@')[0].trim().replace(/^@/, '').replace(/[^A-Za-z0-9_.-]+/g, '')
+    if (/^[A-Za-z0-9_.-]{1,64}$/.test(clean)) return clean
+  }
+  return 'locket-account'
+}
+
+function safeValidUntil(data) {
+  const raw = data?.expiresAt ?? data?.validUntil ?? data?.accountTokenExpiresAt ?? data?.tokenExpiresAt
+  const minTime = Date.now() + 30 * 60 * 1000
+  const maxTime = Date.now() + 30 * 24 * 60 * 60 * 1000
+  const parsed = typeof raw === 'string' ? Date.parse(raw) : NaN
+  if (Number.isFinite(parsed) && parsed > minTime) return new Date(Math.min(parsed, maxTime)).toISOString()
+  return new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+}
+
+export function parseGoldToken(data, fallbackUsername) {
+  const token = data?.accountToken ?? data?.account?.accountToken ?? data?.token
+  if (typeof token !== 'string' || !/^acc_[!-~]{1,2044}$/.test(token)) throw new GoldAuthError('auth_unavailable')
+  return {
+    accountToken: token,
+    username: safeUsername(data, fallbackUsername),
+    validUntil: safeValidUntil(data)
+  }
+}
+
+export function parseGoldLogin(data, fallbackEmail) {
+  const accountToken = data?.accountToken ?? data?.account?.accountToken ?? data?.token
+  const sessionToken = data?.sessionToken ?? data?.session?.token
+  const needPhone = data?.needPhoneVerify === true || (!accountToken && typeof sessionToken === 'string')
+  if (!needPhone && typeof accountToken === 'string' && /^acc_[!-~]{1,2044}$/.test(accountToken)) {
+    return {
+      needPhoneVerify: false,
+      accountToken,
+      username: safeUsername(data, fallbackEmail),
+      validUntil: safeValidUntil(data)
+    }
+  }
+  if (typeof sessionToken !== 'string' || !/^lkt_[!-~]{1,2044}$/.test(sessionToken))
+    throw new GoldAuthError('auth_unavailable')
+  const phone = normalizePhone(data?.phone ?? data?.phoneNumber ?? '')
+  return {
+    needPhoneVerify: true,
+    sessionToken,
+    username: safeUsername(data, fallbackEmail),
+    ...(phone ? { phoneMasked: maskPhone(phone) } : {})
   }
 }
 

@@ -18,10 +18,11 @@ async function request(body) {
   const { client } = await import('./account/client.js')
   const { data, error } = await client.functions.invoke('ziokatz', { body })
   if (error || !data) {
-    if (error?.context?.status === 401) throw Error('login')
     let reason
     try { reason = (await error.context.clone().json()).error } catch { /* offline */ }
-    throw Error(reason || 'unavailable')
+    if (reason) throw Error(reason)
+    if (error?.context?.status === 401) throw Error('login')
+    throw Error('unavailable')
   }
   return data
 }
@@ -69,6 +70,21 @@ async function loadReceipt(box, id) {
 
 export function goldAccountStatus() {
   return request({ action: 'gold_account' })
+}
+export function goldLogin(email, password) {
+  return request({ action: 'gold_login', email, password })
+}
+export function goldSendOtp(challengeId, phone) {
+  return request({ action: 'gold_send_otp', challengeId, phone })
+}
+export function goldVerifyOtp(challengeId, phone, code) {
+  return request({ action: 'gold_verify_otp', challengeId, phone, code })
+}
+export function goldCancelAuth(challengeId) {
+  return request({ action: 'gold_cancel_auth', challengeId })
+}
+export function goldDisconnect() {
+  return request({ action: 'gold_disconnect' })
 }
 
 export function goldActivation(entry, code) {

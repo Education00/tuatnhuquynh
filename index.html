@@ -51,7 +51,7 @@
     <link href="/assets/css/storefront.css?v=vipwallet1" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/css/checkout.css?v=zalocontact3" />
     <script type="module" src="/assets/js/navigation.js?v=menu2"></script>
-    <script type="module" src="/assets/js/storefront.js?v=refund1"></script>
+    <script type="module" src="/assets/js/storefront.js?v=zioauth1"></script>
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
     <link rel="stylesheet" href="/assets/css/hero-season.css?v=brand1" />
     <script defer src="/assets/js/hero-season.js"></script>
@@ -672,8 +672,9 @@
               <section id="original-plan" class="official-tiers" aria-labelledby="official-gold-title" hidden>
                 <section id="gold-connect" aria-label="Kết nối tài khoản Locket" hidden>
                   <template id="gold-inline">
-                    <link rel="stylesheet" href="/ket-noi-gold/gold.css?v=linked1" />
+                    <link rel="stylesheet" href="/ket-noi-gold/gold.css?v=zioauth1" />
                     <article>
+                      <ol class="steps" id="gold-steps" aria-label="Các bước kết nối Locket"></ol>
                       <div class="art" aria-hidden="true">
                         <svg class="orbit" viewBox="0 0 330 126" fill="none">
                           <ellipse cx="165" cy="66" rx="140" ry="36" stroke="#ebc261" stroke-width="1.2" stroke-dasharray="3 6" transform="rotate(-9 165 66)"/>
@@ -687,11 +688,11 @@
                           <img class="tile" src="/assets/logos/gold-on-black.webp" alt="" width="68" height="68" />
                         </div>
                       </div>
-                      <h3>Kết nối Locket</h3>
-                      <p id="gold-status" role="status">Đang kiểm tra kết nối</p>
+                      <h3 id="gold-title" tabindex="-1">Kết nối Locket</h3>
                       <p class="desc" id="gold-info"></p>
-                      <button class="mainbtn" id="gold-check" type="button" disabled>Đang kiểm tra…</button>
-                      <p class="note">Không gửi mật khẩu hoặc mã OTP Locket cho shop.</p>
+                      <div id="gold-body"></div>
+                      <p id="gold-status" role="status" aria-live="polite"></p>
+                      <p class="note">Mật khẩu và OTP chỉ gửi trực tiếp qua máy chủ để xác thực Zio, không lưu trên trình duyệt hay cơ sở dữ liệu.</p>
                     </article>
                   </template>
                 </section>

@@ -1,5 +1,5 @@
-import { setupGoldRecipient } from './payment/gold-recipient.js?v=goldhidden1'
-import { storefront } from './ziokatz.js?v=retailprices1'
+import { setupGoldRecipient } from './payment/gold-recipient.js?v=zioauth1'
+import { storefront } from './ziokatz.js?v=zioauth1'
 import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js?v=triallogin1'
 import { openModDialog, modCatalog } from './payment/mod-dialog.js?v=refund1'
 import { goldOrderApi } from './payment/gold-order-client.mjs?v=linked1'
@@ -285,9 +285,13 @@ async function choosePlan(button, returning = false) {
   if (!await requireBuyer(product, handle, returning)) return
   one('#purchase-status').hidden = true
   if (gold) {
-    const account = await recipient?.prepare()
-    if (one('#original-plan').hidden) return
-    openGoldUpgrade(card.getAttribute('aria-label'), gold, card.querySelector('.price').textContent.trim(), account)
+    const label = card.getAttribute('aria-label')
+    const price = card.querySelector('.price').textContent.trim()
+    const proceed = (account) => {
+      if (account && !one('#original-plan').hidden) openGoldUpgrade(label, gold, price, account)
+    }
+    const account = await recipient?.prepare(proceed)
+    if (account) proceed(account)
   } else {
     openModDialog(product, handle, { profile: lastLookupProfile, receipt: target?.receipt })
   }

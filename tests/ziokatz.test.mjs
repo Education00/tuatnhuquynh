@@ -7,7 +7,12 @@ import {
   provider,
   goldAccount,
   goldResult,
-  delivery
+  delivery,
+  GoldAuthError,
+  normalizePhone,
+  maskPhone,
+  parseGoldLogin,
+  parseGoldToken
 } from '../supabase/functions/ziokatz/provider.mjs'
 import { startGold, refresh, receipt } from '../supabase/functions/ziokatz/orders.mjs'
 
@@ -391,4 +396,131 @@ test('revoked Gold connection never submits or falls back to the client', async 
   assert.equal(response.state,'review')
   assert.equal(calls,0)
   assert.equal(response.customer_input,null)
+})
+
+test('Zio Gold login and verify-phone calls match API contract and sanitize errors', async () => {
+  const calls = []
+  let nextResponse = Response.json({ success: true, data: { sessionToken: 'lkt_abc123', needPhoneVerify: true, username: '@locketuser' } })
+  const api = provider('zio-secret', async (url, init) => {
+    calls.push({ url, method: init.method, key: init.headers['X-Api-Key'], body: JSON.parse(init.body) })
+    return nextResponse.clone()
+  })
+  const login = parseGoldLogin(await api.goldLogin('khach@gmail.com', 'matkhau'), 'khach@gmail.com')
+  assert.deepEqual(calls[0], {
+    url: 'https://ziokatzhub.online/api/v1/gold/login', method: 'POST', key: 'zio-secret',
+    body: { email: 'khach@gmail.com', password: 'matkhau' }
+  })
+  assert.deepEqual(login, { needPhoneVerify: true, sessionToken: 'lkt_abc123', username: 'locketuser' })
+
+  assert.equal(normalizePhone('0987 654-321'), '0987654321')
+  assert.equal(normalizePhone('84987654321'), '+84987654321')
+  assert.equal(normalizePhone('abc'), null)
+  assert.equal(maskPhone('0987654321'), '09•••••321')
+
+  nextResponse = Response.json({ success: true, data: { sent: true } })
+  await api.goldSendOtp('lkt_abc123', '0987654321')
+  assert.deepEqual(calls[1].body, { sessionToken: 'lkt_abc123', action: 'send', phone: '0987654321' })
+  assert.equal(calls[1].url, 'https://ziokatzhub.online/api/v1/gold/verify-phone')
+
+  nextResponse = Response.json({ success: true, data: { accountToken: 'acc_xyz789', username: 'locketuser' } })
+  const verified = parseGoldToken(await api.goldVerifyOtp('lkt_abc123', '0987654321', '123456'), 'fallback')
+  assert.deepEqual(calls[2].body, { sessionToken: 'lkt_abc123', action: 'verify', phone: '0987654321', code: '123456' })
+  assert.equal(verified.accountToken, 'acc_xyz789')
+  assert.equal(verified.username, 'locketuser')
+  assert.ok(Date.parse(verified.validUntil) > Date.now() + 60 * 60 * 1000)
+
+  const direct = parseGoldLogin({ accountToken: 'acc_direct1', needPhoneVerify: false, username: 'directuser' }, 'a@b.co')
+  assert.equal(direct.needPhoneVerify, false)
+  assert.equal(direct.accountToken, 'acc_direct1')
+
+  nextResponse = Response.json({ success: false, code: 'WRONG_PASSWORD', message: 'secret detail' }, { status: 401 })
+  await assert.rejects(() => api.goldLogin('khach@gmail.com', 'bad'), err => err instanceof GoldAuthError && err.code === 'invalid_credentials')
+
+  nextResponse = Response.json({ success: false, code: 'OTP_EXPIRED', message: 'secret detail' }, { status: 400 })
+  await assert.rejects(() => api.goldVerifyOtp('lkt_abc123', '0987654321', '000000'), err => err instanceof GoldAuthError && err.code === 'invalid_otp')
+
+  nextResponse = Response.json({ success: false, code: 'TOO_MANY_REQUESTS' }, { status: 429 })
+  await assert.rejects(() => api.goldSendOtp('lkt_abc123', '0987654321'), err => err instanceof GoldAuthError && err.code === 'rate_limited')
+})
+
+test('ziokatz Edge Function keeps sessionToken and accountToken out of browser responses', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { stripTypeScriptTypes } = await import('node:module')
+  const vm = await import('node:vm')
+  const source = readFileSync('supabase/functions/ziokatz/index.ts', 'utf8').replace(/^import .*$/gm, '')
+  const owner = '11111111-1111-4111-8111-111111111111'
+  const challengeId = '22222222-2222-4222-8222-222222222222'
+  let rpcCalls = []
+  let cleared = 0
+  let released = 0
+  let verifyMode = 'ok'
+  let sendMode = 'ok'
+  let serve
+  const db = {
+    auth: { getUser: async () => ({ data: { user: { id: owner, email_confirmed_at: '2026-01-01' } }, error: null }) },
+    rpc: async (name, args) => {
+      rpcCalls.push({ name, args })
+      if (name === 'gold_auth_begin_login') return { data: true, error: null }
+      if (name === 'gold_auth_save_challenge') {
+        assert.equal(args.p_session_token, 'lkt_secret')
+        return { data: { challengeId, username: 'locketuser', expiresAt: '2099-01-01T00:00:00Z' }, error: null }
+      }
+      if (name === 'gold_auth_claim_otp_send') return { data: { sessionToken: 'lkt_secret', username: 'locketuser' }, error: null }
+      if (name === 'gold_auth_claim_otp_verify') return { data: { sessionToken: 'lkt_secret', username: 'locketuser', attemptsLeft: verifyMode === 'exhaust' ? 0 : 3 }, error: null }
+      if (name === 'gold_auth_store_connection') {
+        assert.equal(args.p_account_token, 'acc_vault_only')
+        return { data: { state: 'ready', connectionId, username: 'locketuser' }, error: null }
+      }
+      if (name === 'gold_auth_clear_challenge') { cleared++; return { data: null, error: null } }
+      if (name === 'gold_auth_release_send') { released++; return { data: null, error: null } }
+      if (name === 'gold_account_disconnect') return { data: { state: 'unlinked' }, error: null }
+      return { data: null, error: null }
+    }
+  }
+  const fakeProvider = () => ({
+    goldLogin: async () => ({ sessionToken: 'lkt_secret', needPhoneVerify: true, username: 'locketuser' }),
+    goldSendOtp: async () => { if (sendMode === 'bad_phone') throw new GoldAuthError('invalid_phone'); return { sent: true } },
+    goldVerifyOtp: async () => {
+      if (verifyMode === 'exhaust') throw new GoldAuthError('invalid_otp')
+      return { accountToken: 'acc_vault_only', username: 'locketuser' }
+    }
+  })
+  vm.runInNewContext(stripTypeScriptTypes(source), {
+    Deno: { serve: fn => { serve = fn }, env: { get: () => 'key' } },
+    Response, TextEncoder, Uint8Array, Array, crypto,
+    clients: () => ({ db, payos: {} }), provider: fakeProvider,
+    GoldAuthError, normalizePhone, maskPhone, parseGoldLogin, parseGoldToken,
+    goldAccount: async () => ({ state: 'unlinked' }), shopDatabase: () => db
+  })
+  const call = (body) => serve(new Request('https://edge.invalid', {
+    method: 'POST', headers: { Origin: 'https://www.huuanh.shop', Authorization: 'Bearer tok' },
+    body: JSON.stringify(body)
+  }))
+
+  const loginRes = await call({ action: 'gold_login', email: 'khach@gmail.com', password: 'secret' })
+  assert.equal(loginRes.status, 200)
+  const loginJson = await loginRes.json()
+  assert.deepEqual(loginJson, { state: 'phone', challengeId, username: 'locketuser' })
+  assert.equal(JSON.stringify(loginJson).includes('lkt_secret'), false)
+
+  sendMode = 'bad_phone'
+  assert.equal((await call({ action: 'gold_send_otp', challengeId, phone: '0987654321' })).status, 400)
+  assert.equal(released, 1)
+
+  sendMode = 'ok'
+  const sendJson = await (await call({ action: 'gold_send_otp', challengeId, phone: '0987654321' })).json()
+  assert.deepEqual(sendJson, { state: 'otp', challengeId, phoneMasked: '09•••••321', retryAfter: 30 })
+
+  verifyMode = 'exhaust'
+  const exhaustRes = await call({ action: 'gold_verify_otp', challengeId, phone: '0987654321', code: '000000' })
+  assert.equal(exhaustRes.status, 401)
+  assert.deepEqual(await exhaustRes.json(), { error: 'auth_expired' })
+  assert.equal(cleared, 1)
+
+  verifyMode = 'ok'
+  const verifyJson = await (await call({ action: 'gold_verify_otp', challengeId, phone: '0987654321', code: '123456' })).json()
+  assert.deepEqual(verifyJson, { state: 'ready', connectionId, username: 'locketuser' })
+  assert.equal(JSON.stringify(verifyJson).includes('acc_vault_only'), false)
+  assert.equal(await (await call({ action: 'gold_disconnect' })).json().then(d => d.state), 'unlinked')
+  assert.equal((await call({ action: 'gold_login', email: 'khach@gmail.com', password: 'secret', extra: 1 })).status, 400)
 })
