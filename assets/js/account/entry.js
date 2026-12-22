@@ -20,7 +20,7 @@ function destination() {
 }
 
 if (isStorefront()) {
-  import('./auth.js?v=refhidden1')
+  import('./auth.js?v=ctv1')
 } else {
   location.replace(destination())
 }

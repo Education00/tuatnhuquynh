@@ -77,6 +77,7 @@ def serve(route):
     body = req.post_data_json or {}
     events.append(key)
     responses = {
+        "my_ctv": {"enabled": False},
         "settings": {"external": {"google": True}}, "token": session, "user": user, "otp": {}, "verify": session,
         "my_wallet_balance": 0, "shop_ratings": {"count": 0}, "create-locket-order": {"plans": []},
         "create-locket-gold-order": {"plans": []}, "ziokatz": {"items": []},

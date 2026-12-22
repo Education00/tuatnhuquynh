@@ -17,3 +17,6 @@ verify_jwt = false
 
 [functions.ziokatz]
 verify_jwt = false
+
+[functions.ctv-order]
+verify_jwt = false

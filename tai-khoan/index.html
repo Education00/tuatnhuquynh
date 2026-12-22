@@ -9,12 +9,13 @@
     <link rel="icon" type="image/webp" href="/assets/logos/flat-yellow.webp" />
     <link rel="stylesheet" href="/assets/css/account.css?v=authflow1" />
     <link rel="stylesheet" href="/assets/css/dashboard.css?v=authwait1" />
-    <link rel="modulepreload" href="/assets/js/account/auth.js?v=refhidden1" />
+    <link rel="modulepreload" href="/assets/js/account/auth.js?v=ctv1" />
     <script defer src="/assets/vendor/supabase-js-2.120.0.js"></script>
-    <script type="module" src="/assets/js/account/entry.js?v=refhidden1"></script>
+    <script type="module" src="/assets/js/account/entry.js?v=ctv1"></script>
     <link rel="stylesheet" href="/assets/css/owner-admin.css" />
     <link rel="stylesheet" href="/assets/css/account-entry.css?v=recovery2" />
     <link rel="stylesheet" href="/assets/css/invite.css?v=invite2" />
+    <link rel="stylesheet" href="/assets/css/ctv.css?v=ctv1" />
   </head>
   <body data-account-stage="loading" data-dashboard-view="home">
     <header>
@@ -420,6 +421,12 @@
                         ><svg aria-hidden="true" class="tail" viewBox="0 0 24 24">
                           <path d="m9 5 7 7-7 7"></path>
                         </svg></button
+                      ><button type="button" class="row" data-go="ctv" hidden>
+                        <span class="tile gold"><svg aria-hidden="true" viewBox="0 0 24 24">
+                          <path d="M3 10h18l-2-6H5zM5 10v10h14V10M9 20v-6h6v6"></path>
+                        </svg></span>
+                        <span><b>Cộng tác viên</b><small>Đặt gói Mod giá sỉ và xem doanh số</small></span>
+                        <svg aria-hidden="true" class="tail" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"></path></svg></button
                       ><button type="button" class="row" data-go="invite" hidden>
                         <span class="tile gold"
                           ><svg aria-hidden="true" viewBox="0 0 24 24">
@@ -443,6 +450,7 @@
                   </section>
                 </div>
               </section>
+              <section data-view="ctv" class="stack" hidden aria-label="Cộng tác viên"></section>
               <section data-view="invite" class="stack" hidden aria-label="Mời bạn bè">
                 <div class="invite-hero">
                   <div>

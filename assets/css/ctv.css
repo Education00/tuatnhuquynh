@@ -1,0 +1,64 @@
+.ha-dashboard [data-view="ctv"] {
+  grid-template-columns: minmax(0,1fr);
+  overflow-wrap: anywhere;
+}
+.ha-dashboard [data-view="ctv"] .panel {
+  display: grid;
+  gap: 14px;
+  padding: clamp(14px, 3vw, 24px);
+}
+.ha-dashboard [data-view="ctv"] .ctv-summary {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  background: linear-gradient(120deg, #102e25, #29674d);
+  color: var(--paper);
+  border: none;
+}
+.ha-dashboard .ctv-summary div { grid-column: 1/-1; }
+.ha-dashboard [data-view="ctv"] h2 { font-size: 22px; margin-bottom: 4px; }
+.ha-dashboard [data-view="ctv"] h3 { font-size: 17px; }
+.ha-dashboard [data-view="ctv"] p { font-size: 14px; line-height: 1.5; }
+.ha-dashboard [data-view="ctv"] button {
+  background: var(--mint);
+  color: var(--ink);
+  border: none;
+  border-radius: 14px;
+  padding: 11px 15px;
+  font-weight: 700;
+  width: auto;
+}
+.ha-dashboard .ctv-summary button, .ha-dashboard .ctv-form button { background: var(--gold); }
+.ha-dashboard .ctv-form label {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
+}
+.ha-dashboard .ctv-form :is(input,select) {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  border-radius: 12px;
+  background: white;
+  border: 1px solid var(--line);
+  padding: 12px 9px;
+}
+.ha-dashboard .ctv-form button:disabled { background: var(--cream); color: var(--muted); }
+.ha-dashboard .ctv-form p:empty { display: none; }
+.ha-dashboard .ctv-history > :is(div,a) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.ha-dashboard .ctv-history a {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  font-size: 15px;
+}
+.ha-dashboard .ctv-history small { display: block; margin-top: 4px; color: var(--muted); }
+.ha-dashboard .ctv-history span { color: var(--green); font-weight: 700; }

@@ -1,6 +1,6 @@
 import { client, $, authUrl, publicKey, unwrap } from './client.js'
 import { purchasePlan } from './purchase.js?v=triallogin1'
-import { setupDashboard } from './dashboard.js?v=refund1'
+import { setupDashboard } from './dashboard.js?v=ctv1'
 import { captureInvite, bindInvite } from './referral.js?v=invite2'
 import { openGoldWallet } from './wallet.js'
 

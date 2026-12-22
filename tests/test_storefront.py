@@ -19,6 +19,8 @@ user = {
 me = {"display_name": "Thanh An", "username": "thanh_an", "avatar": None}
 token = "1a0fae76-22c0-4567-a4d7-53f97c32abec"
 activation = {}
+ctv = {"enabled":False}
+ctv_calls = []
 refund_reason = "Lý do hoàn tiền: Kích hoạt thất bại"
 refund_notice = "Tiền hoàn sẽ được cộng vào ví Ha Account, kể cả khi bạn thanh toán bằng QR."
 install = "https://manhlocket.click/u/fixture/locketgold.mobileconfig"
@@ -106,6 +108,7 @@ def fulfill(r):
         "settings": {"external": {"google": google_enabled}},
         "user": user,
         "customer_accounts": me,
+        "my_ctv": ctv,
         "my_wallet_balance": 100000,
         "my_wallet_activity": [
             {"id":"r49", "kind":"refund", "order_code":49, "amount":9000,
@@ -245,6 +248,15 @@ def fulfill(r):
                 data[k].update(expiresAt=None)
                 if restore_by_account == "lifetime":
                     data[k].update(lifetime=True)
+    if k == "ctv-order":
+        assert body["expectedOwner"]==user["id"] and body["expectedAmount"]==7000
+        assert body["handle"]=="tester" and body["plan"]=="month"
+        assert r.request.headers["authorization"]=="Bearer "+session["access_token"]
+        ctv_calls.append(body)
+        if len(ctv_calls)==1:
+            return r.abort()
+        data[k]={"checkoutPath":"/o/"+token}
+        activation.update(plan="month",amount=7000,method="wallet",activation="ready",links={"dns_install_url":install})
     if k == "create-locket-order":
         if body.get("action") == "catalog":
             return r.fulfill(json={"plans":[{"plan":"month","amount":9500,"discountAmount":500}]},
@@ -447,6 +459,33 @@ with sync_playwright() as pw:
     try:
         go("tai-khoan/")
         page.locator("[data-go=wallet]").first.wait_for()
+        expect(page.locator("[data-go=ctv]")).to_be_hidden()
+        ctv.update(enabled=True,owner=user["id"],prices={"month":7000},balance=10000,sales=1,total=7000,
+                   orders=[dict(order_code=35,plan="month",amount=7000,mod_state="ready",locket_handle="tester",checkout_token=token)])
+        page.set_viewport_size({"width":320,"height":740})
+        page.reload()
+        page.locator("[data-go=ctv]").click()
+        panel=page.locator("[data-view=ctv]")
+        expect(panel).to_contain_text("1 đơn thành công")
+        expect(panel.locator("a")).to_have_attribute("href","https://payment.huuanh.shop/o/"+token)
+        assert panel.evaluate("e=>e.scrollWidth<=e.clientWidth && document.documentElement.scrollWidth<=innerWidth")
+        panel.locator("input").fill("@tester")
+        for attempt in range(2):
+            page.once("dialog",lambda d:d.accept())
+            panel.locator("button.ctv-submit").click()
+            if attempt==0:
+                expect(panel.get_by_role("status")).to_contain_text("Chưa xác nhận")
+        page.wait_for_url("https://payment.huuanh.shop/o/"+token)
+        expect(page.locator(".dns-install").first).to_be_visible()
+        assert len(ctv_calls)==2 and ctv_calls[0]==ctv_calls[1]
+        ctv.clear()
+        ctv.update(enabled=False)
+        activation.clear()
+        print("CTV wallet checkout, safe retry, mobile and DNS receipt OK")
+        page.set_viewport_size({"width":390,"height":844})
+        go("tai-khoan/")
+        page.locator("[data-go=wallet]").first.wait_for()
+        expect(page.locator("[data-go=ctv]")).to_be_hidden()
         page.locator("[data-go=wallet]").first.click()
         expect(page.locator("#wallet-history")).to_contain_text("Cộng tiền")
         refund = page.locator("#wallet-history .wallet-entry").filter(has_text="#49")

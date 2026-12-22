@@ -39,6 +39,8 @@ empty = False
 logins = []
 connection = 'missing'
 referral_calls = []
+ctv = {'members':[], 'prices':{k:{'amount':None,'retail':10000}
+                             for k in ['month','quarter','halfYear','year','lifetime']}}
 claim = {'id':'21468b88-c1d4-4cae-aef1-0a5fbd729f91','round':2,'username':'inviter','handle':'recipient',
          'created_at':now,'status':'pending','note':None,
          'activations':[{'kind':'trial' if i else 'paid','username':f'friend{i}','handle':f'locket{i}',
@@ -83,6 +85,18 @@ def fixture(route):
         if body.get('trialHandles'):
             return route.fulfill(json={'handles':{'TR-XYZ':'legacy_handle'}},headers=headers)
         return route.fulfill(json={'rows':[{'username':'@sample','cost':0}]},headers=headers)
+    if key == 'manage_ctv':
+        assert write and req.headers['authorization'] == 'Bearer local-testing-only'
+        op, values = body['p_action'], body['p_data']
+        if op == 'list':
+            return route.fulfill(json=ctv,headers=headers)
+        if op == 'member':
+            assert values['user_id']=='3'
+            ctv['members']=[dict(values,email='member3@example.invalid',sales=0,total=0)]
+        else:
+            assert op == 'price' and values == {'plan':'month','amount':7000,'previous':None}
+            ctv['prices']['month']['amount']=7000
+        return route.fulfill(json={'ok':True},headers=headers)
     if key == 'review_referrals':
         assert write and req.method == 'POST' and u.path == '/rest/v1/rpc/review_referrals'
         assert req.headers['authorization'] == 'Bearer local-testing-only'
@@ -346,6 +360,24 @@ with sync_playwright() as pw:
     click('Ẩn link')
     expect(page.locator('.ha-dns-line')).to_have_count(0)
     click('Người dùng')
+    click('CTV')
+    page.get_by_placeholder('Email hoặc @tên đăng nhập').fill('@member3')
+    click('Tìm tài khoản')
+    click('Cấp quyền CTV')
+    page.locator('dialog').get_by_role('button',name='Cấp quyền CTV').click()
+    expect(page.get_by_text('Đang hoạt động',exact=True)).to_be_visible()
+    page.get_by_placeholder('Chưa mở bán').first.fill('7000')
+    page.get_by_role('button',name='Lưu giá',exact=True).first.click()
+    click('Xác nhận')
+    expect(page.get_by_text('Đã lưu.',exact=False)).to_be_visible()
+    assert ctv['prices']['month']['amount']==7000
+    click('Thu hồi quyền')
+    page.locator('dialog').get_by_role('button',name='Thu hồi quyền').click()
+    expect(page.get_by_text('Chưa có quyền',exact=True)).to_be_visible()
+    page.set_viewport_size({'width':320,'height':780})
+    fits()
+    print('PASS CTV grant, wholesale pricing and revoke')
+    click('Tất cả tài khoản')
     page.locator('.ha-admin-user button').first.click()
     click('Xem link DNS')
     expect(page.locator('.ha-dns-line')).to_have_count(2)

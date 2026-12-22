@@ -136,6 +136,8 @@ function errorMessage(error) {
   )
     return 'Mã đã tồn tại hoặc dữ liệu vừa thay đổi. Tải lại rồi thử lại'
   if (['not_found', 'user_not_found'].includes(code)) return 'Không tìm thấy dữ liệu phù hợp'
+  if (code === 'price_changed') return 'Giá vừa thay đổi. Tải lại trang để kiểm tra.'
+  if (code === 'invalid_price') return 'Giá sỉ phải từ 2.000 đồng và không vượt quá giá lẻ.'
   if (code === 'invalid_amount') return 'Số tiền phải từ 1 đến 10.000.000 đồng'
   if (code === 'invalid_reason') return 'Lý do cần từ 5 đến 240 ký tự'
   if (code === 'invalid_note') return 'Ghi chú cho khách cần từ 5 đến 200 ký tự.'
@@ -1118,6 +1120,82 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     pane.append(card)
   }
 
+  async function showCtv(token, feedback = '') {
+    const msg = status('Đang tải cộng tác viên…')
+    pane.replaceChildren(msg)
+    const manage = (op, data = {}) => request('manage_ctv', { op, data })
+    try {
+      const { members, prices } = await manage('list')
+      if (!live(token)) return
+      const directory = section('Cộng tác viên', 'Tìm Ha Account theo email hoặc @tên đăng nhập. CTV dùng ví cá nhân. Bạn có thể cộng tiền hoặc khóa ví ở mục Người dùng.')
+      const form = el('form', 'ha-admin-form')
+      const query = input('search', { required: '', maxlength: 160, placeholder: 'Email hoặc @tên đăng nhập' })
+      const search = button('Tìm tài khoản')
+      search.type = 'submit'
+      const results = el('div')
+      const notice = status(feedback)
+      form.append(field('Ha Account', query), search)
+      directory.append(form, results, notice)
+      function memberRow(user) {
+        const enabled = members.some(m => m.user_id === user.user_id && m.enabled)
+        const label = enabled ? 'Thu hồi quyền' : 'Cấp quyền CTV'
+        const change = button(label, enabled ? 'secondary' : 'primary')
+        change.disabled = !enabled && user.email_confirmed === false
+        const who = user.email || user.username || user.user_id
+        change.onclick = () => perform(change, notice, async () => {
+          if (!await confirmAction(root, label, who + (enabled
+            ? ' sẽ ngừng được đặt đơn giá sỉ. Ví và đơn cũ được giữ nguyên.'
+            : ' sẽ được mua Locket Gold Mod theo giá CTV bằng ví cá nhân.'), label)) return
+          if (!live(token)) return
+          await manage('member', { user_id: user.user_id, enabled: !enabled })
+          if (live(token)) await showCtv(token, (enabled ? 'Đã thu hồi quyền của ' : 'Đã cấp quyền CTV cho ') + who)
+        })
+        return [who, user.email_confirmed === false ? 'Chưa xác minh' : enabled ? 'Đang hoạt động' : 'Chưa có quyền', change]
+      }
+      form.onsubmit = event => {
+        event.preventDefault()
+        if (!query.value.trim()) return
+        perform(search, notice, async () => {
+          results.replaceChildren()
+          const { users, total } = await request('admin_users', { query: query.value.trim(), page: 0 })
+          if (!live(token)) return
+          results.append(table(['Tài khoản', 'Trạng thái', 'Thao tác'], users.map(memberRow), 'Không tìm thấy tài khoản.'))
+          resultMessage(notice, total > users.length ? 'Hiển thị 20 kết quả đầu tiên. Nhập email đầy đủ để tìm chính xác.' : '')
+        })
+      }
+      const pricing = section('Giá sỉ Locket Gold Mod', 'Áp dụng cho tất cả CTV. Để trống rồi lưu để ngừng bán gói đó. Nếu giá lẻ thấp hơn giá sỉ, gói sẽ tự ẩn.')
+      for (const [plan, label] of MOD_PLANS) {
+        const { amount, retail } = prices[plan]
+        const row = el('form', 'ha-admin-form')
+        const value = input('number', { min: 2000, max: retail, value: amount ?? '', placeholder: 'Chưa mở bán', inputmode: 'numeric' })
+        const save = button('Lưu giá')
+        save.type = 'submit'
+        const feedback = status(amount > retail ? 'Giá sỉ cao hơn giá lẻ. Đã ẩn gói.' : '')
+        row.append(field(label + ' · Giá lẻ ' + money(retail), value), save)
+        row.onsubmit = event => {
+          event.preventDefault()
+          const next = value.value === '' ? null : value.valueAsNumber
+          if (amount === next) return resultMessage(feedback, 'Giá chưa thay đổi.')
+          perform(save, feedback, async () => {
+            const text = next === null ? 'Dừng bán ' + label + ' cho CTV' : label + ' · Giá CTV ' + money(next)
+            if (!await confirmAction(root, 'Cập nhật giá sỉ', text, 'Xác nhận') || !live(token)) return
+            await manage('price', { plan, previous: amount, amount: next })
+            if (live(token)) await showCtv(token, 'Đã lưu. ' + text)
+          })
+        }
+        pricing.append(row, feedback)
+      }
+      const stats = section('Doanh số theo CTV', 'Chỉ tính đơn giá sỉ đã kích hoạt thành công.')
+      stats.append(table(['Tài khoản', 'Trạng thái', 'Số đơn', 'Doanh số', 'Thao tác'], members.map(m => {
+        const [who, state, control] = memberRow(m)
+        return [who, state, m.sales, money(m.total), control]
+      }), 'Chưa có cộng tác viên.'))
+      pane.replaceChildren(directory, stats, pricing)
+    } catch (error) {
+      if (live(token)) resultMessage(msg, errorMessage(error), true)
+    }
+  }
+
   async function showReferrals(token) {
     const card = section(
       'Thưởng giới thiệu · 2 tháng Locket Gold Mod',
@@ -1474,6 +1552,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     ['trials', 'Dùng thử'],
     ['dns', 'DNS']
   ]
+  const userViews = [['users', 'Tất cả tài khoản'], ['ctv', 'CTV']]
   const promoViews = [
     ['discounts', 'Giảm theo gói'],
     ['coupons', 'Mã ưu đãi'],
@@ -1482,10 +1561,11 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
   async function route(dest) {
     if (ended || writing) return
     const token = ++turn
+    if (dest === 'ctv' && !canManagePrivateData()) dest = 'users'
     if (dest === 'dns' && !canManagePrivateData()) dest = 'orders'
     if (dest === 'referrals' && !canManagePrivateData()) dest = 'discounts'
     current = dest
-    const choices = [orderViews, promoViews].find((group) => group.some(([id]) => id === dest))
+    const choices = [orderViews, promoViews, ...(canManagePrivateData() ? [userViews] : [])].find((group) => group.some(([id]) => id === dest))
     const parent = choices?.[0][0] ?? dest
     heading.textContent = pages.find(([id]) => id === parent)[1]
     resultMessage(refreshStatus, 'Cập nhật ' + date(loaded))
@@ -1502,6 +1582,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     renderNotice()
     root.scrollTop = 0
     if (dest === 'overview') return showOverview()
+    if (dest === 'ctv') return showCtv(token)
     if (dest === 'users') return showUsers(token)
     if (dest === 'security') return showSecurity()
     if (dest === 'wallet') return showWallet()
@@ -1585,7 +1666,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     b.onclick = () => route(tab)
   }
   const initial = standalone && new URLSearchParams(location.search).get('view')
-  const direct = (standalone && ['prices', 'referrals'].includes(initial)) || initial === 'users' || orderViews.some(([id]) => id === initial)
+  const direct = (standalone && ['prices', 'referrals', 'ctv'].includes(initial)) || initial === 'users' || orderViews.some(([id]) => id === initial)
   await route(initial === 'mod-test' ? 'security' : direct ? initial : 'overview')
   heading.focus({ preventScroll: true })
   return { close: () => close(false) }

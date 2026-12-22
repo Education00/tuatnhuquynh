@@ -78,7 +78,34 @@ export function setupDashboard(state, { signOut, explain, prepareAvatar, initial
     role.dataset.accountRole = admin ? 'admin' : 'member'
     role.textContent = admin ? 'Quản trị viên' : 'Thành viên'
   }
+  const ctvButton = $('[data-go="ctv"]')
+  const ctvPanel = $('[data-view="ctv"]')
+  let ctvLoad = 0
+  async function loadCtv(open) {
+    const owner = state.user?.id
+    const version = ++ctvLoad
+    const live = () => owner && owner === state.user?.id && version === ctvLoad && state.stage === 'profile'
+    ctvPanel.textContent = open ? 'Đang tải thông tin CTV…' : ''
+    try {
+      const data = unwrap(await client.rpc('my_ctv'))
+      if (!live()) return
+      const allowed = data?.enabled === true && data.owner === owner
+      ctvButton.hidden = !allowed
+      const role = $('#account-role')
+      if (role.dataset.accountRole !== 'admin') role.textContent = allowed ? 'Cộng tác viên' : 'Thành viên'
+      if (!open) return
+      if (!allowed) {
+        ctvPanel.textContent = 'Tài khoản này chưa có quyền cộng tác viên.'
+        return
+      }
+      const { renderCtv } = await import('./ctv.js?v=ctv1')
+      if (live()) renderCtv(ctvPanel, data, live, () => loadCtv(true))
+    } catch {
+      if (live() && open) ctvPanel.textContent = 'Chưa tải được thông tin. Vui lòng mở lại mục Cộng tác viên.'
+    }
+  }
   function display(profile) {
+    ctvButton.hidden = true
     updateIdentity(profile)
     $('#edit-message').textContent = ''
     $('#edit-profile').hidden = true
@@ -93,11 +120,17 @@ export function setupDashboard(state, { signOut, explain, prepareAvatar, initial
     viewDepth = entry?.depth ?? 0
     historyReady = Boolean(entry)
     renderHaView(start)
+    if (start !== 'ctv') loadCtv(false)
     if (start !== 'wallet') loadWallet(false)
   }
   function renderHaView(next) {
     for (const el of haViews) el.hidden = el.dataset.view !== next
+    if (haView === 'ctv') {
+      ctvLoad++
+      ctvPanel.replaceChildren()
+    }
     haView = next
+    if (next === 'ctv') loadCtv(true)
     invite.reset()
     if (next === 'invite') invite.load()
     if (next === 'wallet') loadWallet(true)

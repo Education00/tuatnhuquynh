@@ -15,7 +15,9 @@ export async function openOwnerConsole(state, onExit) {
       if (state.user?.id !== owner || state.stage !== 'profile') throw Error('Phiên quản trị đã đóng')
       const endpoint = ['admin_list_prices', 'admin_set_price'].includes(action) ? 'owner-pricing'
         : ['admin_mod_account', 'admin_mod_history'].includes(action) ? 'mod-ctv' : 'owner-admin'
-      const { data, error } = action === 'review_referrals'
+      const { data, error } = action === 'manage_ctv'
+        ? await client.rpc('manage_ctv', { p_action: body.op, p_data: body.data })
+        : action === 'review_referrals'
         ? await client.rpc('review_referrals', {
             p_claim: body.claim ?? null,
             p_action: body.action ?? 'list',
@@ -44,7 +46,7 @@ export async function openOwnerConsole(state, onExit) {
       return data
     }
     if (state.user?.id !== owner || state.stage !== 'profile') return
-    const { launchAdmin } = await import('./owner-admin.mjs?v=refund1')
+    const { launchAdmin } = await import('./owner-admin.mjs?v=ctv1')
     if (state.user?.id !== owner || state.stage !== 'profile') return
     await launchAdmin({
       invoke,
