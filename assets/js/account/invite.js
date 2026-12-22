@@ -1,6 +1,6 @@
 import { date } from '../format.js'
 import { $, client, unwrap } from './client.js'
-import { bindInvite, deviceId } from './referral.js?v=invite2'
+import { bindInvite, deviceId } from './referral.js?v=invite6'
 
 const claimTitles = {
   pending: 'Đang chờ shop duyệt',

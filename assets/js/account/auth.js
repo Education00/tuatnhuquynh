@@ -1,31 +1,35 @@
 import { client, $, authUrl, publicKey, unwrap } from './client.js'
 import { purchasePlan } from './purchase.js?v=triallogin1'
-import { setupDashboard } from './dashboard.js?v=invite5'
-import { captureInvite, bindInvite } from './referral.js?v=invite2'
+import { setupDashboard } from './dashboard.js?v=invite6'
+import { captureInvite, bindInvite, checkInviteCode, saveSetupInvite } from './referral.js?v=invite6'
 import { openGoldWallet } from './wallet.js'
 
 // The host redirect preserves the PKCE code on the active storefront.
 const callbackUrl = 'https://www.huuanh.shop/tai-khoan/'
 let signupMode = new URLSearchParams(location.search).get('mode') === 'signup'
-// To reopen referrals, unhide this account button and the storefront banner.
 const invitesEnabled = !$('[data-go="invite"]').hidden
 const referral = $('#signup-referral')
+const referralField = $('#signup-referral-field')
 const referralStatus = $('#signup-referral-status')
 const inviteNotice = $('#invite-entry')
 let inviteState = 'loading'
 function displayInvite(state) {
   if (!invitesEnabled) return
   inviteState = state
-  $('#signup-referral-field').hidden = !signupMode || state === 'saved' || state === 'loading'
+  if (state === 'saved') {
+    referral.value = ''
+    referralField.hidden = true
+  } else if (stage === 'setup') {
+    referralField.hidden = false
+  }
   inviteNotice.hidden = !state || state === 'loading'
   if (inviteNotice.hidden) return
   if (state === 'saved') {
-    referral.value = ''
     inviteNotice.textContent = 'Bạn được mời dùng Locket Gold. Hãy xác minh email và hoàn tất hồ sơ mới ở tab này trong 24 giờ. Kích hoạt Gold hoặc dùng thử để người mời được tính lượt.'
   } else if (state === 'expired') {
-    inviteNotice.textContent = 'Lời mời đã hết hạn. Hãy mở lại link hoặc nhập mã trước khi đăng ký.'
+    inviteNotice.textContent = 'Lời mời đã hết hạn. Bạn vẫn có thể nhập mã 10 ký tự ở bước hoàn tất hồ sơ.'
   } else {
-    inviteNotice.textContent = 'Chưa ghi nhận được link mời. Hãy mở lại link hoặc nhập mã trước khi đăng ký.'
+    inviteNotice.textContent = 'Chưa ghi nhận được link mời. Bạn có thể nhập mã 10 ký tự ở bước hoàn tất hồ sơ.'
   }
 }
 const visitReady = invitesEnabled
@@ -42,24 +46,8 @@ async function prepareSignup() {
     // The form may have stayed open beyond the signed visit's lifetime.
     if ((await captureInvite()) === 'saved') return true
     displayInvite('expired')
-    referral.focus()
-    return false
   }
-  const code = referral.value.trim()
-  if (!code) return true
-  referral.readOnly = true
-  const result = await captureInvite(code)
-  referral.readOnly = false
-  if (result === 'saved') {
-    displayInvite(result)
-    return true
-  }
-  referralStatus.textContent = result === 'invalid'
-    ? 'Mã giới thiệu không hợp lệ. Hãy kiểm tra lại hoặc xóa mã để tiếp tục.'
-    : 'Chưa kiểm tra được mã giới thiệu. Hãy thử lại hoặc xóa mã để tiếp tục.'
-  referral.setAttribute('aria-invalid', 'true')
-  referral.focus()
-  return false
+  return true
 }
 const pendingKey = 'huuanh-account-challenge'
 const resetKey = 'huuanh-account-reset'
@@ -383,15 +371,19 @@ async function loadProfile(message = '', afterSignup = false) {
         .maybeSingle()
     )
     if (!profile) {
+      await visitReady
       const google = user.app_metadata?.provider === 'google'
       $('#setup-password').hidden = google
       $('#setup-new-password').disabled = $('#setup-confirm-password').disabled = google
       paintSetupPassword()
+      referralField.hidden = !invitesEnabled || inviteState === 'saved'
+      referral.removeAttribute('aria-invalid')
+      referralStatus.textContent = ''
       const form = $('[data-pane="setup"]')
       form.elements.name.value ||= user.user_metadata?.full_name || ''
       const reminders = {
         saved: 'Để ghi nhận lời mời, hãy hoàn tất hồ sơ ở tab này trong vòng 24 giờ kể từ khi nhận lời mời.',
-        expired: 'Lời mời đã hết hạn. Bạn vẫn có thể hoàn tất hồ sơ.'
+        expired: 'Lời mời đã hết hạn. Bạn vẫn có thể hoàn tất hồ sơ hoặc nhập mã mới.'
       }
       show('setup', message || reminders[inviteState])
       return
@@ -599,6 +591,23 @@ $('[name="photo"]').onchange = async (event) => {
 submit('setup', async (form) => {
   const name = form.elements.name.value.trim()
   if (!name) throw problem('Hãy nhập tên hiển thị.')
+  let manualCode = ''
+  if (invitesEnabled && !referralField.hidden) {
+    manualCode = referral.value.trim()
+    if (manualCode) {
+      referral.readOnly = true
+      const check = await checkInviteCode(manualCode)
+      referral.readOnly = false
+      if (check !== 'ok') {
+        referralStatus.textContent = check === 'invalid'
+          ? 'Mã giới thiệu không hợp lệ. Hãy kiểm tra lại hoặc xóa mã để tiếp tục.'
+          : 'Chưa kiểm tra được mã giới thiệu. Hãy thử lại hoặc xóa mã để tiếp tục.'
+        referral.setAttribute('aria-invalid', 'true')
+        referral.focus()
+        return
+      }
+    }
+  }
   const photo = await avatar
   const password = form.elements.password
   if (!password.disabled) {
@@ -621,6 +630,7 @@ submit('setup', async (form) => {
     )
     if (!existing) throw result.error
   } else unwrap(result)
+  if (manualCode) saveSetupInvite(manualCode)
   form.reset()
   avatar = null
   $('#avatar-preview').hidden = true

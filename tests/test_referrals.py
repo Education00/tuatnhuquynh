@@ -96,6 +96,7 @@ def serve(route):
     if key == "customer_accounts":
         if req.method == "POST":
             assert body["user_id"] == user["id"]
+            events.append("customer_accounts_post")
             profile = body
         responses[key] = profile or []
     if key == "referral_visit":
@@ -104,12 +105,17 @@ def serve(route):
     if key == "referral_code_visit":
         assert body in ({"p_code": short_code}, {"p_code": "0000000000"})
         responses[key] = {"ticket": ticket} if body["p_code"] == short_code else {}
-    if key in ("referral_bind", "referral_rewards"):
+    if key in ("referral_bind", "referral_bind_setup", "referral_rewards"):
         assert req.headers.get("authorization") == "Bearer test-token"
         assert UUID(body["p_device"]).version == 4
         devices.add(body["p_device"])
     if key == "referral_bind":
         assert body == {"p_ticket": ticket, "p_device": body["p_device"]}
+        if binding == "unavailable":
+            return route.fulfill(status=429, json={"message": "Try later"}, headers=headers)
+        responses[key] = {"status": binding}
+    if key == "referral_bind_setup":
+        assert body == {"p_code": short_code, "p_device": body["p_device"]}
         if binding == "unavailable":
             return route.fulfill(status=429, json={"message": "Try later"}, headers=headers)
         responses[key] = {"status": binding}
@@ -271,7 +277,7 @@ with sync_playwright() as pw:
         else:
             visit = "referral_code_visit"
             page.goto(account + "?mode=signup")
-            page.fill("#signup-referral", short_code.lower())
+            expect(page.locator("#signup-referral")).to_be_hidden()
         if provider == "google":
             page.locator("#google").click()
         else:
@@ -283,31 +289,47 @@ with sync_playwright() as pw:
         if provider == "email":
             page.fill("#setup-new-password", "Example-Test-Only")
             page.fill("#setup-confirm-password", "Example-Test-Only")
+        if source == "link":
+            expect(page.locator("#signup-referral")).to_be_hidden()
+        else:
+            expect(page.locator("#signup-referral")).to_be_visible()
+            page.fill("#signup-referral", short_code.lower())
         page.locator(".setup-submit").click()
         expect(page.locator("[data-pane=signup-success]")).to_be_visible()
+        bind_rpc = "referral_bind" if source == "link" else "referral_bind_setup"
         assert [e for e in events if e.endswith("_visit")] == [visit]
-        assert events.index(visit) < events.index("authorize" if provider == "google" else "otp")
-        assert events.index("user") < events.index("referral_bind")
+        if source == "link":
+            assert events.index(visit) < events.index("authorize" if provider == "google" else "otp")
+        else:
+            assert events.index(visit) < events.index("customer_accounts_post")
+        assert events.index("user") < events.index(bind_rpc)
         page.goto(account)
         expect(page.locator("#account-dashboard")).to_be_visible()
-        assert events.count("referral_bind") == 1
+        assert events.count(bind_rpc) == 1
         page.context.close()
         print("PASS single referral attribution through", provider, "with", source)
 
-    # Unknown codes cannot be silently accepted. Signup is still possible
+    # Unknown codes cannot be silently accepted during setup. Signup is still possible
     # without a referral after clearing the field.
+    profile = None
+    user["id"] = str(uuid4())
+    user["app_metadata"]["provider"] = "google"
     events.clear()
     page = open_page()
     page.goto(account + "?mode=signup")
-    page.fill("#signup-referral", "0000000000")
     page.locator("#google").click()
+    page.fill("[data-pane=setup] [name=name]", "Test")
+    page.fill("#setup-username", "friend")
+    expect(page.locator("#signup-referral")).to_be_visible()
+    page.fill("#signup-referral", "0000000000")
+    page.locator(".setup-submit").click()
     expect(page.locator("#signup-referral-status")).to_be_visible()
     expect(page.locator("#signup-referral")).to_be_editable()
-    assert events.count("referral_code_visit") == 1 and "authorize" not in events
+    assert events.count("referral_code_visit") == 1 and "customer_accounts_post" not in events
     page.fill("#signup-referral", "")
-    page.locator("#google").click()
-    expect(page.locator("#account-dashboard")).to_be_visible()
-    assert events.count("referral_code_visit") == 1 and "referral_bind" not in events
+    page.locator(".setup-submit").click()
+    expect(page.locator("[data-pane=signup-success]")).to_be_visible()
+    assert events.count("referral_code_visit") == 1 and "referral_bind" not in events and "referral_bind_setup" not in events
     page.context.close()
     print("PASS invalid referral code blocked until cleared")
 
