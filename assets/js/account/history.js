@@ -1,5 +1,5 @@
 import { goldActivation, productHistory } from '../ziokatz.js?v=cleanup1'
-import { dnsLinks } from '../payment/dns-links.js?v=dnsbrand1'
+import { dnsLinks } from '../payment/dns-links.js?v=dnsfix1'
 import { paymentPlans } from '../payment/mod-plans.js'
 import { money, date } from '../format.js'
 import { validPaymentUrl } from '../payment/payment-links.js'

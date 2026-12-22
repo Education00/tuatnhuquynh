@@ -3,8 +3,12 @@ const shopOrigin = 'https://huuanh.shop'
 
 function brandedInstallUrl(url) {
   if (!url) return null
-  if (!URL.canParse(url)) return null
-  const parsed = new URL(url)
+  let parsed
+  try {
+    parsed = new URL(url)
+  } catch {
+    return null
+  }
   if (parsed.origin !== providerOrigin || parsed.username || parsed.password) return null
   if (!/\.mobileconfig$/i.test(parsed.pathname)) return url
   if (parsed.pathname.includes('..') || parsed.pathname.includes('\\')) return null

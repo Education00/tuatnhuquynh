@@ -18,7 +18,7 @@ function destination() {
 }
 
 if (isStorefront()) {
-  import('./auth.js?v=cleanup1')
+  import('./auth.js?v=dnsfix1')
 } else {
   location.replace(destination())
 }

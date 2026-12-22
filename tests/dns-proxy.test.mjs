@@ -23,6 +23,23 @@ test('dnsLinks rewrites ManhLocket .mobileconfig install URLs to huuanh.shop/dns
     dns_install_url: 'https://manhlocket.click.evil/a.mobileconfig'
   })
   assert.equal(spoofed.install, null)
+
+  const savedCanParse = URL.canParse
+  try {
+    Object.defineProperty(URL, 'canParse', { value: undefined, configurable: true, writable: true })
+    assert.equal(
+      dnsLinks({ dns_install_url: 'https://manhlocket.click/u/abc/locketgold.mobileconfig' }).install,
+      'https://huuanh.shop/dns/u/abc/locketgold.mobileconfig'
+    )
+    assert.equal(
+      dnsLinks({ dns_install_url: 'https://manhlocket.click/gold.mobileconfig?token=abc_123' }).install,
+      'https://huuanh.shop/dns/gold.mobileconfig?token=abc_123'
+    )
+    assert.equal(dnsLinks({ dns_install_url: 'https://manhlocket.click.evil/a.mobileconfig' }).install, null)
+    assert.equal(dnsLinks({ dns_install_url: 'not a url' }).install, null)
+  } finally {
+    Object.defineProperty(URL, 'canParse', { value: savedCanParse, configurable: true, writable: true })
+  }
 })
 
 test('parseInstallRequest strictly allows only safe .mobileconfig paths on manhlocket.click', () => {
