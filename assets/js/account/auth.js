@@ -1,7 +1,8 @@
+import { readStorage, removeStorage, writeStorage } from '../compat.js'
 import { client, $, authUrl, publicKey, unwrap } from './client.js'
-import { purchasePlan } from './purchase.js?v=triallogin1'
-import { setupDashboard } from './dashboard.js?v=dnsfix1'
-import { captureInvite, bindInvite, checkInviteCode, saveSetupInvite } from './referral.js?v=invite6'
+import { purchasePlan } from './purchase.js?v=compat1'
+import { setupDashboard } from './dashboard.js?v=compat1'
+import { captureInvite, bindInvite, checkInviteCode, saveSetupInvite } from './referral.js?v=compat1'
 import { openGoldWallet } from './wallet.js'
 
 const callbackUrl = 'https://www.huuanh.shop/tai-khoan/'
@@ -64,7 +65,7 @@ const titles = {
 }
 let challenge
 try {
-  challenge = JSON.parse(sessionStorage.getItem(pendingKey))
+  challenge = JSON.parse(readStorage('session', pendingKey))
 } catch {}
 let email = challenge?.email || ''
 let user
@@ -277,18 +278,18 @@ function updateResend() {
 setInterval(updateResend, 1000)
 function clearChallenge() {
   challenge = null
-  sessionStorage.removeItem(pendingKey)
+  removeStorage('session', pendingKey)
 }
 async function sendCode(kind, signup = false) {
   if (challenge?.email === email && challenge.kind === kind && challenge.resendAt > Date.now()) {
     if (challenge.signup !== signup) {
       challenge.signup = signup
-      sessionStorage.setItem(pendingKey, JSON.stringify(challenge))
+      writeStorage('session', pendingKey, JSON.stringify(challenge))
     }
     show('otp')
     return
   }
-  sessionStorage.setItem(checkoutIntentKey, JSON.stringify({ ...intent, at: Date.now() }))
+  writeStorage('session', checkoutIntentKey, JSON.stringify({ ...intent, at: Date.now() }))
   if (kind === 'recovery') {
     unwrap(await client.auth.resetPasswordForEmail(email, { redirectTo: callbackUrl }))
   } else {
@@ -301,7 +302,7 @@ async function sendCode(kind, signup = false) {
     )
   }
   challenge = { kind, email, resendAt: Date.now() + 60000, signup }
-  sessionStorage.setItem(pendingKey, JSON.stringify(challenge))
+  writeStorage('session', pendingKey, JSON.stringify(challenge))
   show('otp', 'Đã gửi yêu cầu xác minh. Hãy kiểm tra hộp thư và thư rác.')
 }
 const resetForm = $('[data-pane="reset"]')
@@ -310,7 +311,7 @@ let resetTimer
 function clearReset() {
   clearTimeout(resetTimer)
   recoverySession = null
-  sessionStorage.removeItem(resetKey)
+  removeStorage('session', resetKey)
   resetForm.reset()
   if (location.hash.startsWith('#reset=')) history.replaceState(null, '', location.pathname)
 }
@@ -322,12 +323,12 @@ async function openRecovery(session) {
   const id = crypto.randomUUID()
   const fingerprint = await sessionFingerprint(session)
   const expires = Date.now() + 10 * 60000
-  sessionStorage.setItem(resetKey, JSON.stringify({ id, fingerprint, expires }))
+  writeStorage('session', resetKey, JSON.stringify({ id, fingerprint, expires }))
   history.replaceState(null, '', location.pathname + '#reset=' + id)
 }
 async function validRecovery() {
   let flow
-  try { flow = JSON.parse(sessionStorage.getItem(resetKey)) } catch { return false }
+  try { flow = JSON.parse(readStorage('session', resetKey)) } catch { return false }
   if (!flow?.id || location.hash !== '#reset=' + flow.id || !(flow.expires > Date.now())) return false
   const { session } = unwrap(await client.auth.getSession())
   if (!session || session.user.id !== user?.id || flow.fingerprint !== await sessionFingerprint(session)) return false
@@ -351,7 +352,7 @@ async function loadProfile(message = '', afterSignup = false) {
       await openRecovery(recoverySession)
       recoverySession = null
     }
-    if (sessionStorage.getItem(resetKey) || location.hash.startsWith('#reset=')) {
+    if (readStorage('session', resetKey) || location.hash.startsWith('#reset=')) {
       if (!(await validRecovery())) return expireReset()
       $('#reset-mfa').hidden = resetForm.elements.totp.disabled = !totpFactor()
       show('reset')
@@ -463,10 +464,11 @@ submit('reset', async (form) => {
     form.elements.totp.value = ''
     const verified = unwrap(await client.auth.mfa.challengeAndVerify({ factorId: factor.id, code }))
     if (!verified?.access_token || verified.user?.id !== user.id) return expireReset()
-    const flow = JSON.parse(sessionStorage.getItem(resetKey))
+    let flow
+    try { flow = JSON.parse(readStorage('session', resetKey)) } catch { return expireReset() }
     if (!flow || location.hash !== '#reset=' + flow.id || !(flow.expires > Date.now())) return expireReset()
     flow.fingerprint = await sessionFingerprint(verified)
-    sessionStorage.setItem(resetKey, JSON.stringify(flow))
+    writeStorage('session', resetKey, JSON.stringify(flow))
     $('#reset-mfa').hidden = form.elements.totp.disabled = true
   }
   if (!(await validRecovery())) return expireReset()
@@ -702,12 +704,12 @@ $('#google').onclick = () =>
   action(async () => {
     if ($('#google').hidden) return
     if (!(await prepareSignup())) return
-    sessionStorage.setItem(checkoutIntentKey, JSON.stringify({ ...intent, at: Date.now() }))
+    writeStorage('session', checkoutIntentKey, JSON.stringify({ ...intent, at: Date.now() }))
     unwrap(await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: callbackUrl } }))
   })
 async function signOut() {
   unwrap(await client.auth.signOut({ scope: 'local' }))
-  sessionStorage.removeItem(resetKey)
+  removeStorage('session', resetKey)
   clearChallenge()
   signupMode = false
   if (location.search || location.hash) history.replaceState(null, '', location.pathname)
@@ -720,9 +722,7 @@ async function signOut() {
 for (const link of document.querySelectorAll('a[href="/"]'))
   link.addEventListener('click', (event) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    try {
-      sessionStorage.setItem('ha-home-visited-v1', '1')
-    } catch {}
+    writeStorage('session', 'ha-home-visited-v1', '1')
     const nav = globalThis.navigation
     const index = nav?.currentEntry?.index
     if (!(index > 0) || !nav.canGoBack) return
@@ -745,9 +745,7 @@ client.auth.onAuthStateChange((event, session) => {
     $('#invite-entry').hidden = true
     document.querySelector('#ha-private-dialog')?.remove()
     document.querySelector('.ha-admin')?.haAdminClose?.()
-    try {
-      sessionStorage.removeItem(checkoutIntentKey)
-    } catch {}
+    removeStorage('session', checkoutIntentKey)
     show('email')
   }
 })
@@ -763,7 +761,7 @@ async function init() {
     if (session) {
       if (
         challenge?.kind === 'recovery' &&
-        !recoverySession && !sessionStorage.getItem(resetKey) &&
+        !recoverySession && !readStorage('session', resetKey) &&
         challenge.email === session.user.email
       ) {
         email = challenge.email
@@ -801,8 +799,8 @@ let intent = {
 }
 try {
   if (params.has('code')) {
-    const saved = JSON.parse(sessionStorage.getItem(checkoutIntentKey))
-    sessionStorage.removeItem(checkoutIntentKey)
+    const saved = JSON.parse(readStorage('session', checkoutIntentKey))
+    removeStorage('session', checkoutIntentKey)
     if (saved && Date.now() - saved.at < 15 * 60000) intent = saved
   }
 } catch {}

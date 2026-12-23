@@ -1,4 +1,4 @@
-import { customerStorageKey, storeSession } from '../account/store-session.js'
+import { customerStorageKey, storeSession } from '../account/store-session.js?v=compat1'
 import {
   goldAccountStatus,
   goldCancelAuth,
@@ -6,7 +6,7 @@ import {
   goldLogin,
   goldSendOtp,
   goldVerifyOtp
-} from '../ziokatz.js?v=cleanup1'
+} from '../ziokatz.js?v=compat1'
 
 const ICONS = {
   mail: 'M5 4h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3M3 6l9 7 9-7',

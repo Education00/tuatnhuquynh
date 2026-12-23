@@ -1,6 +1,7 @@
 import { date } from '../format.js'
+import { withTimeout } from '../compat.js'
 import { $, client, unwrap } from './client.js'
-import { bindInvite, deviceId } from './referral.js?v=invite6'
+import { bindInvite, deviceId } from './referral.js?v=compat1'
 
 const claimTitles = {
   pending: 'Đang chờ shop duyệt',
@@ -215,9 +216,11 @@ export function setupInvite(state) {
   }
 
   async function rewards(username, token) {
-    return unwrap(await client.rpc('referral_rewards', {
-      p_device: deviceId(), p_handle: username, p_batch: token
-    }).abortSignal(AbortSignal.timeout(12000)))
+    return unwrap(await withTimeout(12000, signal =>
+      client.rpc('referral_rewards', {
+        p_device: deviceId(), p_handle: username, p_batch: token
+      }).abortSignal(signal)
+    ))
   }
 
   async function load(username = null) {

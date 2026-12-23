@@ -1,4 +1,4 @@
-import { storeSession } from './store-session.js'
+import { storeSession } from './store-session.js?v=compat1'
 
 export function purchasePlan(value) {
   return /^(gold-(1|2|3|6|12)|trial|month|quarter|halfYear|year|lifetime)$/.test(value) ? value : null

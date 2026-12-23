@@ -1,3 +1,5 @@
+import { readStorage } from '../compat.js'
+
 export const customerStorageKey = 'huuanh-shop-session'
 
 export function isStorefront() {
@@ -24,7 +26,7 @@ function loadSupabase() {
 }
 
 export async function storeSession(checkout = false) {
-  if (!isStorefront() || !localStorage.getItem(customerStorageKey))
+  if (!isStorefront() || !readStorage('local', customerStorageKey))
     return { signedIn: false }
   if (!checkout) return { signedIn: true }
   await loadSupabase()

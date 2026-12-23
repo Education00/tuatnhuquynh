@@ -1,7 +1,7 @@
 import { date } from '../format.js'
 import { $, client, unwrap } from './client.js'
-import { setupWallet, setupOrders } from './history.js?v=dnsfix1'
-import { setupInvite } from './invite.js?v=cleanup1'
+import { setupWallet, setupOrders } from './history.js?v=compat1'
+import { setupInvite } from './invite.js?v=compat1'
 
 export function setupDashboard(state, { signOut, explain, prepareAvatar, initialView, walletReturn }) {
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -96,7 +96,7 @@ export function setupDashboard(state, { signOut, explain, prepareAvatar, initial
         ctvPanel.textContent = 'Tài khoản này chưa có quyền cộng tác viên.'
         return
       }
-      const { renderCtv } = await import('./ctv.js?v=ctv1')
+      const { renderCtv } = await import('./ctv.js?v=compat1')
       if (live()) renderCtv(ctvPanel, data, live, () => loadCtv(true))
     } catch {
       if (live() && open) ctvPanel.textContent = 'Chưa tải được thông tin. Vui lòng mở lại mục Cộng tác viên.'

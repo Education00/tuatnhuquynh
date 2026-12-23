@@ -1,3 +1,4 @@
+import { readStorage, removeStorage, writeStorage } from '../compat.js'
 import { client } from './client.js'
 import { money } from '../format.js'
 import { paymentPlans } from '../payment/mod-plans.js'
@@ -77,8 +78,8 @@ export function renderCtv(panel, data, live, refresh) {
       status.textContent = 'Đang kiểm tra tài khoản và tạo đơn…'
       const key = ['ctv', data.owner, username.toLowerCase(), plan, price].join(':')
       try {
-        const requestId = sessionStorage.getItem(key) || crypto.randomUUID()
-        sessionStorage.setItem(key, requestId)
+        const requestId = readStorage('session', key) || crypto.randomUUID()
+        writeStorage('session', key, requestId)
         const { data: result, error } = await client.functions.invoke('ctv-order', {
           body: { expectedOwner: data.owner, requestId, plan, handle: username, expectedAmount: price }
         })
@@ -87,7 +88,7 @@ export function renderCtv(panel, data, live, refresh) {
           if (!Object.hasOwn(messages, result?.error)) throw Error('unconfirmed')
           status.textContent = messages[result.error]
         } else {
-          sessionStorage.removeItem(key)
+          removeStorage('session', key)
           location.assign(payment + result.checkoutPath)
           return
         }

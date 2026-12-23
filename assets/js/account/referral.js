@@ -1,3 +1,4 @@
+import { readStorage, removeStorage, withTimeout, writeStorage } from '../compat.js'
 import { client, unwrap } from './client.js'
 
 const deviceKey = 'ha-invite-browser'
@@ -7,16 +8,21 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{1
 const ttl = 24 * 60 * 60 * 1000
 
 export function deviceId() {
-  let id = localStorage.getItem(deviceKey)
+  let id = readStorage('local', deviceKey)
   if (!uuid.test(id || '')) {
     id = crypto.randomUUID()
-    localStorage.setItem(deviceKey, id)
+    writeStorage('local', deviceKey, id)
   }
   return id
 }
 
 function savedVisit() {
-  const saved = JSON.parse(sessionStorage.getItem(visitKey))
+  let saved
+  try {
+    saved = JSON.parse(readStorage('session', visitKey))
+  } catch {
+    return null
+  }
   if (!saved?.ticket) return null
   return { ticket: saved.ticket, expired: Date.now() - saved.at >= ttl }
 }
@@ -30,7 +36,7 @@ function normalizeCode(raw) {
 }
 
 function savedSetupCode() {
-  const raw = sessionStorage.getItem(setupKey)
+  const raw = readStorage('session', setupKey)
   const parsed = normalizeCode(raw)
   return parsed ? parsed.value : null
 }
@@ -38,7 +44,7 @@ function savedSetupCode() {
 export function saveSetupInvite(code) {
   const parsed = normalizeCode(code)
   if (!parsed) return false
-  sessionStorage.setItem(setupKey, parsed.value)
+  writeStorage('session', setupKey, parsed.value)
   return true
 }
 
@@ -47,8 +53,9 @@ export async function checkInviteCode(code) {
   if (!parsed) return 'invalid'
   try {
     const rpc = parsed.short ? 'referral_code_visit' : 'referral_visit'
-    const data = unwrap(await client.rpc(rpc, { p_code: parsed.value })
-      .abortSignal(AbortSignal.timeout(4000)))
+    const data = unwrap(await withTimeout(4000, signal =>
+      client.rpc(rpc, { p_code: parsed.value }).abortSignal(signal)
+    ))
     return data?.ticket ? 'ok' : 'invalid'
   } catch {
     return 'unavailable'
@@ -63,10 +70,11 @@ export async function captureInvite(code) {
     const parsed = normalizeCode(code)
     if (!parsed) return 'invalid'
     const rpc = parsed.short ? 'referral_code_visit' : 'referral_visit'
-    const data = unwrap(await client.rpc(rpc, { p_code: parsed.value })
-      .abortSignal(AbortSignal.timeout(4000)))
+    const data = unwrap(await withTimeout(4000, signal =>
+      client.rpc(rpc, { p_code: parsed.value }).abortSignal(signal)
+    ))
     if (!data?.ticket) return 'invalid'
-    sessionStorage.setItem(visitKey, JSON.stringify({ ticket: data.ticket, at: Date.now() }))
+    writeStorage('session', visitKey, JSON.stringify({ ticket: data.ticket, at: Date.now() }))
     return 'saved'
   } catch {
     return code ? 'unavailable' : undefined
@@ -78,23 +86,27 @@ export async function bindInvite() {
     const visit = savedVisit()
     if (visit) {
       if (visit.expired) {
-        sessionStorage.removeItem(visitKey)
+        removeStorage('session', visitKey)
         return 'expired'
       }
-      const data = unwrap(await client.rpc('referral_bind', {
-        p_ticket: visit.ticket, p_device: deviceId()
-      }).abortSignal(AbortSignal.timeout(3500)))
+      const data = unwrap(await withTimeout(3500, signal =>
+        client.rpc('referral_bind', {
+          p_ticket: visit.ticket, p_device: deviceId()
+        }).abortSignal(signal)
+      ))
       if (!['bound', 'ineligible', 'expired'].includes(data?.status)) return false
-      sessionStorage.removeItem(visitKey)
+      removeStorage('session', visitKey)
       return data.status
     }
     const setupCode = savedSetupCode()
     if (!setupCode) return 'none'
-    const data = unwrap(await client.rpc('referral_bind_setup', {
-      p_code: setupCode, p_device: deviceId()
-    }).abortSignal(AbortSignal.timeout(3500)))
+    const data = unwrap(await withTimeout(3500, signal =>
+      client.rpc('referral_bind_setup', {
+        p_code: setupCode, p_device: deviceId()
+      }).abortSignal(signal)
+    ))
     if (!['bound', 'ineligible', 'expired'].includes(data?.status)) return false
-    sessionStorage.removeItem(setupKey)
+    removeStorage('session', setupKey)
     return data.status
   } catch {
     return false

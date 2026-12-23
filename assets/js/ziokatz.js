@@ -1,5 +1,5 @@
 import { money } from './format.js'
-import { storeSession } from './account/store-session.js'
+import { storeSession } from './account/store-session.js?v=compat1'
 import { validPaymentUrl } from './payment/payment-links.js'
 
 const el = (tag, text = '') => Object.assign(document.createElement(tag), { textContent: text })
@@ -8,7 +8,7 @@ function button(label, action) {
 }
 async function request(body) {
   if (body.action === 'catalog') {
-    const { shopRequest } = await import('./shop-api.js')
+    const { shopRequest } = await import('./shop-api.js?v=compat1')
     const response = await shopRequest('/functions/v1/ziokatz', body)
     if (!response.ok) throw Error('unavailable')
     return response.json()

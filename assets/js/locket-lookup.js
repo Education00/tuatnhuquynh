@@ -1,4 +1,4 @@
-import { shopRequest } from './shop-api.js'
+import { shopRequest } from './shop-api.js?v=compat1'
 import { checkoutSkeleton } from './loading.js'
 
 export let lastLookupProfile = null

@@ -1,4 +1,4 @@
-import { customerStorageKey, isStorefront } from './store-session.js'
+import { customerStorageKey, isStorefront } from './store-session.js?v=compat1'
 
 export const authUrl = 'https://kvhqzctzfaukormgtbov.supabase.co'
 export const publicKey = 'sb_publishable_3vAcVmxLsy0T3rFACzDzUg_zqy71KVe'

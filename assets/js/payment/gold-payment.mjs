@@ -1,6 +1,6 @@
 import { showReceiptActions } from './receipt.js'
 import { money as format } from '../format.js'
-import { goldOrderApi as api } from './gold-order-client.mjs'
+import { goldOrderApi as api } from './gold-order-client.mjs?v=compat1'
 import { validPaymentUrl } from './payment-links.js'
 import { transferRows } from './transfer-details.mjs'
 

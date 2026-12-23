@@ -1,5 +1,5 @@
-import { purchasePlan } from './purchase.js?v=triallogin1'
-import { isStorefront } from './store-session.js'
+import { purchasePlan } from './purchase.js?v=compat1'
+import { isStorefront } from './store-session.js?v=compat1'
 
 const account = 'https://www.huuanh.shop'
 const params = new URLSearchParams(location.search)
@@ -18,7 +18,7 @@ function destination() {
 }
 
 if (isStorefront()) {
-  import('./auth.js?v=dnsfix1')
+  import('./auth.js?v=compat1')
 } else {
   location.replace(destination())
 }

@@ -1,4 +1,4 @@
-import { storeSession, customerStorageKey } from './account/store-session.js'
+import { storeSession, customerStorageKey } from './account/store-session.js?v=compat1'
 
 const one = (selector) => document.querySelector(selector)
 const all = (selector) => [...document.querySelectorAll(selector)]

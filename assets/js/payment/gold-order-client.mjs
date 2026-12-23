@@ -1,4 +1,4 @@
-import { shopRequest } from '../shop-api.js'
+import { shopRequest } from '../shop-api.js?v=compat1'
 
 export async function goldOrderApi(payload) {
   const response = await shopRequest('/functions/v1/create-locket-gold-order', payload)
