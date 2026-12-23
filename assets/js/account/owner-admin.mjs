@@ -357,8 +357,18 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
       )
       return state
     }
-    if (o.wallet_paid_at) return pill('Bằng ví', 'ok')
-    return o.paid_at ? pill('Đã trả', 'ok') : pill('Chưa ghi nhận', 'wait')
+    const base = o.wallet_paid_at ? pill('Bằng ví', 'ok') : o.paid_at ? pill('Đã trả', 'ok') : pill('Chưa ghi nhận', 'wait')
+    const zioLabels = {
+      queued: 'Zio: Chờ kích hoạt',
+      sending: 'Zio: Đang gửi',
+      pending: 'Zio: Đang xử lý',
+      ready: 'Zio: Đã kích hoạt',
+      review: 'Zio: Cần đối soát'
+    }
+    if (!Object.hasOwn(zioLabels, o.zio_state)) return base
+    const state = el('div')
+    state.append(base, el('div', 'ha-admin-muted', zioLabels[o.zio_state]))
+    return state
   }
   function orderTable(rows) {
     const labels = ['Mã đơn', 'Username Locket', 'Gói', 'Trạng thái', 'Tổng tiền', 'Tạo lúc']

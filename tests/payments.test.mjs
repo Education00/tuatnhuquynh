@@ -120,12 +120,15 @@ test('customer-wallet restricts gold_quote to the order owner and guards top-up 
     }
     return q
   }
+  const fulfilled = []
   const db = {
     auth: { getUser: async () => ({ data: { user: { id: owner, email_confirmed_at: '2026-01-01' } }, error: null }) },
     from: chain,
     rpc: (name) => name === 'my_wallet_balance_for_service'
       ? { data: 50000, error: null }
-      : { single: () => ({ data: topupRow, error: null }) }
+      : name === 'pay_gold_from_wallet'
+        ? { data: { state: 'paid', code: 77, amount: 20000 }, error: null }
+        : { single: () => ({ data: topupRow, error: null }) }
   }
   const payos = {
     paymentRequests: {
@@ -134,7 +137,10 @@ test('customer-wallet restricts gold_quote to the order owner and guards top-up 
     }
   }
   vm.runInNewContext(stripTypeScriptTypes(source), {
-    Deno: { serve: fn => { serve = fn } }, Response, checkoutUrl, reconcile: async () => 'pending',
+    Deno: { serve: fn => { serve = fn }, env: { get: (k) => k === 'ZIOKATZ_API_KEY' ? 'zio-key' : undefined } },
+    Response, checkoutUrl, reconcile: async () => 'pending',
+    zio: (k) => ({ key: k }),
+    fulfillGoldByCode: async (_db, api, code) => { fulfilled.push({ key: api.key, code }) },
     clients: () => ({ db, payos })
   })
   const call = (body) => serve(new Request('https://edge.invalid', {
@@ -146,6 +152,8 @@ test('customer-wallet restricts gold_quote to the order owner and guards top-up 
   assert.deepEqual(await (await call({ action: 'gold_quote', token })).json(), { state: 'unavailable' })
   order = { ...order, user_id: owner }
   assert.equal((await (await call({ action: 'gold_quote', token })).json()).state, 'ready')
+  assert.deepEqual(await (await call({ action: 'gold_pay', token })).json(), { state: 'paid', code: 77, amount: 20000 })
+  assert.deepEqual(fulfilled, [{ key: 'zio-key', code: 77 }])
   assert.deepEqual(await (await call({ action: 'create', amount: 50000 })).json(), { url: savedTopup.checkout_url })
   savedTopup = { checkout_url: 'https://pay.payos.vn/web/winner', paid_at: '2026-01-01' }
   assert.equal((await call({ action: 'create', amount: 50000 })).status, 409)

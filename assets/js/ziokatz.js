@@ -111,7 +111,7 @@ export function goldActivation(entry, code) {
       box.replaceChildren(button('Chưa có kết quả. Kiểm tra lại', () => check()))
     }
   }
-  box.append(button('Kích hoạt / xem trạng thái Gold', () => check()))
+  box.append(button('Xem trạng thái Gold', () => check()))
   entry.append(box)
 }
 

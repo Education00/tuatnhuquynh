@@ -1,7 +1,7 @@
 import { readStorage, removeStorage, writeStorage } from '../compat.js'
 import { client, $, authUrl, publicKey, unwrap } from './client.js'
 import { purchasePlan } from './purchase.js?v=compat1'
-import { setupDashboard } from './dashboard.js?v=compat1'
+import { setupDashboard } from './dashboard.js?v=goldauto1'
 import { captureInvite, bindInvite, checkInviteCode, saveSetupInvite } from './referral.js?v=compat1'
 import { openGoldWallet } from './wallet.js'
 

@@ -18,7 +18,7 @@ function destination() {
 }
 
 if (isStorefront()) {
-  import('./auth.js?v=compat1')
+  import('./auth.js?v=goldauto1')
 } else {
   location.replace(destination())
 }

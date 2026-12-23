@@ -2,6 +2,7 @@ import { goldBase } from '../_shared/retail-prices.mjs'
 import { goldAccount, canSupply, provider as zio } from '../ziokatz/provider.mjs'
 import { buyerId, clients } from '../_shared/clients.ts'
 import { reconcile } from '../_shared/reconcile.ts'
+import { fulfillGoldByCode } from '../ziokatz/orders.mjs'
 import { checkout } from './checkout-core.mjs'
 
 const store = 'https://www.huuanh.shop'
@@ -181,6 +182,15 @@ Deno.serve(async (req) => {
       }
     }
     const result = await checkout({ orders, provider, enabled: control.enabled === true })(args)
+    if (result.status === 200) {
+      const code = /^\d+$/.test(String(result.data?.orderCode ?? '')) ? Number(result.data.orderCode) : null
+      const paidNow = (args?.action === 'begin' && result.data?.amount === 0) ||
+        (args?.action === 'confirm_qr' && result.data?.state === 'paid')
+      if (paidNow && code !== null) {
+        const zioKey = Deno.env.get('ZIOKATZ_API_KEY')?.trim()
+        if (zioKey) await fulfillGoldByCode(db, zio(zioKey), code).catch(() => null)
+      }
+    }
     return reply(
       result.data.state === 'choose'
         ? { ...result.data, walletEnabled: control.enabled === true && control.wallet_enabled === true }

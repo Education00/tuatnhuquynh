@@ -165,9 +165,9 @@ function renderGoldPayment() {
       link.href = 'https://zalo.me/0369587039'
       link.target = '_blank'
       link.rel = 'noopener noreferrer'
-      const activate = node('a', 'Kích hoạt trong Đơn hàng', 'gold-primary gold-contact')
+      const activate = node('a', 'Xem trạng thái trong Đơn hàng', 'gold-primary gold-contact')
       activate.href = 'https://www.huuanh.shop/tai-khoan/#orders'
-      panel.append(node('p', 'Mở đơn đã thanh toán trong tài khoản để kiểm tra tài khoản nhận Gold và xác nhận kích hoạt. Nếu cần hỗ trợ, gửi mã đơn qua Zalo.'), activate, link)
+      panel.append(node('p', 'Hệ thống đang tự động kích hoạt Locket Gold cho tài khoản đã liên kết. Bạn có thể theo dõi trạng thái trong mục Đơn hàng hoặc nhắn Zalo nếu cần hỗ trợ.'), activate, link)
       showReceiptActions(panel, o.orderCode, 'https://www.huuanh.shop/')
       return
     }

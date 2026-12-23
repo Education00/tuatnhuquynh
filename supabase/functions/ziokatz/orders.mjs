@@ -34,6 +34,19 @@ export async function startGold(db, api, owner, body) {
   return fulfill(db, api, data)
 }
 
+export async function fulfillGoldByCode(db, api, orderCode) {
+  if (!Number.isSafeInteger(orderCode)) return null
+  const { data, error } = await db
+    .from('zio_orders')
+    .select('*')
+    .eq('kind', 'gold')
+    .eq('order_code', orderCode)
+    .eq('state', 'queued')
+    .maybeSingle()
+  if (error || !data) return null
+  return fulfill(db, api, data)
+}
+
 async function change(db, row, values) {
   const { data, error } = await db
     .from('zio_orders')

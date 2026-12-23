@@ -524,3 +524,51 @@ test('ziokatz Edge Function keeps sessionToken and accountToken out of browser r
   assert.equal(await (await call({ action: 'gold_disconnect' })).json().then(d => d.state), 'unlinked')
   assert.equal((await call({ action: 'gold_login', email: 'khach@gmail.com', password: 'secret', extra: 1 })).status, 400)
 })
+
+test('fulfillGoldByCode activates a queued Gold order once and skips missing or non-queued rows', async () => {
+  const { fulfillGoldByCode } = await import('../supabase/functions/ziokatz/orders.mjs')
+  const orderId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  let row = {
+    id: orderId, kind: 'gold', product: 'gold-1', order_code: 80,
+    amount: 0, gold_list_amount: 10000, state: 'queued', paid_at: '2026-12-23T17:18:00Z'
+  }
+  const buys = []
+  const db = {
+    from(table) {
+      assert.equal(table, 'zio_orders')
+      return {
+        select() { return this },
+        eq(col, val) {
+          if (col === 'state' && row && row.state !== val) this._miss = true
+          return this
+        },
+        update(values) { this._values = values; return this },
+        maybeSingle: async function () {
+          if (this._miss || !row) return { data: null, error: null }
+          if (this._values) row = { ...row, ...this._values }
+          return { data: { ...row }, error: null }
+        }
+      }
+    },
+    rpc: async (name, args) => {
+      assert.equal(name, 'gold_fulfillment_token')
+      assert.deepEqual(args, { p_order: orderId })
+      return { data: 'acc_vault_only', error: null }
+    }
+  }
+  const api = {
+    account: async () => ({ account: { balanceVnd: 50000 } }),
+    goldPackages: async () => ({ enabled: true, packages: [{ months: 1, priceVnd: 10000 }] }),
+    goldBuy: async (token, months, id) => {
+      buys.push({ token, months, id })
+      return { job: { jobId: 'job-80', status: 'pending' } }
+    }
+  }
+  assert.equal(await fulfillGoldByCode(db, api, NaN), null)
+  const done = await fulfillGoldByCode(db, api, 80)
+  assert.equal(done.state, 'pending')
+  assert.equal(done.job_id, 'job-80')
+  assert.deepEqual(buys, [{ token: 'acc_vault_only', months: 1, id: orderId }])
+  assert.equal(await fulfillGoldByCode(db, api, 80), null)
+  assert.equal(buys.length, 1)
+})

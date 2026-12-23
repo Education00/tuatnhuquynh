@@ -1,3 +1,5 @@
+import { fulfillGoldByCode } from '../ziokatz/orders.mjs'
+import { provider as zio } from '../ziokatz/provider.mjs'
 import { reconcile } from '../_shared/reconcile.ts'
 import { checkoutUrl } from '../_shared/payment-state.mjs'
 import { clients } from '../_shared/clients.ts'
@@ -41,6 +43,10 @@ Deno.serve(async (req) => {
           p_owner: user.id
         })
         if (error) return reply({}, 503)
+        if (data?.state === 'paid' && Number.isSafeInteger(data.code)) {
+          const zioKey = Deno.env.get('ZIOKATZ_API_KEY')?.trim()
+          if (zioKey) await fulfillGoldByCode(c.db, zio(zioKey), data.code).catch(() => null)
+        }
         return reply(data)
       }
       const { data: control, error: controlError } = await c.db

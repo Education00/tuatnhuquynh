@@ -1,4 +1,6 @@
 import { fulfillMod } from '../_shared/mod-activation.mjs'
+import { fulfillGoldByCode } from '../ziokatz/orders.mjs'
+import { provider as zio } from '../ziokatz/provider.mjs'
 import { clients } from '../_shared/clients.ts'
 import { paymentTables, reconcile } from '../_shared/reconcile.ts'
 import { verifiedWebhook } from '../_shared/payment-state.mjs'
@@ -36,6 +38,10 @@ Deno.serve(async (req) => {
         await reconcile(c, table, row.order_code)
       }
       if (table === 'locket_orders') await fulfillMod(c.db, row.order_code)
+      if (table === 'gold_qr_orders') {
+        const zioKey = Deno.env.get('ZIOKATZ_API_KEY')?.trim()
+        if (zioKey) await fulfillGoldByCode(c.db, zio(zioKey), row.order_code).catch(() => null)
+      }
       break
     }
     return Response.json({ ok: true })

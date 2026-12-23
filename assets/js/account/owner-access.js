@@ -46,7 +46,7 @@ export async function openOwnerConsole(state, onExit) {
       return data
     }
     if (state.user?.id !== owner || state.stage !== 'profile') return
-    const { launchAdmin } = await import('./owner-admin.mjs?v=invite3')
+    const { launchAdmin } = await import('./owner-admin.mjs?v=goldauto1')
     if (state.user?.id !== owner || state.stage !== 'profile') return
     await launchAdmin({
       invoke,
