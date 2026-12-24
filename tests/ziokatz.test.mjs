@@ -635,3 +635,28 @@ test('Gold already accepted by Zio is read-only after two minutes, without a sec
   assert.equal(goldResult({status:'failed',completedAccounts:1}).state,'review')
   assert.equal(goldResult({status:'refunded',completedAccounts:0}).state,'failed')
 })
+
+test('preset DNS delivery fulfills every duration without checking Zio balance or calling dnsBuy', async () => {
+  const preset = {
+    safariQuickInstall: 'https://dns.ziokatzhub.online/p/fixture-50in1',
+    dohUrl: 'https://dns.ziokatzhub.online/doh/fixture-50in1'
+  }
+  for (const pkg of ['1month', '3month', '6month', '1year']) {
+    const db = storedOrder({
+      id: 'preset-' + pkg, kind: 'dns', product: '50in1', package: pkg,
+      state: 'queued', paid_at: 'today', amount: 20000, payment_method: 'wallet'
+    })
+    db.rpc = async (name, args) => {
+      assert.equal(name, 'zio_preset_delivery')
+      assert.deepEqual(args, { p_kind: 'dns', p_product: '50in1' })
+      return { data: preset, error: null }
+    }
+    const api = {
+      account: async () => assert.fail('must not call Zio account'),
+      dnsBuy: async () => assert.fail('must not call Zio dnsBuy')
+    }
+    const done = await refresh(db, null, api, db.current())
+    assert.equal(done.state, 'ready')
+    assert.deepEqual(done.delivery, preset)
+  }
+})

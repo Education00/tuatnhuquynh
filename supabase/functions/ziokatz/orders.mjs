@@ -108,10 +108,27 @@ export async function existingDnsDelivery(api, row) {
   return delivery({ key }, 'dns')
 }
 
+async function presetDelivery(db, row) {
+  if (row.kind !== 'dns' || typeof db?.rpc !== 'function') return null
+  const { data, error } = await db.rpc('zio_preset_delivery', { p_kind: row.kind, p_product: row.product })
+  if (error || !data) return null
+  try {
+    return delivery(data, 'dns')
+  } catch {
+    return null
+  }
+}
+
 async function fulfill(db, api, row) {
   if (!row.paid_at || row.state !== 'queued') return row
   const gold = row.kind === 'gold'
   if (gold && overdue(row)) return change(db, row, stopped(row, 'timeout'))
+  const preset = await presetDelivery(db, row)
+  if (preset) {
+    const claimed = await change(db, row, { state: 'sending' })
+    if (claimed.state !== 'sending') return claimed
+    return change(db, claimed, { state: 'ready', delivery: preset })
+  }
   try {
     const [profile, cost] = await Promise.all([
       api.account(),
