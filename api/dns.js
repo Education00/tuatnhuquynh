@@ -53,6 +53,11 @@ function setSecurityHeaders(res) {
   res.setHeader('X-Content-Type-Options', 'nosniff')
 }
 
+function sendText(res, status, text) {
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+  return res.status(status).send(text)
+}
+
 module.exports = async (req, res) => {
   setSecurityHeaders(res)
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -60,7 +65,7 @@ module.exports = async (req, res) => {
     return res.status(405).end()
   }
   const target = parseInstallRequest(req.query)
-  if (!target) return res.status(404).type('text/plain; charset=utf-8').send('Liên kết DNS không hợp lệ.')
+  if (!target) return sendText(res, 404, 'Liên kết DNS không hợp lệ.')
   try {
     const ua = typeof req.headers?.['user-agent'] === 'string'
       ? req.headers['user-agent'].slice(0, 300)
@@ -72,26 +77,26 @@ module.exports = async (req, res) => {
       signal: AbortSignal.timeout(10000)
     })
     if (response.status >= 300 && response.status < 400) {
-      return res.status(404).type('text/plain; charset=utf-8').send('Liên kết DNS không còn hiệu lực.')
+      return sendText(res, 404, 'Liên kết DNS không còn hiệu lực.')
     }
     if (response.status === 404 || response.status === 410) {
-      return res.status(404).type('text/plain; charset=utf-8').send('Liên kết DNS không tồn tại hoặc đã hết hạn.')
+      return sendText(res, 404, 'Liên kết DNS không tồn tại hoặc đã hết hạn.')
     }
     if (!response.ok) {
-      return res.status(502).type('text/plain; charset=utf-8').send('Chưa tải được hồ sơ DNS. Vui lòng thử lại sau.')
+      return sendText(res, 502, 'Chưa tải được hồ sơ DNS. Vui lòng thử lại sau.')
     }
     res.setHeader('Content-Type', 'application/x-apple-aspen-config')
     res.setHeader('Content-Disposition', `attachment; filename="${target.filename}"`)
     if (req.method === 'HEAD') return res.status(200).end()
     const raw = Buffer.from(await response.arrayBuffer())
     if (raw.length > 512 * 1024) {
-      return res.status(502).type('text/plain; charset=utf-8').send('Hồ sơ DNS không hợp lệ.')
+      return sendText(res, 502, 'Hồ sơ DNS không hợp lệ.')
     }
     const output = rewriteMobileconfig(raw, target.provider)
     res.setHeader('Content-Length', String(output.length))
     return res.status(200).send(output)
   } catch {
-    return res.status(502).type('text/plain; charset=utf-8').send('Chưa tải được hồ sơ DNS. Vui lòng thử lại sau.')
+    return sendText(res, 502, 'Chưa tải được hồ sơ DNS. Vui lòng thử lại sau.')
   }
 }
 

@@ -149,3 +149,23 @@ test('rewriteMobileconfig changes only PayloadOrganization and leaves DNS server
   const binary = Buffer.from([0x30, 0x82, 0x01, 0x02, 0x06, 0x09])
   assert.deepEqual(dnsProxy.rewriteMobileconfig(binary), binary)
 })
+
+test('dns proxy returns 404 plain text without relying on res.type()', async () => {
+  const headers = {}
+  let statusCode = 0
+  let payload = ''
+  const res = {
+    setHeader(k, v) { headers[k] = v },
+    status(code) {
+      statusCode = code
+      return {
+        send(body) { payload = body },
+        end() {}
+      }
+    }
+  }
+  await dnsProxy({ method: 'GET', query: { path: 'zio/sub/bad.mobileconfig' }, headers: {} }, res)
+  assert.equal(statusCode, 404)
+  assert.equal(headers['Content-Type'], 'text/plain; charset=utf-8')
+  assert.match(payload, /không hợp lệ/i)
+})
