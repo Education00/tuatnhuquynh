@@ -1,4 +1,4 @@
-import { goldActivation, productHistory } from '../ziokatz.js?v=goldauto1'
+import { goldActivation, productHistory } from '../ziokatz.js?v=ziostop1'
 import { dnsLinks } from '../payment/dns-links.js?v=dnsfix1'
 import { paymentPlans } from '../payment/mod-plans.js'
 import { money, date } from '../format.js'
@@ -14,7 +14,7 @@ function activityEntry(row) {
   entry.className = 'wallet-entry'
   if (row.kind === 'refund') {
     entry.append(
-      node('strong', '+' + money(row.amount) + ' · Hoàn tiền Locket Mod'),
+      node('strong', '+' + money(row.amount) + (row.id?.startsWith('g') ? ' · Hoàn tiền Locket Gold' : ' · Hoàn tiền Locket Mod')),
       node('small', '#' + row.order_code + ' · ' + date(row.created_at)),
       node('span', modRefundReason)
     )
@@ -85,7 +85,7 @@ function orderEntry(row) {
     if (!expired(row)) appendDns(entry, row)
     return entry
   }
-  const refunded = row.mod_state === 'refunded'
+  const refunded = row.mod_state === 'refunded' || row.zio_state === 'refunded'
   const status = refunded ? 'Đã hoàn tiền vào ví Ha Account' :
     row.paid_at ? 'Đã thanh toán' : expired(row) ? 'Đã hết hạn' : 'Chờ thanh toán'
   const link = node(
@@ -98,6 +98,11 @@ function orderEntry(row) {
     node('small', '#' + row.order_code + ' · ' + date(row.created_at)),
     node('span', money(row.amount) + ' · ' + status)
   )
+  if (gold && row.zio_state === 'closed') {
+    entry.lastChild.textContent = 'Đã hủy đơn 0đ · Kích hoạt thất bại'
+    entry.append(link)
+    return entry
+  }
   if (refunded) {
     entry.append(node('span', modRefundReason), link)
     return entry

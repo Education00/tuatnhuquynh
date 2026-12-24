@@ -32,7 +32,8 @@ Deno.serve(async (req) => {
     try {
       const c = clients()
       if (!c) return new Response(null, { status: 503 })
-      const { data, error } = await c.db.rpc('zio_due', { job_key })
+      const job = req.headers.get('X-Gold-Only') === '1' ? 'zio_gold_due' : 'zio_due'
+      const { data, error } = await c.db.rpc(job, { job_key })
       if (error) return new Response(null, { status: error.code === '42501' ? 403 : 503 })
       if (!Array.isArray(data)) return new Response(null, { status: 403 })
       const results = await Promise.allSettled(data.map((row: any) => refresh(c.db, c.payos, supplier(), row)))
@@ -224,6 +225,9 @@ Deno.serve(async (req) => {
         .maybeSingle()
       if (q.error) throw q.error
       if (!q.data?.zio_eligible || !(q.data.paid_at || q.data.wallet_paid_at) || !q.data.gold_connection_id)
+        return reply({ state: 'manual' })
+      // Do not resurrect historical payments which predate automatic enqueue.
+      if (Date.now() >= Date.parse(q.data.paid_at || q.data.wallet_paid_at) + 120000)
         return reply({ state: 'manual' })
       const account = await goldAccount(db, owner)
       if (account.state !== 'ready' || account.connectionId !== q.data.gold_connection_id)

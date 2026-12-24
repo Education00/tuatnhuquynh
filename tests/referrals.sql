@@ -119,8 +119,8 @@ begin
     values(connection,third_friend,'original_gold',now()+interval '1 day');
   insert into public.gold_qr_orders(request_id,user_id,plan,amount,list_amount,created_at,wallet_paid_at,gold_connection_id)
     values(gold,third_friend,'gold-1',10000,10000,clock_timestamp(),clock_timestamp(),connection);
-  insert into public.zio_orders(kind,user_id,gold_id,product,title,amount,created_at,paid_at,state,customer_input,gold_list_amount)
-    values('gold',third_friend,gold,'gold-1','test',10000,clock_timestamp(),clock_timestamp(),'queued',connection::text,10000);
+  assert exists(select from public.zio_orders where gold_id=gold and state='queued' and user_id=third_friend),
+    'Gold payment automatically enqueued';
   perform pg_temp.sign_in(owner_id);
   assert public.referral_program(browser_id)->>'progress'='2','payment alone';
   update public.zio_orders set state='ready' where gold_id=gold;

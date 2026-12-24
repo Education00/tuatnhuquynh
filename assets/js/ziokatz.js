@@ -30,8 +30,10 @@ async function request(body) {
 function renderReceipt(box, row) {
   const states = {
     ready: 'Đã hoàn tất',
+    refunded: 'Đã hoàn tiền vào ví Ha Account · Kích hoạt thất bại',
     queued: 'Đã thanh toán · Đang chờ xử lý. Hệ thống sẽ tự tiếp tục, bạn không cần thanh toán lại.',
     pending: 'Đang kích hoạt',
+    waiting: 'Đang xử lý đơn Gold · Thời gian chờ tối đa 2 phút. Bạn không cần thanh toán lại.',
     sending: 'Đang gửi yêu cầu',
     review: 'Cần đối soát. Vui lòng gửi mã đơn cho hỗ trợ qua Zalo, đừng mua lại.',
     closed: 'Đã đóng',
@@ -39,6 +41,9 @@ function renderReceipt(box, row) {
     manual: 'Đơn cũ được hỗ trợ qua Zalo.'
   }
   box.replaceChildren(el('strong', states[row.state] || 'Đang kiểm tra'))
+  if (row.kind === 'gold' && row.state === 'closed') box.replaceChildren(el('strong', 'Đã hủy đơn 0đ · Kích hoạt thất bại'))
+  if (row.kind === 'gold' && row.overdue && ['pending','sending'].includes(row.state))
+    box.replaceChildren(el('strong', 'Đang đối soát. Hệ thống không gửi lại đơn. Vui lòng liên hệ Zalo.'))
   if (row.order_code) box.append(el('p', row.title + ' · #' + row.order_code + ' · ' + money(row.amount)))
   if (row.method) {
     const payment = { wallet: 'Số dư ví', qr: 'Chuyển khoản QR', free: 'Miễn phí' }[row.method]
@@ -50,10 +55,10 @@ function renderReceipt(box, row) {
   const install = row.delivery?.safariQuickInstall
   if (install) box.append(Object.assign(el('a', 'Cài DNS bằng Safari'), { href: install, rel: 'noreferrer' }))
   if (row.delivery?.dohUrl) box.append(el('p', row.delivery.dohUrl))
-  if (['queued', 'pending', 'sending', 'unpaid'].includes(row.state)) {
+  if (['queued', 'waiting', 'pending', 'sending', 'unpaid'].includes(row.state)) {
     const check = button('Kiểm tra lại', () => loadReceipt(box, row.id))
     box.append(check)
-    if (row.state === 'pending')
+    if (row.state === 'pending' || (row.kind === 'gold' && ['queued','waiting','sending'].includes(row.state)))
       setTimeout(() => {
         if (check.isConnected) check.click()
       }, 8000)

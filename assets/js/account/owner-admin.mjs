@@ -336,8 +336,8 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
       control.disabled = !ownerWrite(snapshot)
     }
   }
-  const refunded = (o) => o.mod_state === 'refunded'
-  const paid = (o) => !refunded(o) && Boolean(o.wallet_paid_at || o.paid_at)
+  const refunded = (o) => o.mod_state === 'refunded' || o.zio_state === 'refunded'
+  const paid = (o) => !refunded(o) && o.zio_state !== 'closed' && Boolean(o.wallet_paid_at || o.paid_at)
   const sum = (rows) => rows.reduce((total, o) => total + Number(o.amount), 0)
   function recentOrders() {
     return [...snapshot.orders, ...array(snapshot.modOrders), ...array(snapshot.trials)]
@@ -348,6 +348,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
       if (!o.issued) return pill('Chưa xác nhận', 'wait')
       return Date.parse(o.expires_at) > Date.now() ? pill('Còn hạn', 'ok') : pill('Đã hết hạn')
     }
+    if (o.zio_state === 'closed') return pill('Đã hủy đơn 0đ')
     if (refunded(o)) {
       const state = el('div')
       state.append(
@@ -360,6 +361,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     const base = o.wallet_paid_at ? pill('Bằng ví', 'ok') : o.paid_at ? pill('Đã trả', 'ok') : pill('Chưa ghi nhận', 'wait')
     const zioLabels = {
       queued: 'Zio: Chờ kích hoạt',
+      waiting: 'Zio: Thiếu số dư · Chờ hoàn ví khi đủ 2 phút',
       sending: 'Zio: Đang gửi',
       pending: 'Zio: Đang xử lý',
       ready: 'Zio: Đã kích hoạt',

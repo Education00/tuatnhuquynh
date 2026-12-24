@@ -148,6 +148,70 @@ function renderGoldPayment() {
     (o.amount === 0 || o.amount >= 2000) &&
     o.amount === o.baseAmount - o.discountAmount
   const validSummary = (o) => validPrice(o) && typeof o.orderCode === 'string' && /^\d+$/.test(o.orderCode)
+  // Interpolate the wait display only. Only a server receipt confirms a refund.
+  let waitTick, waitStart = Infinity
+  function renderActivation(o, token) {
+    document.body.classList.add('zio-receipt')
+    if (!panel.querySelector('.gold-progress'))
+      panel.replaceChildren(document.querySelector('#gold-progress-template').content.cloneNode(true))
+    const card = panel.querySelector('.gold-progress')
+    const state = o.activation
+    const refunded = state === 'refunded'
+    const stopped = refunded || state === 'closed'
+    const success = state === 'ready'
+    const waiting = state === 'waiting'
+    const check = state === 'review' || (o.elapsed >= 120 && ['pending','sending'].includes(state))
+    const stage = stopped || success ? 4 : state === 'queued' ? 1 : 2
+    const elapsed = Math.min(120, Math.max(0, Math.floor(o.elapsed || 0)))
+    card.className = 'gold-progress ' + (stage === 4 ? 'end' : 'wait')
+    card.querySelector('h2').textContent = refunded ? 'Đã hoàn ' + format(o.amount) + ' vào ví' :
+      stopped ? 'Đã hủy đơn miễn phí' : success ? 'Đã nâng cấp Gold!' :
+      check ? 'Đang đối soát đơn hàng' : waiting ? 'Đang xử lý đơn Gold' : 'Đang nâng cấp Gold'
+    card.querySelector('.plan-line').textContent = '#' + o.orderCode
+    clearTimeout(waitTick)
+    waitStart = waiting ? Math.min(waitStart, performance.now() - elapsed * 1000) : Infinity
+    function paintProgress() {
+      const seconds = waiting ? Math.min(120, Math.floor((performance.now() - waitStart) / 1000)) : 0
+      const percent = stage === 4 ? 100 : waiting ? Math.min(99, 52 + Math.floor(seconds * 48 / 120)) :
+        state === 'queued' ? 35 : state === 'sending' ? 55 : 80
+      card.querySelector('.progress-info span').textContent = waiting ? 'Đã chờ ' +
+        [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':') : 'Tiến trình nâng cấp'
+      card.querySelector('.progress-info strong').textContent = percent + '%'
+      card.querySelector('.progress-track').setAttribute('aria-valuenow', percent)
+      card.querySelector('.progress-track div').style.width = percent + '%'
+      if (waiting && seconds < 120 && card.isConnected) waitTick = setTimeout(paintProgress, 1000)
+    }
+    paintProgress()
+    card.querySelectorAll('li').forEach((li, i) => {
+      li.className = stopped && i === 2 ? 'failed' : i < stage ? 'done' : i === stage ? 'active' : ''
+      if (stopped && i === 2) li.querySelector('span').textContent = 'Kích hoạt thất bại'
+      if (stopped && i === 3) li.querySelector('span').textContent = refunded ? 'Đã hủy đơn và hoàn ví' : 'Đã hủy đơn'
+    })
+    const note = card.querySelector('.note')
+    note.textContent = refunded ? 'Lý do hoàn tiền: Kích hoạt thất bại. Tiền đã được cộng vào ví Ha Account.' :
+      stopped ? 'Đơn 0đ đã dừng. Ví của bạn không bị trừ tiền.' :
+      success ? 'Mở lại Locket để sử dụng các tính năng Gold.' :
+      check ? 'Chưa xác nhận được kết quả. Hệ thống không gửi lại đơn. Hãy liên hệ Zalo và gửi mã đơn, đừng mua lại.' :
+      ''
+    if (refunded) {
+      const link = card.querySelector('.details')
+      link.href = 'https://huuanh.shop/tai-khoan/?view=wallet'
+      link.textContent = 'Xem số dư ví'
+    }
+    if (!success && !stopped && state !== 'review') {
+      poll = setTimeout(async () => {
+        try {
+          const fresh = await api({ action: 'read', token })
+          if (!validSummary(fresh) || fresh.state !== 'paid' || fresh.orderCode !== o.orderCode ||
+              !fresh.activation || fresh.amount !== o.amount || fresh.plan !== o.plan) throw Error('receipt')
+          renderActivation(fresh, token)
+        } catch {
+          note.textContent = 'Chưa cập nhật được trạng thái. Bạn không cần thanh toán lại.'
+          poll = setTimeout(() => renderActivation(o, token), 5000)
+        }
+      }, check ? 30000 : waiting && elapsed >= 116 ? 1000 : 4000)
+    }
+  }
   function renderOrder(o, token) {
     clearTimeout(poll)
     showSummary(o.plan, o.amount)
@@ -157,6 +221,7 @@ function renderGoldPayment() {
       return
     }
     if (o.state === 'paid') {
+      if (o.activation) return renderActivation(o, token)
       clearTimeout(poll)
       if (o.amount === 0) card('Miễn phí', 'Đã xác nhận đơn 0đ', 'Mã đơn ' + o.orderCode)
       else card(o.method === 'wallet' ? 'Ví của tôi' : 'VietQR', 'Thanh toán thành công', 'Mã đơn ' + o.orderCode)

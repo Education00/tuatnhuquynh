@@ -71,7 +71,7 @@ test('Gold sends only the provider-issued account token and duration with a stab
     assert.throws(() => api.goldBuy(value, 2, 'stable'), /invalid_gold_order/)
   assert.deepEqual(goldResult(await api.goldBuy(accountToken, 2, 'stable')), { job_id: '123', state: 'pending' })
   assert.equal(goldResult({ job: { status: 'completed' } }).state, 'ready')
-  assert.equal(goldResult({ job: { status: 'failed' } }).state, 'review')
+  assert.equal(goldResult({ job: { status: 'failed' } }).state, 'failed')
 })
 test('unpaid Gold or an unrelated plan cannot be activated', async () => {
   for (const data of [null, { plan: 'gold-1', gold_connection_id: connectionId },
@@ -262,7 +262,7 @@ test('paid Gold resolves a server token only after claiming, then polls the same
     assert.equal(db.current().state, 'sending')
     return { data: 'acc_fixture' }
   }
-  let credit = 0,
+  let credit = 10000,
     calls = 0
   const api = {
     account: async () => ({ account: { balanceVnd: credit } }),
@@ -274,13 +274,8 @@ test('paid Gold resolves a server token only after claiming, then polls the same
     },
     goldJob: async () => ({ status: 'completed' })
   }
-  const queued = await startGold(db, api, 'owner', { code: 15, connectionId })
-  assert.equal(queued.state, 'queued')
-  assert.equal(calls, 0)
-  assert.equal(queued.customer_input, connectionId)
-  assert.equal(receipt(queued).customer_input, undefined)
-  credit = 10000
-  const job = await refresh(db, null, api, queued)
+  const job = await startGold(db, api, 'owner', { code: 15, connectionId })
+  assert.equal(receipt(job).customer_input, undefined)
   assert.equal(job.state, 'pending')
   assert.equal(job.customer_input, null)
   assert.equal((await refresh(db, null, api, job)).state, 'ready')
@@ -393,7 +388,7 @@ test('revoked Gold connection never submits or falls back to the client', async 
     goldBuy:async () => { calls++ }
   }
   const response = await refresh(db,null,api,db.current())
-  assert.equal(response.state,'review')
+  assert.equal(response.state,'refunded')
   assert.equal(calls,0)
   assert.equal(response.customer_input,null)
 })
@@ -530,7 +525,7 @@ test('fulfillGoldByCode activates a queued Gold order once and skips missing or 
   const orderId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
   let row = {
     id: orderId, kind: 'gold', product: 'gold-1', order_code: 80,
-    amount: 0, gold_list_amount: 10000, state: 'queued', paid_at: '2026-12-23T17:18:00Z'
+    amount: 0, gold_list_amount: 10000, state: 'queued', paid_at: new Date().toISOString()
   }
   const buys = []
   const db = {
@@ -571,4 +566,57 @@ test('fulfillGoldByCode activates a queued Gold order once and skips missing or 
   assert.deepEqual(buys, [{ token: 'acc_vault_only', months: 1, id: orderId }])
   assert.equal(await fulfillGoldByCode(db, api, 80), null)
   assert.equal(buys.length, 1)
+})
+
+for (const mode of ['no-credit','declined','expired','job-failed','timeout','free']) {
+  test('Gold stops without repurchasing after top-up: '+mode, async () => {
+    const db = storedOrder({ id:'gold-id',kind:'gold',product:'gold-1',amount:mode==='free'?0:9000,
+      gold_list_amount:10000,state:'queued',customer_input:connectionId,
+      paid_at:new Date(Date.now()-(mode==='expired'?121000:0)).toISOString() })
+    db.rpc = async () => ({data:'acc_test'})
+    let credit = ['no-credit','free'].includes(mode)?0:15000
+    let calls = 0
+    const api = {
+      account: async () => ({account:{balanceVnd:credit}}),
+      goldPackages: async () => ({enabled:true,packages:[{months:1,priceVnd:10000}]}),
+      async goldBuy() {
+        calls++
+        if (mode==='timeout') throw Error('no_response')
+        if (mode==='declined') return provider('test', async () => Response.json({
+          success:false,code:'INSUFFICIENT_BALANCE'
+        },{status:402})).goldBuy('acc_test',1,'gold-id')
+        return {jobId:'abc',status:'pending'}
+      },
+      goldJob: async () => ({jobId:'abc',status:'failed',completedAccounts:0})
+    }
+    const check = () => refresh(db,null,api,db.current())
+    await check()
+    credit=200000
+    await check()
+    await check()
+    const final = db.current()
+    const waits = ['no-credit','declined','free'].includes(mode)
+    assert.equal(final.state, waits ? 'waiting' : mode==='timeout' ? 'review' : 'refunded')
+    if (waits) assert.equal(final.gold_stop_reason,undefined)
+    assert.equal(calls,['declined','job-failed','timeout'].includes(mode)?1:0)
+    assert.equal(final.customer_input,null)
+    assert.equal(receipt(final).gold_stop_reason,undefined)
+  })
+}
+
+test('Gold already accepted by Zio is read-only after two minutes, without a second purchase', async () => {
+  const db = storedOrder({ id:'gold-id',kind:'gold',state:'pending',job_id:'id-1',amount:8000,
+    paid_at:new Date(Date.now()-121000).toISOString() })
+  let status='pending', reads=0
+  const api = {
+    goldJob: async id => { assert.equal(id,'id-1'); reads++; return {jobId:id,status} },
+    goldBuy: async () => assert.fail('must not resubmit')
+  }
+  const check = () => refresh(db,null,api,db.current())
+  assert.equal((await check()).state,'pending')
+  status='completed'
+  assert.equal((await check()).state,'ready')
+  assert.equal(reads,2)
+  assert.equal(goldResult({status:'failed',completedAccounts:1}).state,'review')
+  assert.equal(goldResult({status:'refunded',completedAccounts:0}).state,'failed')
 })

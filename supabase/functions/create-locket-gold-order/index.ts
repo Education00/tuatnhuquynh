@@ -191,6 +191,14 @@ Deno.serve(async (req) => {
         if (zioKey) await fulfillGoldByCode(db, zio(zioKey), code).catch(() => null)
       }
     }
+    // Only a token-verified paid receipt can read this projection. Polling
+    // never sends a new purchase, including after a CTV balance top-up.
+    if (result.status === 200 && result.data.state === 'paid') {
+      const { data: progress } = await db.from('zio_orders')
+        .select('state,paid_at').eq('kind', 'gold').eq('order_code', result.data.orderCode).maybeSingle()
+      if (progress) return reply({ ...result.data, activation: progress.state,
+        elapsed: Math.max(0, Math.floor((Date.now() - Date.parse(progress.paid_at)) / 1000)) })
+    }
     return reply(
       result.data.state === 'choose'
         ? { ...result.data, walletEnabled: control.enabled === true && control.wallet_enabled === true }

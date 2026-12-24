@@ -15,6 +15,8 @@ export function provider(key, request = fetch) {
     if (
       body &&
       response.status < 500 &&
+      (path !== '/gold/buy' || (!result?.job && !result?.jobId && !result?.id &&
+        !result?.data?.job && !result?.data?.jobId && !result?.data?.id && !result?.data?.completedAccounts)) &&
       result?.success === false &&
       ['INSUFFICIENT_BALANCE', 'INSUFFICIENT_FUNDS'].includes(result.code)
     )
@@ -199,11 +201,14 @@ export function goldResult(result) {
   const status = String(job.status ?? job.state ?? '').toLowerCase()
   const id = String(job.jobId ?? job.id ?? result.jobId ?? '')
   const job_id = /^[a-zA-Z0-9_-]{1,128}$/.test(id) ? id : null
+  const completed = job.completedAccounts ?? result.completedAccounts
+  const noDelivery = completed == null || completed === 0 || completed === '0' ||
+    (Array.isArray(completed) && completed.length === 0)
   const state = ['success', 'succeeded', 'completed', 'done'].includes(status)
     ? 'ready'
-    : ['failed', 'error', 'refunded', 'cancelled', 'canceled'].includes(status) || !job_id
-      ? 'review'
-      : 'pending'
+    : ['failed', 'refunded', 'cancelled', 'canceled'].includes(status) && noDelivery
+      ? 'failed'
+      : status === 'error' || !job_id ? 'review' : 'pending'
   return { state, job_id }
 }
 

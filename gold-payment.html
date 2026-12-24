@@ -10,8 +10,8 @@
     <link rel="stylesheet" href="/assets/css/checkout.css" />
     <link rel="stylesheet" href="/assets/css/payment.css?v=brand1" />
     <script defer src="/assets/vendor/qrcode.js"></script>
-    <script type="module" src="/assets/js/payment/gold-payment.mjs?v=goldauto1"></script>
-    <link rel="stylesheet" href="/assets/css/gold-payment.css" />
+    <script type="module" src="/assets/js/payment/gold-payment.mjs?v=ziostop1"></script>
+    <link rel="stylesheet" href="/assets/css/gold-payment.css?v=ziostop1" />
   </head>
   <body class="payment-shell">
     <header class="payment-header">
@@ -20,6 +20,70 @@
         <a class="zalo-fab" href="https://zalo.me/0369587039">Hỗ trợ qua Zalo ↗</a>
       </div>
     </header>
+    <template id="gold-progress-template">
+      <div class="gold-progress">
+<div class="sky" aria-hidden="true">
+<div class="rays"></div>
+<svg class="clouds" viewBox="0 0 500 210" preserveAspectRatio="none">
+<defs>
+<linearGradient id="cloud" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff2cd"/></linearGradient>
+<path id="billows" d="M-20 71Q44 51 58 103C90 90 117 113 119 133Q151 125 172 164Q225 159 245 190L245 215H-20Z"/>
+</defs>
+<g fill="#fffce1" opacity=".68"><use href="#billows" transform="translate(0 -13) scale(1.18 1)"/><use href="#billows" transform="translate(500 -25) scale(-1.11 1)"/></g>
+<g fill="url(#cloud)"><use href="#billows" transform="translate(-7 18)"/><use href="#billows" transform="translate(500 11) scale(-1 1)"/></g>
+<path fill="white" d="M0 152Q36 141 62 169Q101 149 131 180Q154 169 191 185C217 192 255 194 278 187Q316 174 336 182Q366 151 402 167Q432 139 463 153Q483 138 500 139V211H0Z"/>
+</svg>
+<svg class="sparkles" viewBox="0 0 500 210">
+<defs><path id="twinkle" d="M0-15C2-4 4-2 12 0 4 2 2 4 0 15-2 4-4 2-12 0-4-2-2-4 0-15Z"/></defs>
+<g fill="#fff"><use href="#twinkle" x="97" y="53"/><use href="#twinkle" x="397" y="106"/><use href="#twinkle" x="336" y="31" transform="rotate(16 336 31)"/>
+<circle cx="68" cy="72" r="3"/><circle cx="171" cy="47" r="3"/><circle cx="411" cy="49" r="3.4"/><circle cx="146" cy="122" r="2.3"/></g>
+<g fill="#ffb019"><use href="#twinkle" transform="translate(149 143) scale(.82)"/><use href="#twinkle" transform="translate(378 52) scale(.6)"/><use href="#twinkle" transform="translate(328 150) scale(.68)"/><circle cx="126" cy="75" r="2.8"/><circle cx="352" cy="123" r="2.8"/></g>
+</svg>
+<div class="hover-shadow"></div>
+<svg class="mascot" viewBox="0 0 300 190">
+<defs>
+<linearGradient id="plumes" x2=".15" y2="1"><stop stop-color="#fff"/><stop offset=".72" stop-color="#fffaf0"/><stop offset="1" stop-color="#ffda85"/></linearGradient>
+<linearGradient id="edge" x2=".3" y2="1"><stop stop-color="#fff18a"/><stop offset=".35" stop-color="#ffc02c"/><stop offset=".8" stop-color="#ff9805"/><stop offset="1" stop-color="#eb8102"/></linearGradient>
+<linearGradient id="face" x1=".09" x2=".82" y2="1"><stop stop-color="#fffbab"/><stop offset=".24" stop-color="#ffe150"/><stop offset=".68" stop-color="#ffcb19"/><stop offset="1" stop-color="#ffaf00"/></linearGradient>
+<linearGradient id="shine" x2=".48" y2="1"><stop stop-color="#fff" stop-opacity=".92"/><stop offset=".55" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="rim" x2=".28" y2="1"><stop stop-color="#fffee1"/><stop offset=".5" stop-color="#fff195"/><stop offset="1" stop-color="#ffc800"/></linearGradient>
+<linearGradient id="inlay" x1=".3" x2=".7" y2="1"><stop stop-color="#fff"/><stop offset=".62" stop-color="#fffdf2"/><stop offset="1" stop-color="#ffe8b1"/></linearGradient>
+<linearGradient id="frame" x2=".4" y2="1"><stop stop-color="#484138"/><stop offset="1" stop-color="#17130f"/></linearGradient>
+<g id="wing" stroke-linejoin="round">
+<path d="M105 88C79 80 62 78 34 58C15 45 15 72 39 89C27 94 42 113 62 114C57 129 88 135 107 126Z" fill="#f0b642"/>
+<path d="M104 86C73 77 62 76 34 55C15 42 15 68 39 85C27 90 42 109 62 110C57 125 88 131 107 122Z" fill="url(#plumes)" stroke="#fff" stroke-width="2"/>
+<path d="M38 84Q48 94 70 96Q54 91 38 84M60 109Q69 114 83 112Q70 111 60 109" fill="#efc577"/>
+</g>
+<path id="heart" d="M150 76C137 58 112 66 112 87C112 103 129 117 145 128Q150 132 155 128C171 117 188 103 188 87C188 66 163 58 150 76Z"/>
+</defs>
+<g class="wing left"><use href="#wing"/></g><g class="wing right"><use href="#wing" transform="translate(300 0) scale(-1 1)"/></g>
+<g class="tile" transform="rotate(-9 150 96)">
+<rect x="86" y="36" width="128" height="128" rx="36" fill="url(#edge)"/>
+<rect x="88" y="31" width="124" height="125" rx="34" fill="url(#face)" stroke="url(#rim)" stroke-width="3"/>
+<path d="M93 92V69Q93 37 125 37H176Q197 37 205 59C160 42 128 90 93 92" fill="url(#shine)" opacity=".69"/>
+<path d="M97 65Q100 44 122 43L147 43" fill="none" stroke="url(#shine)" stroke-width="5" stroke-linecap="round"/>
+<use href="#heart" fill="#eb9000" stroke="#ec940b" stroke-width="9" transform="translate(0 4)" stroke-linejoin="round"/>
+<use href="#heart" fill="url(#inlay)" stroke="url(#frame)" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M119 88Q122 70 138 75" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+</g>
+</svg>
+</div>
+        <div class="inside">
+          <h2></h2>
+          <div class="plan-line"></div>
+          <div class="progress-info"><span>Tiến trình nâng cấp</span><strong></strong></div>
+          <div class="progress-track" role="progressbar" aria-label="Tiến trình nâng cấp" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+          <ol>
+            <li><i></i><span>Xác nhận thanh toán</span></li>
+            <li><i></i><span>Kiểm tra tài khoản</span></li>
+            <li><i></i><span>Kích hoạt Locket Gold</span></li>
+            <li><i></i><span>Hoàn tất nâng cấp</span></li>
+          </ol>
+          <p class="note"></p>
+          <a class="details" href="https://huuanh.shop/tai-khoan/#orders">Xem đơn hàng</a>
+        </div>
+      </div>
+    </template>
     <main id="payment-page">
       <a id="back-to-plans" href="https://huuanh.shop/#pricing">← Chọn gói khác</a>
       <h1>Thanh toán</h1>

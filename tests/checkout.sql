@@ -44,6 +44,7 @@ begin
       raise exception 'wallet charge failed';
     end if;
   end loop;
+  reset role; -- Discount fixtures are created by the test owner.
   insert into public.gold_plan_discounts(plan,percent,enabled) values ('gold-2',10,false);
   insert into public.gold_coupons(code,percent,plan,max_uses,expires_at) values ('TESTGOLD2',10,'gold-2',1,now()+interval '1 day');
 end $$;
@@ -69,7 +70,10 @@ begin
     if sqlerrm<>'order_unavailable' then raise; end if;
   end;
   perform set_config('request.jwt.claim.sub','42282828-2543-4632-8263-896462624222',true);
-  if exists(select from public.my_orders()) or exists(select from public.my_wallet_activity()) then
+  -- The second buyer has exactly one top-up of their own, and no orders or debits.
+  if exists(select from public.my_orders()) or (select count(*) from public.my_wallet_activity())<>1
+     or not exists(select from public.my_wallet_activity() where kind='topup' and amount=50000)
+     or public.my_wallet_balance()<>50000 then
     raise exception 'cross-account access';
   end if;
   begin

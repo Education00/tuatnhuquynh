@@ -136,3 +136,54 @@
     animation: none;
   }
 }
+
+/* Gold activation is a receipt, outside the payment form. */
+body.zio-receipt #order-summary,body.zio-receipt #payment-page>h1,body.zio-receipt #back-to-plans{display:none}
+body.zio-receipt #payment-page .payment-layout{display:block}
+body.zio-receipt #payment-page .gold-checkout{padding:0;border:0;max-width:482px;width:100%;margin:16px auto;overflow:hidden;border-radius:30px}
+.gold-progress{background:white;color:#192f2b;line-height:1.4}
+.gold-progress .sky{position:relative;height:clamp(158px,22vh,205px);isolation:isolate;background:radial-gradient(ellipse at 50% 80%,#fffde5 5%,#fff1b9 45%,#ffdc77 100%);overflow:hidden}
+.gold-progress .sky svg,.gold-progress .rays{position:absolute;width:100%;height:100%;inset:0}
+.gold-progress .rays{background:repeating-conic-gradient(from 8deg at 50% 57%,#fff9ce55 0deg,#fff9ce3d 9deg,transparent 10deg,transparent 23deg);mask-image:linear-gradient(#0004,black 40%,#0003)}
+.gold-progress .sky .mascot{width:auto;inset:0;margin:auto;height:92%;overflow:visible;filter:drop-shadow(0 7px 5px #b2700b21);animation:zio-float 3s ease-in-out infinite}
+.gold-progress .wing{animation:flap 1.6s ease-in-out infinite;transform-origin:98px 102px}
+.gold-progress .wing.right{transform-origin:202px 102px;animation-name:flap-back}
+.gold-progress .sparkles use{animation:glow 2s ease-in-out infinite}
+.gold-progress .sparkles use:nth-child(2){animation-delay:-1.3s}
+.gold-progress .sparkles use:nth-child(3){animation-delay:-.65s}
+.gold-progress .hover-shadow{position:absolute;bottom:8%;left:40%;width:20%;height:5%;border-radius:50%;background:#d38a003d;filter:blur(5px);animation:zio-shadow 3s ease-in-out infinite}
+@keyframes zio-float{0%,100%{transform:translateY(3px) rotate(-1.5deg)}50%{transform:translateY(-5px) rotate(1.5deg)}}
+@keyframes zio-shadow{50%{transform:scale(.72);opacity:.45}}
+@keyframes flap{50%{transform:rotate(11deg)}}
+@keyframes flap-back{50%{transform:rotate(-11deg)}}
+@keyframes glow{50%{opacity:.25}}
+@keyframes turn{to{transform:rotate(360deg)}}
+@keyframes sweep{0%{transform:translateX(-100%)}75%,100%{transform:translateX(108%)}}
+
+.gold-progress .inside{padding:2px clamp(16px,5vw,32px) 24px}
+#checkout-content .gold-progress h2{text-align:center;margin:0;font-size:clamp(23px,6vw,30px);letter-spacing:-.6px;line-height:1.2;color:#192f2b}
+.gold-progress .plan-line{text-align:center;font-size:15px;color:#54685f;margin:7px 0 20px}
+.gold-progress .progress-info{display:flex;justify-content:space-between;align-items:center;color:#54685f;font-size:15px}
+.gold-progress .progress-info strong{font-size:19px;color:#192f2b}
+.gold-progress .progress-track{height:11px;border-radius:30px;background:#f2f1ea;margin:7px 0 15px;overflow:hidden}
+.gold-progress .progress-track div{height:100%;position:relative;background:linear-gradient(90deg,#ffb72d,#ffd44b);overflow:hidden;transition:width .5s;border-radius:inherit}
+.gold-progress.wait .progress-track div:after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 25%,#fff9,transparent 70%);animation:sweep 2.6s ease-in-out infinite}
+.gold-progress ol{list-style:none;margin:0;padding:0}
+#checkout-content .gold-progress li{display:flex;align-items:center;gap:11px;min-height:44px;border:0;position:relative;font-weight:700;color:#7e8984;font-size:16px}
+#checkout-content .gold-progress li:is(.done,.active){color:#223b31}
+.gold-progress li i{display:grid;place-items:center;width:23px;height:23px;box-sizing:border-box;border-radius:50%;border:2px solid #dce4df;flex-shrink:0;font-style:normal}
+.gold-progress li:not(:last-child):after{content:'';position:absolute;top:calc(50% + 14px);left:11px;height:calc(100% - 28px);width:2px;background:#dce5de}
+.gold-progress li.done i,.gold-progress.end .progress-track div{background:#16875b;border:none;color:white}
+.gold-progress li.done i:before{content:'✓';font-size:15px}
+.gold-progress li.active i{border:3px solid #ffedbf;border-top-color:#ffb20b;border-right-color:#ffb20b;animation:turn 1s linear infinite}
+.gold-progress li.active:before{content:'Đang xử lý';order:2;margin-left:auto;white-space:nowrap;background:#fff5d5;color:#86580b;border-radius:20px;font-size:12px;padding:4px 8px}
+.gold-progress li.failed i{color:#b24326;background:#ffebde;border:none}
+.gold-progress li.failed i:before{content:'×'}
+.gold-progress .details{display:block;text-align:center;background:#f4f5ef;border-radius:16px;font-size:16px;font-weight:700;color:#192f2b;text-decoration:none;padding:13px}
+.gold-progress .note{font-size:15px;line-height:1.45;text-align:center;color:#52665c;text-wrap:balance}
+@media(max-width:540px){.gold-progress .sky{height:clamp(126px,20svh,177px)}body.zio-receipt #payment-page{padding:14px}body.zio-receipt #payment-page .gold-checkout{margin:0 auto}}
+@media(max-width:365px){.gold-progress li.active:before{display:none}#checkout-content .gold-progress li{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.gold-progress *,.gold-progress *:after{animation:none!important;transition:none!important}}
+
+.gold-progress .note:empty{display:none}
+.gold-progress .note:empty + .details{margin-top:16px}
