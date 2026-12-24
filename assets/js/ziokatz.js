@@ -1,7 +1,7 @@
 import { money } from './format.js'
 import { storeSession } from './account/store-session.js?v=compat1'
 import { validPaymentUrl } from './payment/payment-links.js'
-import { zioInstallUrl } from './payment/dns-links.js?v=ziodns1'
+import { zioInstallUrl } from './payment/dns-links.js?v=ordersui1'
 
 const el = (tag, text = '') => Object.assign(document.createElement(tag), { textContent: text })
 function button(label, action) {

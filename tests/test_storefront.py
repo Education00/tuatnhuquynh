@@ -136,6 +136,21 @@ def fulfill(r):
                  "paid_at":"2026-12-12T01:11:00Z", "created_at":"2026-12-12T01:11:00Z",
                  "dns_install_url":"https://manhlocket.click.example.invalid/test"},
                 {
+                    "order_code": 50,
+                    "plan": "zio-dns",
+                    "zio_id": "zio-dns-fixture",
+                    "zio_kind": "dns",
+                    "zio_title": "50-in-1 Apps · Gói 1 Tháng",
+                    "zio_state": "ready",
+                    "zio_method": "free",
+                    "zio_discount": 20000,
+                    "amount": 0,
+                    "paid_at": "2026-12-12T03:11:00Z",
+                    "created_at": "2026-12-12T03:11:00Z",
+                    "dns_install_url": "https://dns.ziokatzhub.online/p/12345678-1111-4111-8111-abcdefabcdef",
+                    "dns_guide_url": "https://dns.ziokatzhub.online/doh/secret",
+                },
+                {
                     "order_code": 45,
                     "checkout_token": token,
                     "amount": 9000,
@@ -646,14 +661,24 @@ with sync_playwright() as pw:
         go("tai-khoan/#orders")
         expect(page.locator('[data-view=orders]')).to_be_visible()
         history = page.locator('#orders-history')
-        expect(history.locator('.order-dns')).to_have_count(2)
+        expect(history.get_by_text("Xem đơn ứng dụng và DNS")).to_have_count(0)
+        expect(history.get_by_text("Xem biên nhận")).to_have_count(0)
+        expect(history.locator('.order-dns')).to_have_count(3)
+        dns_entry = history.locator(".wallet-entry").filter(has_text="#50")
+        expect(dns_entry).to_contain_text("50-in-1 Apps")
+        expect(dns_entry).to_contain_text("0\u00a0₫")
+        expect(dns_entry.locator('.order-dns a.dns-install-btn')).to_have_text('Cài DNS nhanh')
+        expect(dns_entry.locator('.order-dns a.dns-install-btn')).to_have_attribute(
+            'href', 'https://huuanh.shop/dns/zio/12345678-1111-4111-8111-abcdefabcdef.mobileconfig'
+        )
+        expect(dns_entry).not_to_contain_text('ziokatzhub')
         refund = history.locator(".wallet-entry").filter(has_text="#49")
         expect(refund).to_contain_text("9.000")
         expect(refund).to_contain_text("Đã hoàn tiền vào ví Ha Account")
         expect(refund).to_contain_text(refund_reason)
         expect(refund).not_to_contain_text("Đã thanh toán")
         expect(refund.locator(".order-dns")).to_have_count(0)
-        expect(refund.get_by_text("Xem biên nhận")).to_have_attribute("href", "https://payment.huuanh.shop/o/" + token)
+        expect(refund.get_by_text("Xem biên nhận")).to_have_count(0)
         assert not gold_activations
         history.locator('.zio-gold button').click()
         expect(history.locator('.zio-gold')).to_contain_text('@fixture')
@@ -666,6 +691,7 @@ with sync_playwright() as pw:
         expect(history.locator('.order-dns input').first).to_have_value('https://huuanh.shop/dns/u/trial/test.mobileconfig')
         paid = history.locator('.wallet-entry').filter(has_text="@tester")
         expect(paid.locator('.order-dns input')).to_have_value(branded_install)
+        expect(paid.locator('.order-dns a.dns-install-btn')).to_have_text('Cài DNS nhanh')
         expect(paid.locator('.order-dns a')).to_have_attribute("href", branded_install)
         page.evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async s=>window.copied=s}})")
         paid.get_by_text('Sao chép', exact=True).click()

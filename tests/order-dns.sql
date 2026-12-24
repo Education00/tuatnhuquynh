@@ -20,8 +20,9 @@ do $$
 declare h jsonb := public.my_order_history();
 begin
  assert not has_function_privilege('anon','public.my_order_history(bigint)','execute');
- assert jsonb_array_length(h->'trials') = 1;
+ assert jsonb_array_length(h->'trials') = 2;
  assert h#>>'{trials,0,dns_install_url}' = 'https://manhlocket.click/active';
+ assert h#>>'{trials,1,dns_install_url}' is null;
  assert h::text not like '%private%' and h::text not like '%trial_token%';
  assert jsonb_array_length(h->'orders') = 2;
  assert h#>>'{orders,0,dns_install_url}' is null;

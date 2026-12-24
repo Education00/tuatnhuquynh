@@ -1,13 +1,25 @@
+const crypto = require('crypto')
 const providerOrigin = 'https://manhlocket.click'
 const zioOrigin = 'https://dns.ziokatzhub.online'
 const shopBrand = 'huuanh.shop'
 const safePath = /^[A-Za-z0-9._/-]{1,256}$/
 const safeToken = /^[A-Za-z0-9._=-]{1,512}$/
+const safeDevice = /^[A-Za-z0-9._-]{1,128}$/
 const zioPathPattern = /^zio\/([A-Za-z0-9._-]{1,256})\.mobileconfig$/i
 const orgPattern = /(<key>\s*PayloadOrganization\s*<\/key>\s*<string>)([^<]*)(<\/string>)/i
 const brandPatterns = {
   manhlocket: { test: /manhlocket\.click/i, replace: /manhlocket\.click/gi },
   zio: { test: /ziokatzhub(?:\.online)?/i, replace: /ziokatzhub(?:\.online)?/gi }
+}
+
+function readCookie(header, name) {
+  if (typeof header !== 'string' || !header) return ''
+  for (const part of header.split(';')) {
+    const eq = part.indexOf('=')
+    if (eq === -1) continue
+    if (part.slice(0, eq).trim() === name) return part.slice(eq + 1).trim()
+  }
+  return ''
 }
 
 function parseInstallRequest(query = {}) {
@@ -20,9 +32,12 @@ function parseInstallRequest(query = {}) {
   if (/^zio\//i.test(rawPath)) {
     const zioMatch = zioPathPattern.exec(rawPath)
     if (!zioMatch || rawToken) return null
+    const rawDevice = Array.isArray(query.device) ? '' : (query.device == null ? '' : String(query.device).trim())
+    if (rawDevice && !safeDevice.test(rawDevice)) return null
     const url = new URL(zioOrigin + '/api/profiles/sub/' + zioMatch[1] + '.mobileconfig')
     if (url.origin !== zioOrigin || url.username || url.password) return null
-    return { url: url.href, filename: 'huuanh-dns.mobileconfig', provider: 'zio' }
+    if (rawDevice) url.searchParams.set('device', rawDevice)
+    return { url: url.href, filename: 'huuanh-dns.mobileconfig', provider: 'zio', hasDevice: Boolean(rawDevice) }
   }
   const url = new URL(providerOrigin + '/' + rawPath)
   if (url.origin !== providerOrigin || url.username || url.password) return null
@@ -66,11 +81,22 @@ module.exports = async (req, res) => {
   }
   const target = parseInstallRequest(req.query)
   if (!target) return sendText(res, 404, 'Liên kết DNS không hợp lệ.')
+  let fetchUrl = target.url
+  if (target.provider === 'zio' && !target.hasDevice && req.method === 'GET') {
+    let deviceId = readCookie(req.headers?.cookie, 'ha_device_id')
+    if (!safeDevice.test(deviceId)) {
+      deviceId = 'ios-' + crypto.randomUUID()
+      res.setHeader('Set-Cookie', `ha_device_id=${deviceId}; Path=/dns/zio; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`)
+    }
+    const u = new URL(fetchUrl)
+    u.searchParams.set('device', deviceId)
+    fetchUrl = u.href
+  }
   try {
     const ua = typeof req.headers?.['user-agent'] === 'string'
       ? req.headers['user-agent'].slice(0, 300)
       : 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1'
-    const response = await fetch(target.url, {
+    const response = await fetch(fetchUrl, {
       method: req.method === 'HEAD' ? 'HEAD' : 'GET',
       headers: { 'User-Agent': ua, Accept: 'application/x-apple-aspen-config,application/octet-stream,*/*' },
       redirect: 'manual',

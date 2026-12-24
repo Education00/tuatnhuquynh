@@ -56,6 +56,14 @@ test('zioInstallUrl rewrites Zio install links to huuanh.shop/dns/zio/<token>.mo
     zioInstallUrl('https://dns.ziokatzhub.online/api/profiles/sub/' + token + '.mobileconfig'),
     'https://huuanh.shop/dns/zio/' + token + '.mobileconfig'
   )
+  assert.equal(
+    zioInstallUrl('https://dns.ziokatzhub.online/api/profiles/sub/' + token + '.mobileconfig?device=ios-abc-123'),
+    'https://huuanh.shop/dns/zio/' + token + '.mobileconfig?device=ios-abc-123'
+  )
+  assert.equal(
+    zioInstallUrl('https://dns.ziokatzhub.online/api/profiles/sub/' + token + '.mobileconfig?device=bad%20value!'),
+    'https://huuanh.shop/dns/zio/' + token + '.mobileconfig'
+  )
   for (const bad of [
     'https://dns.ziokatzhub.online.evil/p/' + token,
     'http://dns.ziokatzhub.online/p/' + token,
@@ -82,7 +90,17 @@ test('parseInstallRequest strictly allows only safe .mobileconfig paths on manhl
     {
       url: 'https://dns.ziokatzhub.online/api/profiles/sub/12345678-1111-4111-8111-abcdefabcdef.mobileconfig',
       filename: 'huuanh-dns.mobileconfig',
-      provider: 'zio'
+      provider: 'zio',
+      hasDevice: false
+    }
+  )
+  assert.deepEqual(
+    dnsProxy.parseInstallRequest({ path: ['zio', 'vip_abc123.mobileconfig'], device: 'ios-1234-abcd' }),
+    {
+      url: 'https://dns.ziokatzhub.online/api/profiles/sub/vip_abc123.mobileconfig?device=ios-1234-abcd',
+      filename: 'huuanh-dns.mobileconfig',
+      provider: 'zio',
+      hasDevice: true
     }
   )
   assert.equal(
@@ -96,6 +114,7 @@ test('parseInstallRequest strictly allows only safe .mobileconfig paths on manhl
     { path: 'u//abc/a.mobileconfig' },
     { path: 'a.mobileconfig', token: 'bad token!' },
     { path: 'zio/abc.mobileconfig', token: 'unexpected' },
+    { path: 'zio/abc.mobileconfig', device: 'bad device!' },
     { path: 'zio/sub/abc.mobileconfig' },
     { path: 'zio/..abc.mobileconfig' }
   ]) {
@@ -168,4 +187,48 @@ test('dns proxy returns 404 plain text without relying on res.type()', async () 
   assert.equal(statusCode, 404)
   assert.equal(headers['Content-Type'], 'text/plain; charset=utf-8')
   assert.match(payload, /không hợp lệ/i)
+})
+
+test('dns proxy assigns and reuses ha_device_id cookie on Zio GET requests without ?device=', async t => {
+  const fetched = []
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    fetched.push(url)
+    return new Response(
+      '<?xml version="1.0"?><plist><dict><key>PayloadOrganization</key><string>ZiokatzHub</string></dict></plist>',
+      { status: 200, headers: { 'Content-Type': 'application/x-apple-aspen-config' } }
+    )
+  })
+  const makeRes = () => {
+    const headers = {}
+    let statusCode = 0
+    let body = null
+    return {
+      headers,
+      get statusCode() { return statusCode },
+      get body() { return body },
+      setHeader(k, v) { headers[k] = v },
+      status(code) {
+        statusCode = code
+        return { send(b) { body = b }, end() {} }
+      }
+    }
+  }
+
+  const r1 = makeRes()
+  await dnsProxy({ method: 'GET', query: { path: 'zio/vip_test.mobileconfig' }, headers: {} }, r1)
+  assert.equal(r1.statusCode, 200)
+  assert.match(r1.headers['Set-Cookie'], /^ha_device_id=ios-[a-f0-9-]+; Path=\/dns\/zio;/)
+  assert.match(fetched[0], /\/api\/profiles\/sub\/vip_test\.mobileconfig\?device=ios-[a-f0-9-]+$/)
+  assert.match(r1.body.toString('utf8'), /<string>huuanh\.shop<\/string>/)
+
+  const r2 = makeRes()
+  await dnsProxy({ method: 'GET', query: { path: 'zio/vip_test.mobileconfig' }, headers: { cookie: 'ha_device_id=ios-existing-9' } }, r2)
+  assert.equal(r2.statusCode, 200)
+  assert.equal(r2.headers['Set-Cookie'], undefined)
+  assert.equal(fetched[1], 'https://dns.ziokatzhub.online/api/profiles/sub/vip_test.mobileconfig?device=ios-existing-9')
+
+  const r3 = makeRes()
+  await dnsProxy({ method: 'GET', query: { path: 'zio/vip_test.mobileconfig', device: 'ios-explicit-1' }, headers: { cookie: 'ha_device_id=ios-existing-9' } }, r3)
+  assert.equal(r3.statusCode, 200)
+  assert.equal(fetched[2], 'https://dns.ziokatzhub.online/api/profiles/sub/vip_test.mobileconfig?device=ios-explicit-1')
 })

@@ -1054,6 +1054,27 @@ body[data-account-stage='loading'] > header {
   grid-column: 1 / -1;
   font-size: 14px;
 }
+.ha-dashboard .order-dns a.dns-install-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--green);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 2px 6px rgba(23, 78, 60, 0.14);
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.ha-dashboard .order-dns a.dns-install-btn:hover {
+  opacity: 0.94;
+}
+.ha-dashboard .order-dns a.dns-install-btn:active {
+  transform: scale(0.985);
+}
 .ha-dashboard .order-dns input {
   min-width: 0;
   height: 44px;

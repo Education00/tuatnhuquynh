@@ -17,6 +17,7 @@ function brandedInstallUrl(url) {
 
 const zioHosts = new Set(['dns.ziokatzhub.online', 'ziokatzhub.online', 'www.ziokatzhub.online'])
 const zioPathPattern = /^\/(?:p\/([A-Za-z0-9._-]{1,256})\/?|api\/profiles\/sub\/([A-Za-z0-9._-]{1,256})\.mobileconfig)$/i
+const safeDevice = /^[A-Za-z0-9._-]{1,128}$/
 
 export function zioInstallUrl(url) {
   if (typeof url !== 'string' || !url) return null
@@ -30,7 +31,9 @@ export function zioInstallUrl(url) {
   const match = zioPathPattern.exec(parsed.pathname)
   const token = match && (match[1] || match[2])
   if (!token || token.includes('..')) return null
-  return shopOrigin + '/dns/zio/' + token + '.mobileconfig'
+  const device = parsed.searchParams.get('device')
+  const suffix = device && safeDevice.test(device) ? '?device=' + encodeURIComponent(device) : ''
+  return shopOrigin + '/dns/zio/' + token + '.mobileconfig' + suffix
 }
 
 export function dnsLinks(links) {

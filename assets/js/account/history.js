@@ -1,5 +1,5 @@
-import { goldActivation, productHistory } from '../ziokatz.js?v=ziodns1'
-import { dnsLinks } from '../payment/dns-links.js?v=dnsfix1'
+import { goldActivation } from '../ziokatz.js?v=ordersui1'
+import { dnsLinks, zioInstallUrl } from '../payment/dns-links.js?v=ordersui1'
 import { paymentPlans } from '../payment/mod-plans.js'
 import { money, date } from '../format.js'
 import { validPaymentUrl } from '../payment/payment-links.js'
@@ -13,8 +13,11 @@ function activityEntry(row) {
   const entry = document.createElement('article')
   entry.className = 'wallet-entry'
   if (row.kind === 'refund') {
+    const target = row.id?.startsWith('g') ? 'Locket Gold'
+      : row.id?.startsWith('x') ? 'ứng dụng và DNS'
+      : 'Locket Mod'
     entry.append(
-      node('strong', '+' + money(row.amount) + (row.id?.startsWith('g') ? ' · Hoàn tiền Locket Gold' : ' · Hoàn tiền Locket Mod')),
+      node('strong', '+' + money(row.amount) + ' · Hoàn tiền ' + target),
       node('small', '#' + row.order_code + ' · ' + date(row.created_at)),
       node('span', modRefundReason)
     )
@@ -40,14 +43,12 @@ function activityEntry(row) {
   return entry
 }
 
-function appendDns(entry, row) {
-  const { install, guide } = dnsLinks(row)
+function appendDns(entry, row, { zio = false } = {}) {
+  const install = zio ? zioInstallUrl(row.dns_install_url) : dnsLinks(row).install
+  const guide = zio ? (!install ? row.dns_guide_url : null) : dnsLinks(row).guide
   if (!install && !guide) return
   const url = install || guide
-  const label = install ? 'Link cài DNS' : 'Link hướng dẫn cài DNS'
-  const open = Object.assign(node('a', label + ' (mở bằng Safari)'), {
-    href: url, rel: 'noopener noreferrer', target: '_blank'
-  })
+  const label = install ? 'Cài DNS nhanh' : zio ? 'Cấu hình DoH' : 'Hướng dẫn cài DNS'
   const field = Object.assign(document.createElement('input'), {
     type: 'url', value: url, readOnly: true, spellcheck: false, autocomplete: 'off'
   })
@@ -69,30 +70,77 @@ function appendDns(entry, row) {
   }
   const group = document.createElement('div')
   group.className = 'order-dns'
-  group.append(open, field, copy, notice)
+  if (install || !zio) {
+    const open = Object.assign(node('a', label), {
+      href: url, rel: 'noopener noreferrer', target: '_blank', className: 'dns-install-btn'
+    })
+    group.append(open)
+  } else {
+    group.append(node('small', label))
+  }
+  group.append(field, copy, notice)
   entry.append(group)
+}
+
+function zioOrderEntry(entry, row) {
+  const stateLabels = {
+    ready: 'Đã hoàn tất',
+    refunded: 'Đã hoàn tiền vào ví Ha Account',
+    queued: 'Đang chờ xử lý',
+    pending: 'Đang kích hoạt',
+    sending: 'Đang gửi yêu cầu',
+    review: 'Cần đối soát',
+    closed: row.zio_method === 'free' ? 'Đã hủy đơn 0đ · Kích hoạt thất bại' : 'Đã đóng',
+    unpaid: expired(row) ? 'Đã hết hạn' : 'Chờ thanh toán'
+  }
+  const methodLabels = { wallet: 'Số dư ví', qr: 'Chuyển khoản QR', free: 'Miễn phí' }
+  const title = row.zio_title || (row.zio_kind === 'shop' ? 'Gian hàng số' : 'Gói DNS')
+  const status = stateLabels[row.zio_state] || 'Đang kiểm tra'
+  const summary = row.zio_state === 'closed' && row.zio_method === 'free'
+    ? status
+    : money(row.amount) + ' · ' + status
+  entry.append(
+    node('strong', title),
+    node('small', '#' + row.order_code + ' · ' + date(row.created_at)),
+    node('span', summary)
+  )
+  if (row.zio_method && methodLabels[row.zio_method]) {
+    entry.append(node('small', methodLabels[row.zio_method] + (row.zio_discount ? ' · Đã giảm ' + money(row.zio_discount) : '')))
+  }
+  if (row.zio_state === 'refunded') {
+    entry.append(node('span', modRefundReason))
+    return entry
+  }
+  if (row.zio_state === 'review') {
+    entry.append(Object.assign(node('a', 'Hỗ trợ qua Zalo'), { href: 'https://zalo.me/0369587039', rel: 'noopener noreferrer', target: '_blank' }))
+    return entry
+  }
+  if (row.zio_kind === 'dns' && row.zio_state === 'ready') {
+    appendDns(entry, row, { zio: true })
+  }
+  if (row.zio_kind === 'shop' && row.zio_state === 'ready') {
+    for (const item of row.shop_items || []) entry.append(node('span', item))
+  }
+  return entry
 }
 
 function orderEntry(row) {
   const entry = document.createElement('article')
   entry.className = 'wallet-entry'
+  if (row.zio_kind) return zioOrderEntry(entry, row)
   const gold = row.plan.startsWith('gold-')
   const plan = gold
     ? 'Locket Gold · ' + row.plan.slice(5) + ' tháng'
     : paymentPlans.get(row.plan)?.[0] ?? 'Locket Mod'
   if (row.plan === 'trial') {
-    entry.append(node('strong', plan), node('small', 'Miễn phí · Hết hạn ' + date(row.expires_at)))
+    const label = expired(row) ? 'Miễn phí · Đã hết hạn ' : 'Miễn phí · Hết hạn '
+    entry.append(node('strong', plan), node('small', label + date(row.expires_at)))
     if (!expired(row)) appendDns(entry, row)
     return entry
   }
   const refunded = row.mod_state === 'refunded' || row.zio_state === 'refunded'
   const status = refunded ? 'Đã hoàn tiền vào ví Ha Account' :
     row.paid_at ? 'Đã thanh toán' : expired(row) ? 'Đã hết hạn' : 'Chờ thanh toán'
-  const link = node(
-    'a',
-    row.paid_at ? 'Xem biên nhận' : expired(row) ? 'Kiểm tra giao dịch' : 'Tiếp tục thanh toán'
-  )
-  link.href = 'https://payment.huuanh.shop/' + (gold ? 'gold-payment.html#' : 'o/') + row.checkout_token
   entry.append(
     node('strong', row.locket_handle ? plan + ' · @' + row.locket_handle : plan),
     node('small', '#' + row.order_code + ' · ' + date(row.created_at)),
@@ -100,17 +148,28 @@ function orderEntry(row) {
   )
   if (gold && row.zio_state === 'closed') {
     entry.lastChild.textContent = 'Đã hủy đơn 0đ · Kích hoạt thất bại'
-    entry.append(link)
     return entry
   }
   if (refunded) {
-    entry.append(node('span', modRefundReason), link)
+    entry.append(node('span', modRefundReason))
     return entry
   }
-  entry.append(link)
-  if (gold && row.paid_at) goldActivation(entry,row.order_code)
+  if (!row.paid_at && row.checkout_token) {
+    const link = node('a', expired(row) ? 'Kiểm tra giao dịch' : 'Tiếp tục thanh toán')
+    link.href = 'https://payment.huuanh.shop/' + (gold ? 'gold-payment.html#' : 'o/') + row.checkout_token
+    entry.append(link)
+  }
+  if (gold && row.paid_at) goldActivation(entry, row.order_code)
   if (!gold && row.paid_at) appendDns(entry, row)
   return entry
+}
+
+function mergeOrders(orders, trials) {
+  const activeTrials = trials.filter((t) => !expired(t))
+  const expiredTrials = trials.filter((t) => expired(t))
+  const combined = [...orders, ...expiredTrials]
+  combined.sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0))
+  return [...activeTrials, ...combined]
 }
 
 function pagedHistory(state, kind, request, render, empty) {
@@ -136,8 +195,8 @@ function pagedHistory(state, kind, request, render, empty) {
       const { items, pinned = [] } = await request(last)
       if (!current()) return
       const rows = items.slice(0, 20)
-      if (!append && kind === 'orders') list.append(productHistory())
-      list.append(...pinned.map(render), ...rows.map(render))
+      const display = kind === 'orders' ? mergeOrders(rows, append ? [] : pinned) : [...pinned, ...rows]
+      list.append(...display.map(render))
       last = rows.at(-1)
       notice.textContent = !append && !rows.length && !pinned.length ? empty : ''
       more.hidden = items.length <= 20
@@ -163,7 +222,7 @@ export function setupOrders(state) {
       return { items: orders, pinned: trials }
     },
     orderEntry,
-    'Bạn chưa có đơn Locket nào.'
+    'Bạn chưa có đơn hàng nào.'
   )
 }
 
