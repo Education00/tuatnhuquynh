@@ -130,13 +130,8 @@ async function fulfill(db, api, row) {
   if (!row.paid_at || row.state !== 'queued') return row
   const gold = row.kind === 'gold'
   if (gold && overdue(row)) return change(db, row, stopped(row, 'timeout'))
-  const preset = await presetDelivery(db, row)
-  if (preset) {
-    const claimed = await change(db, row, { state: 'sending' })
-    if (claimed.state !== 'sending') return claimed
-    return change(db, claimed, { state: 'ready', delivery: preset })
-  }
   let firstMonthOnly = false
+  let insufficient = false
   try {
     if (gold && row.product !== 'gold-1') firstMonthOnly = await goldFirstMonthOnly(db)
     const costProduct = gold && firstMonthOnly ? 'gold-1' : row.product
@@ -151,13 +146,20 @@ async function fulfill(db, api, row) {
       else if (gold) return change(db, row, stopped(row, 'insufficient'))
       else {
         console.warn('zio_queue: insufficient_credit')
-        return change(db, row, stopZio(row, 'insufficient'))
+        insufficient = true
       }
-      return row
+      if (!insufficient) return row
     }
   } catch {
     console.warn('zio_queue: supplier_read_failed')
     return row // Read-only preflight failed. The scheduler can safely check again.
+  }
+  if (insufficient) {
+    const preset = row.kind === 'dns' ? await presetDelivery(db, row) : null
+    if (!preset) return change(db, row, stopZio(row, 'insufficient'))
+    const claimed = await change(db, row, { state: 'sending' })
+    if (claimed.state !== 'sending') return claimed
+    return change(db, claimed, { state: 'ready', delivery: preset })
   }
   if (gold && overdue(row)) return change(db, row, stopped(row, 'timeout'))
   const claimValues = gold ? { state: 'sending', granted_months: firstMonthOnly ? 1 : null } : { state: 'sending' }
@@ -185,9 +187,11 @@ async function fulfill(db, api, row) {
   } catch (error) {
     if (gold && error instanceof InsufficientCredit) values = stopped(claimed, 'insufficient')
     else if (gold && !submitted) values = stopped(claimed, 'unlinked')
-    else if (error instanceof InsufficientCredit) values = stopZio(claimed, 'insufficient')
-    else values = { state: 'review' }
-    if (values.zio_stop_reason === 'insufficient') console.warn('zio_queue: credit_rejected')
+    else if (error instanceof InsufficientCredit) {
+      console.warn('zio_queue: credit_rejected')
+      const preset = row.kind === 'dns' ? await presetDelivery(db, claimed) : null
+      values = preset ? { state: 'ready', delivery: preset } : stopZio(claimed, 'insufficient')
+    } else values = { state: 'review' }
     if (row.kind === 'dns' && values.state === 'review') {
       const recovered = await existingDnsDelivery(api, row).catch(() => null)
       if (recovered) values = { state: 'ready', delivery: recovered }

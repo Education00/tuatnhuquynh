@@ -636,29 +636,86 @@ test('Gold already accepted by Zio is read-only after two minutes, without a sec
   assert.equal(goldResult({status:'refunded',completedAccounts:0}).state,'failed')
 })
 
-test('preset DNS delivery fulfills every duration without checking Zio balance or calling dnsBuy', async () => {
+test('preset DNS delivery runs only when Zio credit is insufficient and calls dnsBuy when funded', async () => {
   const preset = {
     safariQuickInstall: 'https://dns.ziokatzhub.online/p/fixture-50in1',
     dohUrl: 'https://dns.ziokatzhub.online/doh/fixture-50in1'
   }
-  for (const pkg of ['1month', '3month', '6month', '1year']) {
-    const db = storedOrder({
-      id: 'preset-' + pkg, kind: 'dns', product: '50in1', package: pkg,
-      state: 'queued', paid_at: 'today', amount: 20000, payment_method: 'wallet'
-    })
+  const fresh = {
+    safariQuickInstall: 'https://dns.ziokatzhub.online/p/fresh-50in1',
+    dohUrl: 'https://dns.ziokatzhub.online/doh/fresh-50in1'
+  }
+  const makeDb = (row) => {
+    const db = storedOrder(row)
     db.rpc = async (name, args) => {
       assert.equal(name, 'zio_preset_delivery')
-      assert.deepEqual(args, { p_kind: 'dns', p_product: '50in1' })
-      return { data: preset, error: null }
+      assert.deepEqual(args, { p_kind: 'dns', p_product: row.product })
+      return { data: row.product === '50in1' ? preset : null, error: null }
     }
-    const api = {
-      account: async () => assert.fail('must not call Zio account'),
-      dnsBuy: async () => assert.fail('must not call Zio dnsBuy')
+    return db
+  }
+  // 1. Funded balance -> always buy a fresh key via API.
+  const fundedDb = makeDb({
+    id: 'funded-50in1', kind: 'dns', product: '50in1', package: '1month',
+    order_code: 101, state: 'queued', paid_at: 'today', amount: 20000, payment_method: 'wallet'
+  })
+  let buys = 0
+  const fundedApi = {
+    account: async () => ({ account: { balanceVnd: 20000 } }),
+    dnsPackages: async (app) => ({ app, packages: [{ id: '1month', priceVnd: 20000 }] }),
+    dnsBuy: async (product, pkg, name) => {
+      buys++
+      assert.deepEqual([product, pkg, name], ['50in1', '1month', 'HA101'])
+      return fresh
     }
-    const done = await refresh(db, null, api, db.current())
+  }
+  const fundedDone = await refresh(fundedDb, null, fundedApi, fundedDb.current())
+  assert.equal(fundedDone.state, 'ready')
+  assert.deepEqual(fundedDone.delivery, fresh)
+  assert.equal(buys, 1)
+
+  // 2. Insufficient balance on preflight -> fall back to matching preset without calling dnsBuy.
+  for (const pkg of ['1month', '3month', '6month', '1year']) {
+    const lowDb = makeDb({
+      id: 'low-' + pkg, kind: 'dns', product: '50in1', package: pkg,
+      state: 'queued', paid_at: 'today', amount: 20000, payment_method: 'wallet'
+    })
+    const lowApi = {
+      account: async () => ({ account: { balanceVnd: 2000 } }),
+      dnsPackages: async (app) => ({ app, packages: [{ id: pkg, priceVnd: 20000 }] }),
+      dnsBuy: async () => assert.fail('must not call dnsBuy when credit is below cost')
+    }
+    const done = await refresh(lowDb, null, lowApi, lowDb.current())
     assert.equal(done.state, 'ready')
     assert.deepEqual(done.delivery, preset)
   }
+
+  // 3. Explicit INSUFFICIENT_BALANCE rejection after preflight -> fall back to matching preset.
+  const raceDb = makeDb({
+    id: 'race-50in1', kind: 'dns', product: '50in1', package: '1month',
+    order_code: 102, state: 'queued', paid_at: 'today', amount: 20000, payment_method: 'wallet'
+  })
+  const raceApi = provider('private', async (url) => {
+    if (url.endsWith('/me')) return Response.json({ account: { balanceVnd: 20000 } })
+    if (url.includes('/dns/packages')) return Response.json({ app: '50in1', packages: [{ id: '1month', priceVnd: 20000 }] })
+    return Response.json({ success: false, code: 'INSUFFICIENT_BALANCE' }, { status: 400 })
+  })
+  const raceDone = await refresh(raceDb, null, raceApi, raceDb.current())
+  assert.equal(raceDone.state, 'ready')
+  assert.deepEqual(raceDone.delivery, preset)
+
+  // 4. Different product without a preset refunds immediately when credit is low.
+  const allDb = makeDb({
+    id: 'low-all', kind: 'dns', product: 'all', package: '1month',
+    state: 'queued', paid_at: 'today', amount: 25000, payment_method: 'wallet'
+  })
+  const allDone = await refresh(allDb, null, {
+    account: async () => ({ account: { balanceVnd: 2000 } }),
+    dnsPackages: async (app) => ({ app, packages: [{ id: '1month', priceVnd: 25000 }] }),
+    dnsBuy: async () => assert.fail('must not call dnsBuy for underfunded all')
+  }, allDb.current())
+  assert.equal(allDone.state, 'refunded')
+  assert.equal(allDone.zio_stop_reason, 'insufficient')
 })
 
 test('Gold batch-1 mode checks gold-1 cost, records granted_months=1, and activates 1 month', async () => {
