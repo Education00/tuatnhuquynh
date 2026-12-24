@@ -144,7 +144,7 @@ body.zio-receipt #payment-page .gold-checkout{padding:0;border:0;max-width:482px
 .gold-progress{background:white;color:#192f2b;line-height:1.4}
 .gold-progress .sky{position:relative;height:clamp(158px,22vh,205px);isolation:isolate;background:radial-gradient(ellipse at 50% 80%,#fffde5 5%,#fff1b9 45%,#ffdc77 100%);overflow:hidden}
 .gold-progress .sky svg,.gold-progress .rays{position:absolute;width:100%;height:100%;inset:0}
-.gold-progress .rays{background:repeating-conic-gradient(from 8deg at 50% 57%,#fff9ce55 0deg,#fff9ce3d 9deg,transparent 10deg,transparent 23deg);mask-image:linear-gradient(#0004,black 40%,#0003)}
+.gold-progress .rays{background:repeating-conic-gradient(from 8deg at 50% 57%,#fff9ce55 0deg,#fff9ce3d 9deg,transparent 10deg,transparent 23deg);-webkit-mask-image:linear-gradient(#0004,black 40%,#0003);mask-image:linear-gradient(#0004,black 40%,#0003)}
 .gold-progress .sky .mascot{width:auto;inset:0;margin:auto;height:92%;overflow:visible;filter:drop-shadow(0 7px 5px #b2700b21);animation:zio-float 3s ease-in-out infinite}
 .gold-progress .wing{animation:flap 1.6s ease-in-out infinite;transform-origin:98px 102px}
 .gold-progress .wing.right{transform-origin:202px 102px;animation-name:flap-back}
@@ -168,17 +168,23 @@ body.zio-receipt #payment-page .gold-checkout{padding:0;border:0;max-width:482px
 .gold-progress .progress-track{height:11px;border-radius:30px;background:#f2f1ea;margin:7px 0 15px;overflow:hidden}
 .gold-progress .progress-track div{height:100%;position:relative;background:linear-gradient(90deg,#ffb72d,#ffd44b);overflow:hidden;transition:width .5s;border-radius:inherit}
 .gold-progress.wait .progress-track div:after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 25%,#fff9,transparent 70%);animation:sweep 2.6s ease-in-out infinite}
+.gold-progress.stopped .progress-track div{background:linear-gradient(90deg,#e0784e,#b24326)}
+.gold-progress.check .progress-track div{background:linear-gradient(90deg,#e5a93b,#f2c14e)}
 .gold-progress ol{list-style:none;margin:0;padding:0}
 #checkout-content .gold-progress li{display:flex;align-items:center;gap:11px;min-height:44px;border:0;position:relative;font-weight:700;color:#7e8984;font-size:16px}
 #checkout-content .gold-progress li:is(.done,.active){color:#223b31}
+#checkout-content .gold-progress li.failed{color:#b24326}
 .gold-progress li i{display:grid;place-items:center;width:23px;height:23px;box-sizing:border-box;border-radius:50%;border:2px solid #dce4df;flex-shrink:0;font-style:normal}
 .gold-progress li:not(:last-child):after{content:'';position:absolute;top:calc(50% + 14px);left:11px;height:calc(100% - 28px);width:2px;background:#dce5de}
 .gold-progress li.done i,.gold-progress.end .progress-track div{background:#16875b;border:none;color:white}
 .gold-progress li.done i:before{content:'✓';font-size:15px}
 .gold-progress li.active i{border:3px solid #ffedbf;border-top-color:#ffb20b;border-right-color:#ffb20b;animation:turn 1s linear infinite}
 .gold-progress li.active:before{content:'Đang xử lý';order:2;margin-left:auto;white-space:nowrap;background:#fff5d5;color:#86580b;border-radius:20px;font-size:12px;padding:4px 8px}
+.gold-progress.check li.active i{border:none;background:#fff1d6;color:#9a5b00;animation:none}
+.gold-progress.check li.active i:before{content:'!';font-size:14px;font-weight:800;line-height:1}
+.gold-progress.check li.active:before{content:'Cần đối soát';background:#ffefd9;color:#9a5b00}
 .gold-progress li.failed i{color:#b24326;background:#ffebde;border:none}
-.gold-progress li.failed i:before{content:'×'}
+.gold-progress li.failed i:before{content:'×';font-size:16px;font-weight:700;line-height:1}
 .gold-progress .details{display:block;text-align:center;background:#f4f5ef;border-radius:16px;font-size:16px;font-weight:700;color:#192f2b;text-decoration:none;padding:13px}
 .gold-progress .note{font-size:15px;line-height:1.45;text-align:center;color:#52665c;text-wrap:balance}
 @media(max-width:540px){.gold-progress .sky{height:clamp(126px,20svh,177px)}body.zio-receipt #payment-page{padding:14px}body.zio-receipt #payment-page .gold-checkout{margin:0 auto}}

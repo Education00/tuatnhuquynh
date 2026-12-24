@@ -163,19 +163,20 @@ function renderGoldPayment() {
     const check = state === 'review' || (o.elapsed >= 120 && ['pending','sending'].includes(state))
     const stage = stopped || success ? 4 : state === 'queued' ? 1 : 2
     const elapsed = Math.min(120, Math.max(0, Math.floor(o.elapsed || 0)))
-    card.className = 'gold-progress ' + (stage === 4 ? 'end' : 'wait')
+    card.className = 'gold-progress ' + (stopped ? 'stopped' : success ? 'end' : check ? 'check' : 'wait')
     card.querySelector('h2').textContent = refunded ? 'Đã hoàn ' + format(o.amount) + ' vào ví' :
       stopped ? 'Đã hủy đơn miễn phí' : success ? 'Đã nâng cấp Gold!' :
       check ? 'Đang đối soát đơn hàng' : waiting ? 'Đang xử lý đơn Gold' : 'Đang nâng cấp Gold'
-    card.querySelector('.plan-line').textContent = '#' + o.orderCode
+    card.querySelector('.plan-line').textContent = 'Gold ' + o.plan.slice(5) + ' tháng · #' + o.orderCode
     clearTimeout(waitTick)
     waitStart = waiting ? Math.min(waitStart, performance.now() - elapsed * 1000) : Infinity
     function paintProgress() {
       const seconds = waiting ? Math.min(120, Math.floor((performance.now() - waitStart) / 1000)) : 0
-      const percent = stage === 4 ? 100 : waiting ? Math.min(99, 52 + Math.floor(seconds * 48 / 120)) :
+      const percent = stage === 4 ? 100 : waiting ? Math.min(99, 55 + Math.floor(seconds * 44 / 120)) :
         state === 'queued' ? 35 : state === 'sending' ? 55 : 80
       card.querySelector('.progress-info span').textContent = waiting ? 'Đã chờ ' +
-        [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':') : 'Tiến trình nâng cấp'
+        [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':') :
+        stopped || check ? 'Trạng thái đơn' : 'Tiến trình nâng cấp'
       card.querySelector('.progress-info strong').textContent = percent + '%'
       card.querySelector('.progress-track').setAttribute('aria-valuenow', percent)
       card.querySelector('.progress-track div').style.width = percent + '%'
@@ -184,8 +185,8 @@ function renderGoldPayment() {
     paintProgress()
     card.querySelectorAll('li').forEach((li, i) => {
       li.className = stopped && i === 2 ? 'failed' : i < stage ? 'done' : i === stage ? 'active' : ''
-      if (stopped && i === 2) li.querySelector('span').textContent = 'Kích hoạt thất bại'
-      if (stopped && i === 3) li.querySelector('span').textContent = refunded ? 'Đã hủy đơn và hoàn ví' : 'Đã hủy đơn'
+      if (i === 2) li.querySelector('span').textContent = stopped ? 'Kích hoạt thất bại' : 'Kích hoạt Locket Gold'
+      if (i === 3) li.querySelector('span').textContent = refunded ? 'Đã hủy đơn và hoàn ví' : stopped ? 'Đã hủy đơn' : 'Hoàn tất nâng cấp'
     })
     const note = card.querySelector('.note')
     note.textContent = refunded ? 'Lý do hoàn tiền: Kích hoạt thất bại. Tiền đã được cộng vào ví Ha Account.' :
@@ -193,12 +194,15 @@ function renderGoldPayment() {
       success ? 'Mở lại Locket để sử dụng các tính năng Gold.' :
       check ? 'Chưa xác nhận được kết quả. Hệ thống không gửi lại đơn. Hãy liên hệ Zalo và gửi mã đơn, đừng mua lại.' :
       ''
+    const link = card.querySelector('.details')
     if (refunded) {
-      const link = card.querySelector('.details')
       link.href = 'https://huuanh.shop/tai-khoan/?view=wallet'
       link.textContent = 'Xem số dư ví'
+    } else {
+      link.href = 'https://huuanh.shop/tai-khoan/#orders'
+      link.textContent = 'Xem đơn hàng'
     }
-    if (!success && !stopped && state !== 'review') {
+    function schedulePoll(delay) {
       poll = setTimeout(async () => {
         try {
           const fresh = await api({ action: 'read', token })
@@ -207,9 +211,12 @@ function renderGoldPayment() {
           renderActivation(fresh, token)
         } catch {
           note.textContent = 'Chưa cập nhật được trạng thái. Bạn không cần thanh toán lại.'
-          poll = setTimeout(() => renderActivation(o, token), 5000)
+          schedulePoll(5000)
         }
-      }, check ? 30000 : waiting && elapsed >= 116 ? 1000 : 4000)
+      }, delay)
+    }
+    if (!success && !stopped) {
+      schedulePoll(check ? 30000 : waiting && elapsed >= 116 ? 1000 : 4000)
     }
   }
   function renderOrder(o, token) {
