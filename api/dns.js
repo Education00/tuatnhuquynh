@@ -1,8 +1,14 @@
 const providerOrigin = 'https://manhlocket.click'
+const zioOrigin = 'https://dns.ziokatzhub.online'
 const shopBrand = 'huuanh.shop'
 const safePath = /^[A-Za-z0-9._/-]{1,256}$/
 const safeToken = /^[A-Za-z0-9._=-]{1,512}$/
+const zioPathPattern = /^zio\/([A-Za-z0-9._-]{1,256})\.mobileconfig$/i
 const orgPattern = /(<key>\s*PayloadOrganization\s*<\/key>\s*<string>)([^<]*)(<\/string>)/i
+const brandPatterns = {
+  manhlocket: { test: /manhlocket\.click/i, replace: /manhlocket\.click/gi },
+  zio: { test: /ziokatzhub(?:\.online)?/i, replace: /ziokatzhub(?:\.online)?/gi }
+}
 
 function parseInstallRequest(query = {}) {
   const rawPath = Array.isArray(query.path) ? query.path.join('/') : String(query.path ?? '')
@@ -11,6 +17,13 @@ function parseInstallRequest(query = {}) {
   if (/^api\//i.test(rawPath) || !/\.mobileconfig$/i.test(rawPath)) return null
   const rawToken = Array.isArray(query.token) ? '' : (query.token == null ? '' : String(query.token))
   if (rawToken && !safeToken.test(rawToken)) return null
+  if (/^zio\//i.test(rawPath)) {
+    const zioMatch = zioPathPattern.exec(rawPath)
+    if (!zioMatch || rawToken) return null
+    const url = new URL(zioOrigin + '/api/profiles/sub/' + zioMatch[1] + '.mobileconfig')
+    if (url.origin !== zioOrigin || url.username || url.password) return null
+    return { url: url.href, filename: 'huuanh-dns.mobileconfig', provider: 'zio' }
+  }
   const url = new URL(providerOrigin + '/' + rawPath)
   if (url.origin !== providerOrigin || url.username || url.password) return null
   if (rawToken) url.searchParams.set('token', rawToken)
@@ -18,16 +31,17 @@ function parseInstallRequest(query = {}) {
   const filename = !base || /manh/i.test(base) || !/\.mobileconfig$/i.test(base)
     ? 'locketgold.mobileconfig'
     : base
-  return { url: url.href, filename }
+  return { url: url.href, filename, provider: 'manhlocket' }
 }
 
-function rewriteMobileconfig(buffer) {
+function rewriteMobileconfig(buffer, provider = 'manhlocket') {
   const text = buffer.toString('utf8')
   const trimmed = text.trimStart()
   if (!trimmed.startsWith('<?xml') && !trimmed.startsWith('<plist')) return buffer
+  const brand = brandPatterns[provider] || brandPatterns.manhlocket
   const updated = text.replace(orgPattern, (full, open, value, close) => {
-    if (!/manhlocket\.click/i.test(value)) return full
-    return open + value.replace(/manhlocket\.click/gi, shopBrand) + close
+    if (!brand.test.test(value)) return full
+    return open + value.replace(brand.replace, shopBrand) + close
   })
   return Buffer.from(updated, 'utf8')
 }
@@ -73,7 +87,7 @@ module.exports = async (req, res) => {
     if (raw.length > 512 * 1024) {
       return res.status(502).type('text/plain; charset=utf-8').send('Hồ sơ DNS không hợp lệ.')
     }
-    const output = rewriteMobileconfig(raw)
+    const output = rewriteMobileconfig(raw, target.provider)
     res.setHeader('Content-Length', String(output.length))
     return res.status(200).send(output)
   } catch {

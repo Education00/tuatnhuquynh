@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { dnsLinks } from '../assets/js/payment/dns-links.js'
+import { dnsLinks, zioInstallUrl } from '../assets/js/payment/dns-links.js'
 
 const require = createRequire(import.meta.url)
 const dnsProxy = require('../api/dns.js')
@@ -42,14 +42,48 @@ test('dnsLinks rewrites ManhLocket .mobileconfig install URLs to huuanh.shop/dns
   }
 })
 
-test('parseInstallRequest strictly allows only safe .mobileconfig paths on manhlocket.click', () => {
+test('zioInstallUrl rewrites Zio install links to huuanh.shop/dns/zio/<token>.mobileconfig', () => {
+  const token = '12345678-1111-4111-8111-abcdefabcdef'
+  assert.equal(
+    zioInstallUrl('https://dns.ziokatzhub.online/p/' + token),
+    'https://huuanh.shop/dns/zio/' + token + '.mobileconfig'
+  )
+  assert.equal(
+    zioInstallUrl('https://ziokatzhub.online/p/' + token + '/'),
+    'https://huuanh.shop/dns/zio/' + token + '.mobileconfig'
+  )
+  assert.equal(
+    zioInstallUrl('https://dns.ziokatzhub.online/api/profiles/sub/' + token + '.mobileconfig'),
+    'https://huuanh.shop/dns/zio/' + token + '.mobileconfig'
+  )
+  for (const bad of [
+    'https://dns.ziokatzhub.online.evil/p/' + token,
+    'http://dns.ziokatzhub.online/p/' + token,
+    'https://dns.ziokatzhub.online/p/../secret',
+    'https://dns.ziokatzhub.online/doh/' + token,
+    'not a url',
+    null
+  ]) {
+    assert.equal(zioInstallUrl(bad), null)
+  }
+})
+
+test('parseInstallRequest strictly allows only safe .mobileconfig paths on manhlocket.click and Zio profiles', () => {
   assert.deepEqual(
     dnsProxy.parseInstallRequest({ path: ['u', 'abc', 'locketgold.mobileconfig'] }),
-    { url: 'https://manhlocket.click/u/abc/locketgold.mobileconfig', filename: 'locketgold.mobileconfig' }
+    { url: 'https://manhlocket.click/u/abc/locketgold.mobileconfig', filename: 'locketgold.mobileconfig', provider: 'manhlocket' }
   )
   assert.deepEqual(
     dnsProxy.parseInstallRequest({ path: 'gold.mobileconfig', token: 'tok_123-XYZ' }),
-    { url: 'https://manhlocket.click/gold.mobileconfig?token=tok_123-XYZ', filename: 'gold.mobileconfig' }
+    { url: 'https://manhlocket.click/gold.mobileconfig?token=tok_123-XYZ', filename: 'gold.mobileconfig', provider: 'manhlocket' }
+  )
+  assert.deepEqual(
+    dnsProxy.parseInstallRequest({ path: ['zio', '12345678-1111-4111-8111-abcdefabcdef.mobileconfig'] }),
+    {
+      url: 'https://dns.ziokatzhub.online/api/profiles/sub/12345678-1111-4111-8111-abcdefabcdef.mobileconfig',
+      filename: 'huuanh-dns.mobileconfig',
+      provider: 'zio'
+    }
   )
   assert.equal(
     dnsProxy.parseInstallRequest({ path: 'manhlocket-dns.mobileconfig' }).filename,
@@ -60,7 +94,10 @@ test('parseInstallRequest strictly allows only safe .mobileconfig paths on manhl
     { path: 'api/v1/ctv/me.mobileconfig' },
     { path: 'kich-hoat' },
     { path: 'u//abc/a.mobileconfig' },
-    { path: 'a.mobileconfig', token: 'bad token!' }
+    { path: 'a.mobileconfig', token: 'bad token!' },
+    { path: 'zio/abc.mobileconfig', token: 'unexpected' },
+    { path: 'zio/sub/abc.mobileconfig' },
+    { path: 'zio/..abc.mobileconfig' }
   ]) {
     assert.equal(dnsProxy.parseInstallRequest(bad), null)
   }
@@ -92,6 +129,22 @@ test('rewriteMobileconfig changes only PayloadOrganization and leaves DNS server
   assert.match(rewritten, /<key>PayloadOrganization<\/key>\s*<string>huuanh\.shop<\/string>/)
   assert.match(rewritten, /<string>https:\/\/dns\.manhlocket\.click\/dns-query\/abc<\/string>/)
   assert.match(rewritten, /<string>Locket Gold 11in1 \(@fixture\)<\/string>/)
+
+  const zioXml = `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+  <key>PayloadIdentifier</key>
+  <string>com.ziokatzhub.sub.fixture.profile.1</string>
+  <key>PayloadOrganization</key>
+  <string>ZiokatzHub</string>
+  <key>ServerURL</key>
+  <string>https://dns.ziokatzhub.online/doh/fixture/key</string>
+</dict>
+</plist>`
+  const zioRewritten = dnsProxy.rewriteMobileconfig(Buffer.from(zioXml, 'utf8'), 'zio').toString('utf8')
+  assert.match(zioRewritten, /<key>PayloadOrganization<\/key>\s*<string>huuanh\.shop<\/string>/)
+  assert.match(zioRewritten, /<string>com\.ziokatzhub\.sub\.fixture\.profile\.1<\/string>/)
+  assert.match(zioRewritten, /<string>https:\/\/dns\.ziokatzhub\.online\/doh\/fixture\/key<\/string>/)
 
   const binary = Buffer.from([0x30, 0x82, 0x01, 0x02, 0x06, 0x09])
   assert.deepEqual(dnsProxy.rewriteMobileconfig(binary), binary)

@@ -15,6 +15,24 @@ function brandedInstallUrl(url) {
   return shopOrigin + '/dns' + parsed.pathname + parsed.search
 }
 
+const zioHosts = new Set(['dns.ziokatzhub.online', 'ziokatzhub.online', 'www.ziokatzhub.online'])
+const zioPathPattern = /^\/(?:p\/([A-Za-z0-9._-]{1,256})\/?|api\/profiles\/sub\/([A-Za-z0-9._-]{1,256})\.mobileconfig)$/i
+
+export function zioInstallUrl(url) {
+  if (typeof url !== 'string' || !url) return null
+  let parsed
+  try {
+    parsed = new URL(url)
+  } catch {
+    return null
+  }
+  if (parsed.protocol !== 'https:' || !zioHosts.has(parsed.host) || parsed.username || parsed.password) return null
+  const match = zioPathPattern.exec(parsed.pathname)
+  const token = match && (match[1] || match[2])
+  if (!token || token.includes('..')) return null
+  return shopOrigin + '/dns/zio/' + token + '.mobileconfig'
+}
+
 export function dnsLinks(links) {
   const trusted = url => typeof url === 'string' && url.startsWith(providerOrigin + '/') ? url : null
   return { install: brandedInstallUrl(trusted(links?.dns_install_url)), guide: trusted(links?.dns_guide_url) }

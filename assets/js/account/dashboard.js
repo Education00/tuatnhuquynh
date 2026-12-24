@@ -1,6 +1,6 @@
 import { date } from '../format.js'
 import { $, client, unwrap } from './client.js'
-import { setupWallet, setupOrders } from './history.js?v=ziorefund1'
+import { setupWallet, setupOrders } from './history.js?v=ziodns1'
 import { setupInvite } from './invite.js?v=compat1'
 
 export function setupDashboard(state, { signOut, explain, prepareAvatar, initialView, walletReturn }) {

@@ -1,6 +1,7 @@
 import { money } from './format.js'
 import { storeSession } from './account/store-session.js?v=compat1'
 import { validPaymentUrl } from './payment/payment-links.js'
+import { zioInstallUrl } from './payment/dns-links.js?v=ziodns1'
 
 const el = (tag, text = '') => Object.assign(document.createElement(tag), { textContent: text })
 function button(label, action) {
@@ -52,9 +53,9 @@ function renderReceipt(box, row) {
   if (['queued', 'review', 'manual'].includes(row.state))
     box.append(Object.assign(el('a', 'Hỗ trợ qua Zalo'), { href: 'https://zalo.me/0369587039' }))
   for (const item of row.delivery?.items || []) box.append(el('p', item))
-  const install = row.delivery?.safariQuickInstall
+  const install = zioInstallUrl(row.delivery?.safariQuickInstall)
   if (install) box.append(Object.assign(el('a', 'Cài DNS bằng Safari'), { href: install, rel: 'noreferrer' }))
-  if (row.delivery?.dohUrl) box.append(el('p', row.delivery.dohUrl))
+  else if (row.delivery?.dohUrl) box.append(el('p', row.delivery.dohUrl))
   if (['queued', 'waiting', 'pending', 'sending', 'unpaid'].includes(row.state)) {
     const check = button('Kiểm tra lại', () => loadReceipt(box, row.id))
     box.append(check)
