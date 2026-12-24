@@ -1,12 +1,19 @@
-import { accountMod, InsufficientModCredit, issueMod, lookupMod, modKey, modPlans, paidModLinks, recoverMod } from './manhlocket.mjs'
+import { accountMod, effectiveModPlan, InsufficientModCredit, issueMod, lookupMod, modKey, modPlans, paidModLinks, recoverMod } from './manhlocket.mjs'
+
+async function modFirstMonthOnly(db) {
+  if (typeof db?.rpc !== 'function') return false
+  const { data, error } = await db.rpc('fulfillment_batch_flag', { p_provider: 'mod' })
+  if (error) return null
+  return data === true
+}
 
 export async function checkModOrder(plan, handle, key, send = fetch) {
   if (!modPlans.has(plan) || !key) throw Error('mod_unavailable')
   return lookupMod(handle, key, send)
 }
 
-export async function modFunded(plan, key, send = fetch) {
-  const terms = modPlans.get(plan)
+export async function modFunded(plan, key, send = fetch, firstMonthOnly = false) {
+  const terms = modPlans.get(effectiveModPlan(plan, firstMonthOnly))
   if (!terms || !key) throw Error('mod_unavailable')
   const { balance } = await accountMod(key, send)
   if (balance == null) throw Error('mod_unavailable')
@@ -40,7 +47,7 @@ export async function activateMod(order, key, send = fetch) {
   validatePaidMod(order)
   const profile = await lookupMod(order.locket_handle, key, send)
   if (profile.uid !== order.mod_uid) throw Error('target_changed')
-  return issueMod(profile, order.plan, key, send, 'Don #' + order.order_code)
+  return issueMod(profile, order.plan, key, send, 'Don #' + order.order_code, { firstMonthOnly: order.granted_months === 1 })
 }
 
 export async function fulfillMod(db, code, key = modKey(), send = fetch) {
@@ -61,7 +68,14 @@ export async function fulfillMod(db, code, key = modKey(), send = fetch) {
     return result.data === true
   }
 
-  const funded = await modFunded(pending.data.plan, key, send).catch(() => null)
+  const firstMonthOnly = pending.data.plan !== 'month' ? await modFirstMonthOnly(db) : false
+  if (firstMonthOnly === null) {
+    const review = await queued(orders().update({ mod_state: 'review' }))
+    if (review.error) throw review.error
+    return
+  }
+
+  const funded = await modFunded(pending.data.plan, key, send, firstMonthOnly).catch(() => null)
   if (!funded) {
     if (funded === false && await refund()) return
     const review = await queued(orders().update({ mod_state: 'review' }))
@@ -69,8 +83,12 @@ export async function fulfillMod(db, code, key = modKey(), send = fetch) {
     return
   }
 
-  const claim = await queued(orders().update({ mod_state: 'sending', mod_started_at: new Date().toISOString() }))
-    .select('plan,locket_handle,paid_at,mod_uid,amount,retail_list_amount,discount_amount,coupon_code,plan_discount_percent,order_code,mod_state,mod_started_at').maybeSingle()
+  const claim = await queued(orders().update({
+    mod_state: 'sending',
+    mod_started_at: new Date().toISOString(),
+    granted_months: firstMonthOnly ? 1 : null
+  }))
+    .select('plan,locket_handle,paid_at,mod_uid,amount,retail_list_amount,discount_amount,coupon_code,plan_discount_percent,order_code,mod_state,mod_started_at,granted_months').maybeSingle()
   if (claim.error) throw claim.error
   if (!claim.data) return
   let links = null
@@ -91,21 +109,25 @@ export async function fulfillMod(db, code, key = modKey(), send = fetch) {
 
 async function activePaidReceipt(db, profile, accountId) {
   const { data: order, error } = await db.from('locket_orders')
-    .select('user_id,plan,order_code,mod_links')
+    .select('user_id,plan,order_code,mod_links,granted_months')
     .eq('mod_uid', profile.uid).eq('mod_state', 'ready').not('paid_at', 'is', null)
     .order('mod_started_at', { ascending: false, nullsFirst: false })
     .order('order_code', { ascending: false }).limit(1).maybeSingle()
   if (error) throw error
   if (!order || order.user_id !== accountId || !modPlans.has(order.plan)) return null
-  if ((profile.lifetime === true || !profile.expiresAt) && order.plan !== 'lifetime') return null
-  if (order.plan === 'lifetime' && profile.lifetime === false) return null
+  const batchOne = order.granted_months === 1 && order.plan !== 'month'
+  if (!batchOne && (profile.lifetime === true || !profile.expiresAt) && order.plan !== 'lifetime') return null
+  if (!batchOne && order.plan === 'lifetime' && profile.lifetime === false) return null
   const links = {}
   for (const field of ['dns_install_url', 'dns_guide_url']) {
     const url = order.mod_links?.[field]
     if (typeof url === 'string' && url.startsWith('https://manhlocket.click/')) links[field] = url
   }
   if (!links.dns_install_url && !links.dns_guide_url) return null
-  return { links, plan: order.plan, orderCode: order.order_code, expiresAt: profile.expiresAt, accountReceipt: true }
+  return {
+    links, plan: order.plan, orderCode: order.order_code, expiresAt: profile.expiresAt, accountReceipt: true,
+    ...(batchOne ? { grantedMonths: 1 } : {})
+  }
 }
 
 /** @param {string | null} [accountId] Verified by Supabase Auth, never from the request body. */

@@ -10,9 +10,14 @@ export const modRefundNotice = 'Tiền hoàn sẽ được cộng vào ví Ha Ac
 export const modRefundReason = 'Lý do hoàn tiền: Kích hoạt thất bại'
 
 let catalog
+let modBatchOnly = false
+export function modBatchMode() {
+  return modBatchOnly
+}
 export function modCatalog() {
   if (!catalog || performance.now() - catalog.at > 60000) {
-    const prices = orderApi({ action: 'catalog' }).then(({ plans }) => {
+    const prices = orderApi({ action: 'catalog' }).then(({ plans, firstMonthOnly }) => {
+      modBatchOnly = firstMonthOnly === true
       const amounts = new Map()
       for (const { plan, amount, discountAmount, baseAmount } of plans) {
         const base = baseAmount ?? paymentPlans.get(plan)?.[1]
@@ -326,6 +331,9 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       .catch(() => {})
     const description = el('div', 'md-description')
     description.append(el('strong', '', title), document.createTextNode(trial ? ' · 0đ' : ' · ' + money(amount)))
+    if (!trial && plan !== 'month' && modBatchOnly) {
+      description.append(el('div', 'md-hint', 'Đợt 1 kích hoạt 1 tháng ngay. Shop sẽ gia hạn đủ thời hạn theo gói đã mua.'))
+    }
     box.append(identity, button('Không phải bạn? Đổi tài khoản', () => enter(''), 'md-change'), description)
     card.append(box, status)
     if (trial) {
@@ -536,9 +544,11 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
     if (result.orderCode) row('Mã đơn', String(result.orderCode))
     row('Tài khoản', '@' + handle)
     row('Gói dịch vụ', trial ? 'Free 3 Days' : name, 'md-green')
+    const batchOne = !trial && result.grantedMonths === 1 && (restored && paymentPlans.has(result.plan) ? result.plan : plan) !== 'month'
+    if (batchOne) row('Đã kích hoạt', 'Đợt 1 (1 tháng)', 'md-green')
     if (Number.isFinite(Date.parse(result.expiresAt))) row('Hết hạn', day.format(Date.parse(result.expiresAt)))
     else {
-      const period = row('Thời hạn', trial ? '3 ngày' : duration.replace('Thời hạn ', ''))
+      const period = row('Thời hạn', batchOne ? 'Đợt 1: 1 tháng' : trial ? '3 ngày' : duration.replace('Thời hạn ', ''))
       if (trial && !restored) session.read().then(receipt => {
         const end = Date.parse(receipt.expiresAt)
         if (!period.isConnected || !Number.isFinite(end)) return
@@ -547,6 +557,7 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       }).catch(() => {})
     }
     card.append(receipt)
+    if (batchOne) card.append(el('p', 'md-hint', 'Đã cấp đợt 1 (1 tháng). Shop sẽ gia hạn đủ thời hạn theo gói đã mua.'))
     if (install) {
       const quick = el('a', 'md-action md-dark dns-install', 'Cài đặt hồ sơ DNS ngay')
       quick.href = install

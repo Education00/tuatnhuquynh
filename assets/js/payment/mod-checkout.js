@@ -1,5 +1,5 @@
 import { ordersUrl } from './dns-links.js?v=dnsfix1'
-import { openModDialog, modRefundNotice, modRefundReason } from './mod-dialog.js?v=dnscopy1'
+import { openModDialog, modRefundNotice, modRefundReason } from './mod-dialog.js?v=batch1m'
 import { showReceiptActions } from './receipt.js'
 import { money } from '../format.js'
 import { checkoutSkeleton } from '../loading.js'
@@ -165,7 +165,10 @@ export function openCheckout({
     else page(order.method === 'wallet' ? 'Ví Ha Account' : 'VietQR', 'Thanh toán thành công')
     summary('@' + handle, 'Mã đơn ' + order.orderCode, price)
     if (order.activation === 'ready') {
-      panel.append(node('p', 'Đã kích hoạt Locket Mod.'))
+      const batchOne = order.grantedMonths === 1 && plan !== 'month'
+      panel.append(node('p', batchOne
+        ? 'Đã kích hoạt đợt 1 (1 tháng). Shop sẽ gia hạn đủ thời hạn theo gói đã mua.'
+        : 'Đã kích hoạt Locket Mod.'))
       panel.append(button('Xem biên nhận', () => openModDialog(plan, handle, { paid: order })))
       panel.append(Object.assign(node('a', 'Lịch sử đơn hàng'), { href: ordersUrl, rel: 'noreferrer' }))
       openModDialog(plan, handle, { paid: order })

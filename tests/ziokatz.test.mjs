@@ -660,3 +660,49 @@ test('preset DNS delivery fulfills every duration without checking Zio balance o
     assert.deepEqual(done.delivery, preset)
   }
 })
+
+test('Gold batch-1 mode checks gold-1 cost, records granted_months=1, and activates 1 month', async () => {
+  for (const product of ['gold-3', 'gold-12']) {
+    const row = {
+      id: 'batch-' + product, kind: 'gold', product, order_code: 99,
+      amount: product === 'gold-3' ? 35000 : 95000, gold_list_amount: product === 'gold-3' ? 35000 : 95000,
+      state: 'queued', paid_at: new Date().toISOString(), customer_input: connectionId
+    }
+    const db = storedOrder(row)
+    db.rpc = async (name, args) => {
+      if (name === 'fulfillment_batch_flag') {
+        assert.deepEqual(args, { p_provider: 'gold' })
+        return { data: true, error: null }
+      }
+      assert.equal(name, 'gold_fulfillment_token')
+      assert.equal(db.current().state, 'sending')
+      assert.equal(db.current().granted_months, 1)
+      return { data: 'acc_vault_only', error: null }
+    }
+    const buys = []
+    const api = {
+      account: async () => ({ account: { balanceVnd: 10000 } }),
+      goldPackages: async () => ({ enabled: true, packages: [{ months: 1, priceVnd: 10000 }, { months: 3, priceVnd: 30000 }, { months: 12, priceVnd: 90000 }] }),
+      goldBuy: async (token, months, id) => {
+        buys.push({ token, months, id })
+        return { job: { jobId: 'job-batch', status: 'pending' } }
+      }
+    }
+    const done = await refresh(db, null, api, db.current())
+    assert.equal(done.state, 'pending')
+    assert.equal(done.granted_months, 1)
+    assert.deepEqual(buys, [{ token: 'acc_vault_only', months: 1, id: 'batch-' + product }])
+  }
+  const failRow = {
+    id: 'batch-err', kind: 'gold', product: 'gold-6', order_code: 100,
+    amount: 55000, gold_list_amount: 55000, state: 'queued', paid_at: new Date().toISOString()
+  }
+  const failDb = storedOrder(failRow)
+  failDb.rpc = async (name) => name === 'fulfillment_batch_flag' ? { data: null, error: Error('db_down') } : { data: null }
+  const failApi = {
+    account: async () => ({ account: { balanceVnd: 100000 } }),
+    goldPackages: async () => ({ enabled: true, packages: [{ months: 1, priceVnd: 10000 }] }),
+    goldBuy: async () => assert.fail('must not call goldBuy when batch flag fails')
+  }
+  assert.equal((await refresh(failDb, null, failApi, failDb.current())).state, 'queued')
+})

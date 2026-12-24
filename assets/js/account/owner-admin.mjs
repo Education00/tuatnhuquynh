@@ -367,9 +367,19 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
       ready: 'Zio: Đã kích hoạt',
       review: 'Zio: Cần đối soát'
     }
-    if (!Object.hasOwn(zioLabels, o.zio_state)) return base
+    if (!Object.hasOwn(zioLabels, o.zio_state)) {
+      if (o.granted_months === 1 && !o.renewal_done && !['gold-1', 'month'].includes(o.plan)) {
+        const state = el('div')
+        state.append(base, pill('Cần gia hạn · mới cấp 1T', 'wait'))
+        return state
+      }
+      return base
+    }
     const state = el('div')
     state.append(base, el('div', 'ha-admin-muted', zioLabels[o.zio_state]))
+    if (o.granted_months === 1 && !o.renewal_done && !['gold-1', 'month'].includes(o.plan)) {
+      state.append(pill('Cần gia hạn · mới cấp 1T', 'wait'))
+    }
     return state
   }
   function orderTable(rows) {

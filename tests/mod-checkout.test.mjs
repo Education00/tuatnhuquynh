@@ -26,6 +26,10 @@ function checkout(plan, promo = null, { wallet = false, planDiscount = 0, price 
   const state = { balance: 0, checks: 0, qrs: 0, debits: 0, refunds: [], activations: 0, row: undefined }
   let handle
   const db = { rpc(name, data) {
+    if (name === 'fulfillment_batch_flag') {
+      assert.deepEqual(data, { p_provider: 'mod' })
+      return { data: false, error: null }
+    }
     if (name === 'refund_unfunded_mod') {
       assert.deepEqual(data, { p_code: 42 })
       assert.equal(state.row.mod_state, 'queued')

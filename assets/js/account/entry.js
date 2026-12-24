@@ -18,7 +18,7 @@ function destination() {
 }
 
 if (isStorefront()) {
-  import('./auth.js?v=ordersui1')
+  import('./auth.js?v=batch1m')
 } else {
   location.replace(destination())
 }

@@ -28,12 +28,15 @@ Deno.serve(async (req) => {
   if (action === 'catalog') {
     const db = shopDatabase()
     try {
-      const plans = await Promise.all([...modPlans.keys()].map(async plan => {
-        const { data, error } = await db.rpc('mod_price_quote', { p_plan: plan, p_coupon: null, p_owner: null })
-        if (error || !data || data.error) throw Error('price_unavailable')
-        return { plan, baseAmount: data.baseAmount ?? data.amount + data.discountAmount, amount: data.amount, discountAmount: data.discountAmount }
-      }))
-      return reply({ plans })
+      const [plans, batch] = await Promise.all([
+        Promise.all([...modPlans.keys()].map(async plan => {
+          const { data, error } = await db.rpc('mod_price_quote', { p_plan: plan, p_coupon: null, p_owner: null })
+          if (error || !data || data.error) throw Error('price_unavailable')
+          return { plan, baseAmount: data.baseAmount ?? data.amount + data.discountAmount, amount: data.amount, discountAmount: data.discountAmount }
+        })),
+        db.rpc('fulfillment_batch_flag', { p_provider: 'mod' })
+      ])
+      return reply({ plans, firstMonthOnly: !batch.error && batch.data === true })
     } catch {
       return reply({ error: 'price_unavailable' }, 503)
     }
@@ -125,6 +128,7 @@ Deno.serve(async (req) => {
       return reply({
         ...paid,
         activation: stalled ? 'review' : o.mod_state,
+        ...(o.granted_months ? { grantedMonths: o.granted_months } : {}),
         links: o.mod_state === 'ready' ? o.mod_links : undefined
       })
     }

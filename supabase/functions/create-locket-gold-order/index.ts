@@ -62,12 +62,15 @@ Deno.serve(async (req) => {
       if (account.state !== 'ready' || args.connectionId !== account.connectionId)
         return reply({ error: 'account_changed' }, 409)
     }
-    if (args?.action === 'availability')
+    if (args?.action === 'availability') {
+      const batch = await db.rpc('fulfillment_batch_flag', { p_provider: 'gold' })
       return reply({
         enabled: control.enabled === true,
         walletEnabled: control.enabled === true && control.wallet_enabled === true,
-        discountsEnabled: control.discounts_enabled === true
+        discountsEnabled: control.discounts_enabled === true,
+        firstMonthOnly: !batch.error && batch.data === true
       })
+    }
     const table = () => db.from('gold_qr_orders')
     const find = async (token: string) => {
       const { data, error } = await table().select(columns).eq('checkout_token', token).maybeSingle()
@@ -80,10 +83,12 @@ Deno.serve(async (req) => {
         if (quote.error) throw Error('quote_unavailable')
         if (quote.data?.error) return {error:quote.data.error}
         if (quote.data.amount !== expectedAmount) return {error:'price_changed'}
+        const batch = plan !== 'gold-1' ? await db.rpc('fulfillment_batch_flag', { p_provider: 'gold' }) : { data: false, error: null }
+        const batchGold = !batch.error && batch.data === true
         const api = zio(Deno.env.get('ZIOKATZ_API_KEY'))
         const retail = zio(Deno.env.get('ZIOKATZ_RETAIL_API_KEY'))
         const [available, prices, me] = await Promise.all([
-          canSupply(api,{kind:'gold', product:plan, amount:quote.data.baseAmount}),
+          canSupply(api,{kind:'gold', product: batchGold ? 'gold-1' : plan, amount:quote.data.baseAmount}),
           retail.goldPackages(), retail.account()
         ])
         if (!available || me.account?.pricingTier !== 'member' || !prices.enabled ||
@@ -195,16 +200,20 @@ Deno.serve(async (req) => {
     // never sends a new purchase, including after a CTV balance top-up.
     if (result.status === 200 && result.data.state === 'paid') {
       const { data: progress } = await db.from('zio_orders')
-        .select('state,paid_at').eq('kind', 'gold').eq('order_code', result.data.orderCode).maybeSingle()
+        .select('state,paid_at,granted_months').eq('kind', 'gold').eq('order_code', result.data.orderCode).maybeSingle()
       if (progress) return reply({ ...result.data, activation: progress.state,
+        ...(progress.granted_months ? { grantedMonths: progress.granted_months } : {}),
         elapsed: Math.max(0, Math.floor((Date.now() - Date.parse(progress.paid_at)) / 1000)) })
     }
-    return reply(
-      result.data.state === 'choose'
-        ? { ...result.data, walletEnabled: control.enabled === true && control.wallet_enabled === true }
-        : result.data,
-      result.status
-    )
+    if (result.data.state === 'choose') {
+      const batch = await db.rpc('fulfillment_batch_flag', { p_provider: 'gold' })
+      return reply({
+        ...result.data,
+        walletEnabled: control.enabled === true && control.wallet_enabled === true,
+        firstMonthOnly: !batch.error && batch.data === true
+      }, result.status)
+    }
+    return reply(result.data, result.status)
   } catch (e) {
     if (e instanceof Error && e.message === 'session_expired') return reply({ error: 'session_expired' }, 401)
     return reply({ error: 'payment_unavailable' }, 503)

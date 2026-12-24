@@ -119,6 +119,13 @@ async function presetDelivery(db, row) {
   }
 }
 
+async function goldFirstMonthOnly(db) {
+  if (typeof db?.rpc !== 'function') return false
+  const { data, error } = await db.rpc('fulfillment_batch_flag', { p_provider: 'gold' })
+  if (error) throw Error('batch_config_unavailable')
+  return data === true
+}
+
 async function fulfill(db, api, row) {
   if (!row.paid_at || row.state !== 'queued') return row
   const gold = row.kind === 'gold'
@@ -129,10 +136,13 @@ async function fulfill(db, api, row) {
     if (claimed.state !== 'sending') return claimed
     return change(db, claimed, { state: 'ready', delivery: preset })
   }
+  let firstMonthOnly = false
   try {
+    if (gold && row.product !== 'gold-1') firstMonthOnly = await goldFirstMonthOnly(db)
+    const costProduct = gold && firstMonthOnly ? 'gold-1' : row.product
     const [profile, cost] = await Promise.all([
       api.account(),
-      supplierCost(api, { ...row, amount: row.gold_list_amount ?? row.list_amount ?? row.amount })
+      supplierCost(api, { ...row, product: costProduct, amount: row.gold_list_amount ?? row.list_amount ?? row.amount })
     ])
     const credit = profile.account?.balanceVnd
     if (cost == null || !Number.isSafeInteger(credit) || credit < cost) {
@@ -150,7 +160,8 @@ async function fulfill(db, api, row) {
     return row // Read-only preflight failed. The scheduler can safely check again.
   }
   if (gold && overdue(row)) return change(db, row, stopped(row, 'timeout'))
-  const claimed = await change(db, row, { state: 'sending' })
+  const claimValues = gold ? { state: 'sending', granted_months: firstMonthOnly ? 1 : null } : { state: 'sending' }
+  const claimed = await change(db, row, claimValues)
   if (claimed.state !== 'sending') return claimed
   let values
   let submitted = false
@@ -161,7 +172,8 @@ async function fulfill(db, api, row) {
         throw Error('connection_unavailable')
       if (overdue(claimed)) return change(db, claimed, stopped(claimed, 'timeout'))
       submitted = true
-      const result = await api.goldBuy(accountToken, Number(claimed.product.slice(5)), claimed.id)
+      const issueMonths = firstMonthOnly ? 1 : Number(claimed.product.slice(5))
+      const result = await api.goldBuy(accountToken, issueMonths, claimed.id)
       values = goldOutcome(claimed, goldResult(result))
     } else {
       const result =

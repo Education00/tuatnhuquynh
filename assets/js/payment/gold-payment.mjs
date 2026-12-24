@@ -83,13 +83,17 @@ function renderGoldPayment() {
     panel.append(methods)
     return radios
   }
-  function chooseMethod(plan, amount, token, orderCode, walletEnabled) {
+  function chooseMethod(plan, amount, token, orderCode, walletEnabled, firstMonthOnly = false) {
     showSummary(plan, amount)
+    const batchOne = firstMonthOnly && plan !== 'gold-1'
     card(
       'Locket Gold',
       amount === 0 ? 'Xác nhận đơn miễn phí' : 'Chọn cách thanh toán',
       'Mã đơn ' + orderCode + ' · ' + format(amount)
     )
+    if (batchOne) {
+      panel.append(node('p', 'Đợt 1 kích hoạt 1 tháng ngay sau khi thanh toán. Shop sẽ gia hạn đủ ' + plan.slice(5) + ' tháng theo gói đã mua.'))
+    }
     const methods = amount === 0 ? null : showPaymentMethods(walletEnabled)
     const error = node('p', '', 'gold-order-error')
     error.hidden = true
@@ -167,7 +171,8 @@ function renderGoldPayment() {
     card.querySelector('h2').textContent = refunded ? 'Đã hoàn ' + format(o.amount) + ' vào ví' :
       stopped ? 'Đã hủy đơn miễn phí' : success ? 'Đã nâng cấp Gold!' :
       check ? 'Đang đối soát đơn hàng' : waiting ? 'Đang xử lý đơn Gold' : 'Đang nâng cấp Gold'
-    card.querySelector('.plan-line').textContent = 'Gold ' + o.plan.slice(5) + ' tháng · #' + o.orderCode
+    const batchOne = o.grantedMonths === 1 && o.plan !== 'gold-1'
+    card.querySelector('.plan-line').textContent = 'Gold ' + o.plan.slice(5) + ' tháng · #' + o.orderCode + (batchOne ? ' · Đợt 1 (1 tháng)' : '')
     clearTimeout(waitTick)
     waitStart = waiting ? Math.min(waitStart, performance.now() - elapsed * 1000) : Infinity
     function paintProgress() {
@@ -191,8 +196,11 @@ function renderGoldPayment() {
     const note = card.querySelector('.note')
     note.textContent = refunded ? 'Lý do hoàn tiền: Kích hoạt thất bại. Tiền đã được cộng vào ví Ha Account.' :
       stopped ? 'Đơn 0đ đã dừng. Ví của bạn không bị trừ tiền.' :
-      success ? 'Mở lại Locket để sử dụng các tính năng Gold.' :
+      success ? (batchOne
+        ? 'Đã kích hoạt đợt 1 (1 tháng). Shop sẽ gia hạn đủ ' + o.plan.slice(5) + ' tháng theo gói đã mua. Mở lại Locket để sử dụng Gold.'
+        : 'Mở lại Locket để sử dụng các tính năng Gold.') :
       check ? 'Chưa xác nhận được kết quả. Hệ thống không gửi lại đơn. Hãy liên hệ Zalo và gửi mã đơn, đừng mua lại.' :
+      batchOne ? 'Đợt 1 kích hoạt 1 tháng ngay. Shop sẽ gia hạn đủ ' + o.plan.slice(5) + ' tháng theo gói đã mua.' :
       ''
     const link = card.querySelector('.details')
     if (refunded) {
@@ -224,7 +232,7 @@ function renderGoldPayment() {
     showSummary(o.plan, o.amount)
     if (o.state === 'choose') {
       lastState = 'choose'
-      chooseMethod(o.plan, o.amount, token, o.orderCode, o.walletEnabled === true)
+      chooseMethod(o.plan, o.amount, token, o.orderCode, o.walletEnabled === true, o.firstMonthOnly === true)
       return
     }
     if (o.state === 'paid') {

@@ -130,10 +130,14 @@ export async function historyMod(key, limit = 50, send = fetch) {
   }))
 }
 
-export async function issueMod(profile, planId, key, send = fetch, note = '') {
+export function effectiveModPlan(planId, firstMonthOnly = false) {
+  return firstMonthOnly && planId !== 'trial' && planId !== 'month' && modPlans.has(planId) ? 'month' : planId
+}
+
+export async function issueMod(profile, planId, key, send = fetch, note = '', { firstMonthOnly = false } = {}) {
   const trial = planId === 'trial'
-  const plan = modPlans.get(planId)
-  if (!trial && !plan) throw Error('invalid_plan')
+  if (!trial && !modPlans.has(planId)) throw Error('invalid_plan')
+  const plan = modPlans.get(effectiveModPlan(planId, firstMonthOnly))
   const target = normalizeTarget(profile.username)
   const body = { target }
   if (!trial) {
@@ -173,7 +177,8 @@ export async function recoverMod(profile, key, send = fetch, latestEnd = Infinit
 }
 
 export async function paidModLinks(order, key, send = fetch) {
-  const plan = modPlans.get(order.plan)
+  if (!modPlans.has(order.plan)) throw Error('invalid_order')
+  const plan = modPlans.get(effectiveModPlan(order.plan, order.granted_months === 1))
   const start = Date.parse(order.mod_started_at)
   if (!plan || !Number.isSafeInteger(order.order_code) || !Number.isFinite(start))
     throw Error('invalid_order')

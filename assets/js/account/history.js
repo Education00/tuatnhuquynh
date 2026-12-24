@@ -154,6 +154,9 @@ function orderEntry(row) {
     entry.append(node('span', modRefundReason))
     return entry
   }
+  if (row.granted_months === 1 && !['gold-1', 'month'].includes(row.plan)) {
+    entry.append(node('small', 'Đợt 1: đã cấp 1 tháng · Shop sẽ gia hạn đủ thời hạn theo gói đã mua.'))
+  }
   if (!row.paid_at && row.checkout_token) {
     const link = node('a', expired(row) ? 'Kiểm tra giao dịch' : 'Tiếp tục thanh toán')
     link.href = 'https://payment.huuanh.shop/' + (gold ? 'gold-payment.html#' : 'o/') + row.checkout_token

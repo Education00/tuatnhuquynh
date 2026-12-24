@@ -319,8 +319,12 @@ test('a matching receipt can recover missing links by lookup alone within its ow
   }
 })
 
-function modOrderDb(row) {
+function modOrderDb(row, firstMonthOnly = false) {
   return { credits: [], rpc(name, params) {
+    if (name === 'fulfillment_batch_flag') {
+      assert.deepEqual(params, { p_provider: 'mod' })
+      return { data: firstMonthOnly, error: null }
+    }
     assert.equal(name, 'refund_unfunded_mod')
     const rejected = params.p_rejected_at != null
     assert.deepEqual(params, { p_code: row.order_code, ...(rejected && { p_rejected_at: row.mod_started_at }) })
@@ -483,12 +487,13 @@ test('a lost refund response after an explicit rejection retries only the wallet
     const db = modOrderDb(row)
     const credit = db.rpc.bind(db)
     let attempts = 0
-    db.rpc = (...args) => {
+    db.rpc = (name, ...args) => {
+      if (name === 'fulfillment_batch_flag') return credit(name, ...args)
       if (++attempts === 1) {
-        if (committed) credit(...args)
+        if (committed) credit(name, ...args)
         throw Error('network')
       }
-      return credit(...args)
+      return credit(name, ...args)
     }
     const calls = []
     await fulfillMod(db, 42, 'key', async url => {
@@ -563,7 +568,10 @@ test('a failed wallet credit leaves the paid order retryable without activating'
     calls.push(url.split('/').pop())
     return Response.json({ balance: 0 })
   })
-  await assert.rejects(run({ ...db, rpc: () => ({ error: Error('credit_unavailable') }) }), /credit_unavailable/)
+  await assert.rejects(run({
+    ...db,
+    rpc: (name, args) => name === 'fulfillment_batch_flag' ? db.rpc(name, args) : ({ error: Error('credit_unavailable') })
+  }), /credit_unavailable/)
   assert.equal(row.mod_state, 'queued')
   assert.deepEqual(db.credits, [])
   await run(db)
@@ -760,4 +768,65 @@ test('a valid DNS survives an empty certificate or an envelope success flag, but
   assert.deepEqual(await run({}), links)
   for (const patch of [{uid:'other'}, {success:false}, {is_lifetime:false}, {amount_vnd:15000}, {dns_guide_url:'broken'}])
     await assert.rejects(run(patch))
+})
+
+test('Mod batch-1 mode activates 1 month for year and lifetime, recovers, and restores receipts', async () => {
+  const dns = { ...links, dns_install_url: 'https://manhlocket.click/install/batch1' }
+  const expires_at = new Date(Date.now() + 30 * 86400000).toISOString()
+  for (const [plan, amount, list] of [['year', 65000, 65000], ['lifetime', 75000, 75000]]) {
+    for (const balance of [4999, 5000]) {
+      const row = {
+        ...order, plan, amount, retail_list_amount: list, discount_amount: 0,
+        plan_discount_percent: null, coupon_code: null, wallet_paid_at: order.paid_at,
+        mod_state: 'queued', mod_links: null
+      }
+      const db = modOrderDb(row, true)
+      const calls = []
+      await fulfillMod(db, row.order_code, 'key', async (url, init) => {
+        const path = url.split('/').pop()
+        calls.push(path)
+        if (path === 'me') return Response.json({ balance_vnd: balance })
+        if (path === 'lookup') return Response.json(profile)
+        assert.deepEqual(JSON.parse(init.body), { target: '@tester', months: 1, note: 'Don #42' })
+        return Response.json({ ...result, ...dns, months: 1, is_lifetime: false, cost_vnd: 5000, expires_at })
+      })
+      const funded = balance >= 5000
+      assert.equal(row.mod_state, funded ? 'ready' : 'refunded')
+      assert.equal(row.granted_months, funded ? 1 : undefined)
+      assert.deepEqual(db.credits, funded ? [] : [amount])
+      assert.deepEqual(row.mod_links, funded ? dns : null)
+      assert.deepEqual(calls, funded ? ['me', 'lookup', 'activate'] : ['me'])
+    }
+    const lostRow = {
+      ...order, plan, amount, retail_list_amount: list, discount_amount: 0,
+      plan_discount_percent: null, coupon_code: null, payment_link_id: 'qr',
+      mod_state: 'queued', mod_links: null
+    }
+    const lostDb = modOrderDb(lostRow, true)
+    const lostReceipt = { ...profile, ...dns, is_trial: false, is_lifetime: false, expires_at,
+      months: 1, amount_vnd: 5000, note: 'Don #42', has_gold: true }
+    let lostCalls = 0
+    await fulfillMod(lostDb, lostRow.order_code, 'key', async (url) => {
+      const path = url.split('/').pop()
+      lostCalls++
+      if (path === 'me') return Response.json({ balance_vnd: 5000 })
+      if (path === 'lookup') return Response.json(lostCalls > 2 ? lostReceipt : profile)
+      if (path === 'activate') throw Error('lost_response')
+      return Response.json({ history: [{ ...lostReceipt, activated_at: lostRow.mod_started_at }] })
+    })
+    assert.equal(lostRow.mod_state, 'ready')
+    assert.equal(lostRow.granted_months, 1)
+    assert.deepEqual(lostRow.mod_links, dns)
+
+    const purchase = { ...order, user_id: 'owner', plan, mod_state: 'ready', mod_links: links, granted_months: 1 }
+    const { read } = activeTrial({}, [purchase], { expires_at, is_lifetime: false })
+    assert.deepEqual(await read('fresh', 'owner', true), {
+      links, plan, orderCode: 42, expiresAt: expires_at, accountReceipt: true, grantedMonths: 1
+    })
+  }
+  const failRow = { ...order, plan: 'year', mod_state: 'queued', payment_link_id: 'qr' }
+  const failDb = modOrderDb(failRow, true)
+  failDb.rpc = async (name) => name === 'fulfillment_batch_flag' ? { data: null, error: Error('db_down') } : { data: false }
+  await fulfillMod(failDb, failRow.order_code, 'key', async () => assert.fail('must not call provider'))
+  assert.equal(failRow.mod_state, 'review')
 })
