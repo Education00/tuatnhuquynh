@@ -142,7 +142,7 @@ export function productHistory() {
   return box
 }
 
-export function storefront(root) {
+export function storefront(root, dns) {
   const dialog = document.querySelector('#vip-details')
   const title = dialog.querySelector('h2')
   const icons = dialog.querySelector('.vip-icons')
@@ -181,10 +181,10 @@ export function storefront(root) {
     const items = request({ action: 'catalog', app }).then(({ items }) => {
       if (!Array.isArray(items)) throw Error('unavailable')
       if (app !== 'shop') {
-        const month = items.find(item => item.package === '1month')
-        card.querySelector('.vip-bottom strong').removeAttribute('data-price-pending')
-        card.querySelector('.vip-bottom strong').textContent = month
-          ? 'Từ ' + money(month.amount) + ' / tháng' : items.length ? 'Xem thời hạn' : 'Tạm hết gói'
+        if (!items.every(item => item.product === app && Number.isSafeInteger(item.amount) &&
+          item.amount > 0 && typeof item.package === 'string' && typeof item.label === 'string'))
+          throw Error('invalid_catalog')
+        dns.showPrice(card, items)
       }
       return items
     }).catch(error => {
@@ -206,15 +206,16 @@ export function storefront(root) {
         }
       })
     }
-  })
-  root.querySelectorAll('.vip-card').forEach(card => observer.observe(card))
+  }, { rootMargin: '160px 0px' })
+  if (!root.closest('[data-mod-only]')) root.querySelectorAll('.vip-card').forEach(card => observer.observe(card))
 
-  async function openPlans(card, notice = '') {
+  async function openPlans(card, notice = '', term = dns.term) {
     const current = ++version
     const app = card.dataset.app
     const shop = app === 'shop'
-    const name = shop ? 'Gian hàng số' : card.querySelector('h3').textContent
-    title.textContent = name
+    if (shop) title.textContent = 'Gian hàng số'
+    else title.replaceChildren(...card.querySelector('h4').cloneNode(true).childNodes)
+    dns.details(dialog, card)
     icons.replaceChildren(...Array.from(card.querySelectorAll('.vip-logos img'), img => img.cloneNode()))
     plans.replaceChildren()
     plans.hidden = false
@@ -235,10 +236,13 @@ export function storefront(root) {
       info.textContent = shop ? 'Chọn sản phẩm' : 'Chọn thời hạn'
       field.hidden = !shop
       status.textContent = notice
+      const preferred = items.find(item => item.package === term)
+      if (!shop && !preferred) info.textContent = 'Chưa có thời hạn này. Bạn chọn thời hạn khác nhé.'
       let selected
       function select(item, option) {
         if (busy) return
         selected = item
+        if (!shop) info.textContent = 'Chọn thời hạn'
         for (const b of plans.children) b.setAttribute('aria-pressed', String(b === option))
         pay.hidden = Boolean(status.querySelector('a'))
         pay.textContent = 'Tiếp tục · ' + money(item.amount)
@@ -248,7 +252,7 @@ export function storefront(root) {
         option.append(el('span', shop ? item.title : item.label), el('strong', money(item.amount)))
         option.setAttribute('aria-pressed', 'false')
         plans.append(option)
-        if (!selected && !shop) select(item, option)
+        if (!shop && item === preferred) select(item, option)
       }
       const review = dialog.querySelector('.vip-review')
       const form = review.querySelector('form')
@@ -290,6 +294,7 @@ export function storefront(root) {
         info.textContent = shop ? selected.title : selected.label
         plans.hidden = field.hidden = true
         review.hidden = false
+        dialog.scrollTop = 0
         code.value = data.promo || ''
         code.readOnly = !!data.promo
         apply.textContent = data.promo ? 'Bỏ mã' : 'Áp dụng'
@@ -347,7 +352,7 @@ export function storefront(root) {
             status.replaceChildren(Object.assign(el('a', 'Đăng nhập để mua gói'), { href: '/tai-khoan/' }))
             pay.hidden = review.hidden = true
           } else if (e.message === 'price_changed' || e.message === 'account_changed') {
-            openPlans(card, messages[e.message])
+            openPlans(card, messages[e.message], selected.package)
           } else if (Object.hasOwn(messages, e.message)) {
             attempt = null
             status.textContent = messages[e.message]
@@ -389,6 +394,7 @@ export function storefront(root) {
         qr.checked = true
         review.hidden = true
         plans.hidden = false
+        dialog.scrollTop = 0
         field.hidden = !shop
         info.textContent = shop ? 'Chọn sản phẩm' : 'Chọn thời hạn'
         status.textContent = ''
@@ -398,7 +404,7 @@ export function storefront(root) {
     } catch {
       if (!dialog.open || current !== version) return
       info.textContent = 'Chưa tải được giá.'
-      status.replaceChildren(button('Thử lại', () => openPlans(card)))
+      status.replaceChildren(button('Thử lại', () => openPlans(card, notice, term)))
     }
   }
   for (const card of root.querySelectorAll('[data-app]')) {

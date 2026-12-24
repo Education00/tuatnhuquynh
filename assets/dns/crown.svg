@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="88" viewBox="0 0 104 88" fill="none">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2=".4" y2="1">
+      <stop stop-color="#fff5af"/><stop offset=".53" stop-color="#ffcb2e"/><stop offset="1" stop-color="#eb8700"/>
+    </linearGradient>
+    <linearGradient id="rim">
+      <stop stop-color="#e77a09"/><stop offset=".14" stop-color="#ffc30c"/><stop offset=".35" stop-color="#fff392"/><stop offset=".57" stop-color="#ffd743"/><stop offset="1" stop-color="#ff9c00"/>
+    </linearGradient>
+    <linearGradient id="face" x2="0" y2="1">
+      <stop stop-color="#fffae0"/><stop offset="1" stop-color="#ffdf57"/>
+    </linearGradient>
+    <radialGradient id="tip" cx=".24" cy=".18" r=".9">
+      <stop stop-color="#fffef2"/><stop offset=".58" stop-color="#ffd744"/><stop offset="1" stop-color="#fb8b00"/>
+    </radialGradient>
+  </defs>
+  <g transform="rotate(12 52 44)">
+    <path d="m17 30 17 11 14-23q4-6 8 0l14 23 17-11-9 36q-1 5-8 5H33q-6 0-7-5z" fill="#dc7402"/>
+    <path d="M16 26q1-4 5-1l10 8q5 4 8-2l10-17q3-5 6 0l10 17q3 6 8 2l10-8q5-3 5 2l-9 34H25z" fill="url(#base)" stroke="#ffa600" stroke-width="1.2"/>
+    <path d="m19 27 11 9q6 5 10-2l11-18" stroke="#fff6b9" stroke-width="3" stroke-linecap="round"/>
+    <path d="M51 20 33 55h38z" fill="url(#face)" opacity=".6"/>
+    <path d="m52 30 8 11-8 11-8-11z" fill="#d47800"/>
+    <path d="m52 33 6 8-6 8-6-8z" fill="white"/>
+    <path d="M24 59q0-5 5-5h46q5 0 5 5v4q0 5-5 5H29q-5 0-5-5z" fill="url(#rim)" stroke="#f09403"/>
+    <path d="M29 56h43" stroke="#fff6b8" stroke-linecap="round" stroke-width="2"/>
+    <g fill="url(#tip)" stroke="#f19d00" stroke-width=".8"><circle cx="17" cy="24" r="6"/><circle cx="87" cy="24" r="6"/><circle cx="52" cy="13" r="7"/></g>
+  </g>
+  <path d="M84 6q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9M9 40q1 6 6 7-5 1-6 7-1-6-6-7 5-1 6-7" fill="#ffb609"/>
+</svg>

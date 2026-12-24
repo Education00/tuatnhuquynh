@@ -1,0 +1,574 @@
+/* DNS storefront */
+html:has(#additional-products:target) {scroll-behavior:auto}
+#additional-products, #vip-details, .dns-entry {
+  --dns-ink:var(--night-ink,#182e28);
+  --dns-green:var(--night-mint,#15503f);
+  --dns-muted:var(--night-muted,#54635d);
+  --dns-line:var(--night-border,#e3e3d7);
+  --dns-paper:#fff;
+  --dns-wash:#f1f2e9;
+  --dns-tint:#e4f4eb;
+  --dns-accent:#164f3f;
+  color:var(--dns-ink);
+}
+.shop-night :is(#additional-products,#vip-details,.dns-entry) {
+  --dns-paper:#322d24;
+  --dns-wash:#453f31;
+  --dns-tint:#28483b;
+  --dns-accent:#21604d;
+}
+.dns-entry, .dns-entry span {
+  display:inline-flex;
+  align-items:center;
+}
+.dns-entry {
+  min-height:44px;
+  gap:8px;
+  color:var(--dns-green);
+  font-weight:750;
+  font-size:16px;
+  pointer-events:auto;
+}
+.dns-entry img {
+  width:24px;
+  height:24px;
+  border-radius:8px;
+  border:1px solid var(--dns-paper);
+  box-shadow:0 2px 5px #32250d1c;
+}
+.dns-entry img+img { margin-left:-5px }
+.dns-entry svg, .dns-head p svg, .dns-search svg, .dns-term svg {
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  flex:none;
+  width:18px;
+  height:18px;
+}
+#additional-products {
+  scroll-margin-top:0;
+  padding:102px 0 68px;
+  background:radial-gradient(ellipse 70% 320px at 30% 160px,#ffdc7626,transparent);
+}
+.dns-wrap {
+  width:min(100% - 32px,1060px);
+  margin:auto;
+}
+.dns-head, .dns-controls, .vip-bottom, .dns-filters {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+#vip-title {
+  display:flex;
+  align-items:center;
+  font-size:clamp(32px,4vw,46px);
+  font-weight:900;
+  letter-spacing:-.035em;
+  line-height:1.15;
+  color:var(--dns-green);
+  gap:9px;
+}
+#vip-title svg {
+  width:.85em;
+  transform:translateY(-.19em);
+}
+.dns-head p {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  font-size:15px;
+  line-height:1.4;
+  color:var(--dns-muted);
+  font-weight:600;
+  margin-top:5px;
+}
+.dns-search, .dns-term {
+  display:flex;
+  align-items:center;
+  color:var(--dns-muted);
+  background:var(--dns-paper);
+  border:1px solid var(--dns-line);
+  border-radius:16px;
+  box-shadow:0 3px 9px #49341305;
+}
+.dns-search {
+  padding-left:15px;
+  gap:10px;
+  width:min(43%,400px);
+}
+.dns-search>svg { width:21px; height:21px }
+.dns-search:focus-within, .dns-term:focus-within {
+  outline:3px solid #53978136;
+  border-color:var(--dns-green);
+}
+#dns-search {
+  padding:0;
+  min-width:0;
+  flex:1;
+  height:48px;
+  font-size:16px;
+  font-weight:550;
+  color:var(--dns-ink);
+  background:none;
+  outline:none;
+  border:none;
+  appearance:none;
+}
+#dns-search::placeholder {color:var(--night-muted,#747974);opacity:1}
+#dns-search::-webkit-search-cancel-button { display:none }
+.dns-search button {
+  width:44px;
+  height:44px;
+  display:grid;
+  place-items:center;
+}
+.dns-search button svg {
+  padding:3px;
+  border-radius:50%;
+  background:var(--dns-wash);
+  width:24px;
+  height:24px;
+}
+.dns-controls {margin-top:22px}
+.dns-filters {
+  padding:4px;
+  gap:2px;
+  border-radius:16px;
+  background:var(--dns-wash);
+}
+.dns-filters button {
+  padding:0 21px;
+  font-weight:750;
+  font-size:15px;
+  border-radius:13px;
+  color:var(--dns-muted);
+  min-height:39px;
+}
+.dns-filters button[aria-pressed=true] {
+  color:white;
+  background:var(--dns-accent);
+  box-shadow:0 3px 6px #13382917;
+}
+.dns-term {
+  position:relative;
+  color:var(--dns-green);
+  border-radius:15px;
+  cursor:pointer;
+}
+.dns-term svg { position:absolute; pointer-events:none }
+.dns-term svg:first-child { left:13px }
+.dns-term svg:last-child { right:11px; width:16px }
+.dns-term select {
+  appearance:none;
+  background:none;
+  border:none;
+  outline:none;
+  cursor:inherit;
+  padding:0 35px 0 39px;
+  height:44px;
+  color:inherit;
+  font-size:16px;
+  font-weight:700;
+}
+.dns-term option { background:var(--dns-paper) }
+.dns-groups {display:flex;flex-direction:column}
+.dns-groups > section {padding:0}
+.dns-controls button,.vip-bottom button,.dns-search button {touch-action:manipulation}
+#vip-combo-title span, #vip-product-name span {white-space:nowrap}
+.dns-help {display:none}
+.dns-groups h3 {
+  color:var(--dns-ink);
+  font-size:22px;
+  font-weight:850;
+  line-height:1.25;
+  margin:28px 0 13px;
+  letter-spacing:-.02em;
+}
+.vip-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:16px;
+}
+.vip-card {
+  position:relative;
+  border:1px solid var(--dns-line);
+  border-radius:24px;
+  box-shadow:0 4px 14px #432c0706;
+  background:var(--dns-paper);
+  padding:21px;
+  min-width:0;
+  scroll-margin-top:100px;
+}
+.vip-card h4, #vip-product-name {
+  font-size:20px;
+  line-height:1.2;
+  letter-spacing:-.018em;
+  font-weight:850;
+}
+.vip-card p, .dns-benefits p {
+  font-size:15px;
+  line-height:1.5;
+  color:var(--dns-muted);
+  font-weight:550;
+}
+.vip-card :is(.vip-logos,.dns-includes) img, .dns-benefits img {
+  display:block;
+  width:100%;
+  height:auto;
+  border-radius:25%;
+  box-shadow:0 0 0 1px #1113150a,0 3px 6px #201b0e12;
+}
+[data-group=bundle] .vip-card {
+  display:flex;
+  flex-direction:column;
+  background:
+    var(--dns-art) no-repeat right 13px top 10px / 74px auto,
+    radial-gradient(ellipse at top right,var(--dns-glow),transparent 55%),
+    linear-gradient(135deg,var(--dns-from),var(--dns-to));
+  border-color:var(--dns-stroke);
+  color:var(--dns-fg);
+  padding:24px;
+}
+#vip-combo, #vip-details[data-app="all"] {
+  --dns-art:url(/assets/dns/crown.svg);
+  --dns-stroke:#f1d18b;
+  --dns-from:#fff9e3;
+  --dns-to:#ffefc3;
+  --dns-glow:#ffdc74a1;
+  --dns-fg:#56340b;
+  --dns-btn:#ffbf28;
+  --dns-btn-fg:#362307;
+}
+#vip-50in1, #vip-details[data-app="50in1"] {
+  --dns-art:url(/assets/dns/layers.svg);
+  --dns-stroke:#dfd4fa;
+  --dns-from:#f6f2ff;
+  --dns-to:#eee6ff;
+  --dns-glow:#d4c2ffb3;
+  --dns-fg:#3f276f;
+  --dns-btn:#7151bc;
+  --dns-btn-fg:white;
+}
+.shop-night :is(#vip-combo,#vip-details[data-app="all"]) {
+  --dns-from:#42331c;--dns-to:#362d1f;--dns-stroke:#865f26;--dns-glow:#66491c;--dns-fg:#ffe2a1;
+}
+.shop-night :is(#vip-50in1,#vip-details[data-app="50in1"]) {
+  --dns-from:#332b45;--dns-to:#302739;--dns-stroke:#564473;--dns-glow:#533a7c;--dns-fg:#ebdfff;
+}
+[data-group=bundle] h4 {
+  padding-right:62px;
+  font-size:clamp(20px,2vw,24px);
+  text-wrap:balance;
+}
+[data-group=bundle] .dns-description {
+  color:inherit;
+  margin:10px 0 0;
+  padding-right:34px;
+}
+.dns-includes {
+  list-style:none;
+  padding:0;
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin:15px 0 0;
+}
+.vip-card .dns-includes {margin-bottom:19px}
+.vip-card .dns-includes li {width:34px}
+.vip-card .dns-includes span {display:none}
+.vip-bottom {margin-top:auto}
+.dns-price {line-height:1.3}
+.dns-price strong {font-size:21px;font-weight:850}
+.dns-price span {font-size:14px;font-weight:600}
+.dns-price span:not(:empty)::before {content:" / "}
+.vip-bottom button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  font-size:15px;
+  font-weight:780;
+  background:var(--dns-btn,var(--dns-tint));
+  color:var(--dns-btn-fg,var(--dns-green));
+  min-height:42px;
+  padding:0 18px;
+  border-radius:14px;
+  flex:none;
+}
+.vip-bottom button::after {
+  content:'';
+  width:7px;
+  height:7px;
+  border-top:2px solid;
+  border-right:2px solid;
+  transform:rotate(45deg);
+}
+.vip-bottom button::before {
+  content:'';
+  position:absolute;
+  inset:0;
+  border-radius:24px;
+}
+.vip-bottom button:focus-visible {outline:none}
+.vip-bottom button:focus-visible::before {outline:3px solid var(--dns-green);outline-offset:3px}
+[data-mod-only] :is(.dns-price,.dns-term) { display:none }
+[data-mod-only] .vip-bottom {justify-content:flex-end}
+[data-group=single] .vip-card {
+  display:grid;
+  grid-template-columns:52px 1fr;
+  align-items:center;
+  gap:10px 14px;
+}
+.vip-logos {width:52px}
+.dns-short {display:none}
+[data-group=single] :is(.dns-description,.vip-bottom) {grid-column:1/-1}
+[data-group=single] .vip-bottom {margin-top:4px}
+[data-group=single] .dns-price strong {color:var(--dns-green)}
+.dns-empty {
+  text-align:center;
+  color:var(--dns-ink);
+  padding:44px 0;
+  font-size:18px;
+  font-weight:700;
+}
+.dns-empty button {
+  color:var(--dns-green);
+  background:var(--dns-tint);
+  border-radius:16px;
+  padding:12px 18px;
+  margin-top:15px;
+  font-size:15px;
+}
+@media(min-width:980px) {
+  [data-group=single] .vip-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(hover:hover) {
+  .vip-card:has(button:enabled):hover {
+    box-shadow:0 8px 22px #2d241110;
+    transform:translateY(-2px);
+  }
+  .vip-card:hover button {filter:brightness(.96)}
+  .dns-entry:hover {text-decoration:underline;text-underline-offset:4px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .vip-card {transition:transform .16s,box-shadow .16s}
+}
+@media(max-width:1240px) {
+  .dns-help {
+    display:block;
+    width:fit-content;
+    margin:26px auto 0;
+    color:var(--dns-green);
+    text-decoration:underline;
+    text-underline-offset:4px;
+    font-size:15px;
+    font-weight:700;
+  }
+  body:has(.dns-in-view) .zalo-fab {display:none}
+}
+@media(max-width:850px) {
+  [data-group=bundle] .vip-card {padding:18px;background-size:56px auto,auto,auto}
+  [data-group=bundle] h4 {padding-right:44px}
+  [data-group=bundle] .dns-description {padding-right:0;margin-top:8px}
+  .vip-card .dns-includes {gap:7px}
+  .vip-card .dns-includes li {width:30px}
+}
+@media(max-width:719px) {
+  #additional-products {padding-top:90px}
+  .dns-head {display:block}
+  .dns-head p {font-size:14px;margin-top:3px}
+  .dns-head p svg {height:16px;width:16px}
+  .dns-search {width:100%;margin-top:16px}
+  #dns-search {height:45px}
+  .dns-controls {margin-top:10px;gap:8px}
+  .dns-filters {flex:1}
+  .dns-filters button {padding:0 6px;flex:auto;font-size:14px;min-height:36px}
+  .dns-term select {padding:0 26px 0 31px;height:42px}
+  .dns-term svg:first-child {left:9px;width:16px}
+  .dns-term svg:last-child {right:7px;width:14px}
+  .vip-grid {grid-template-columns:minmax(0,1fr);gap:12px}
+  .dns-groups h3 {font-size:20px;margin:22px 0 10px}
+  .vip-card {border-radius:21px}
+  .vip-card p {font-size:14px;line-height:1.45}
+  .vip-card h4 {font-size:18px}
+  [data-group=bundle] .vip-card {background-size:53px auto,auto,auto}
+  [data-group=bundle] h4 {font-size:19px;min-height:30px}
+  .vip-card .dns-includes {margin:12px 0 15px}
+  .dns-price strong {font-size:19px}
+  .vip-bottom button {min-height:40px;font-size:14px;padding:0 15px}
+  [data-group=single] .vip-card {
+    grid-template-columns:46px 1fr auto;
+    grid-template-rows:auto auto;
+    gap:4px 11px;
+    padding:15px 13px;
+  }
+  [data-group=single] h4 {font-size:16px;align-self:end}
+  .vip-logos {width:46px;grid-row:1/3}
+  [data-group=single] .vip-bottom {grid-column:3;grid-row:1/3;margin:0;flex-direction:column;gap:5px}
+  [data-group=single] .dns-description {display:none}
+  [data-group=single] .dns-short {display:block;align-self:start;font-size:13px}
+  [data-group=single] .dns-price strong {font-size:15px;display:block}
+  [data-group=single] .dns-price {text-align:center}
+  [data-group=single] .dns-price span {font-size:12px;color:var(--dns-muted)}
+  [data-group=single] .dns-price span::before {content:none}
+  [data-group=single] button {font-size:13px;padding:0 11px;min-height:30px;gap:6px;border-radius:11px}
+  [data-group=single] button::after {width:6px;height:6px}
+}
+@media(max-width:389px) {
+  .dns-wrap {width:calc(100% - 24px)}
+  .dns-term svg:first-child {display:none}
+  .dns-term select {padding-left:11px}
+  .vip-card .dns-includes {gap:6px}
+  .vip-card .dns-includes li {width:calc((100% - 42px)/8);max-width:30px}
+}
+@media(max-width:355px) {
+  .dns-wrap {width:calc(100% - 20px)}
+  #vip-title {font-size:28px}
+  [data-group=bundle] h4 {font-size:17px}
+  .dns-filters button {padding:0 3px;font-size:13px}
+  .dns-term select {padding-inline:8px 22px}
+  .dns-price strong {font-size:17px}
+  .dns-price span {font-size:13px}
+  .vip-bottom button {padding-inline:10px}
+  [data-group=bundle] .vip-card {padding:15px}
+  [data-group=single] .vip-card {padding:14px 10px;gap:3px 8px;grid-template-columns:38px 1fr auto}
+  [data-group=single] h4 {font-size:15px}
+  .vip-logos {width:38px}
+}
+
+/* Reuse the storefront's QR / wallet review after the picker. */
+#vip-details {
+  --muted:var(--dns-muted);
+  width:min(476px,100% - 28px);
+  max-width:none;
+  border-radius:28px;
+  background:var(--dns-paper);
+  box-shadow:0 22px 72px #0d181e39;
+}
+#vip-details::backdrop {
+  background:#091d1d64;
+  -webkit-backdrop-filter:blur(7px);
+  backdrop-filter:blur(7px);
+}
+.vip-panel {
+  padding:22px;
+  display:grid;
+  grid-template-columns:auto 1fr;
+  column-gap:12px;
+  text-align:left;
+  align-items:center;
+}
+.vip-panel > * {grid-column:1/-1;min-width:0}
+.vip-panel > form {position:absolute;right:0;top:0}
+.vip-close {top:14px;right:14px;width:38px;height:38px}
+.vip-icons:not(:empty) {grid-column:1;grid-row:1}
+.vip-icons:not(:empty)+#vip-product-name {grid-column:2;grid-row:1}
+#vip-details #vip-product-name {
+  font-size:22px;
+  margin:0;
+  padding-right:38px;
+  color:var(--dns-fg,var(--dns-ink));
+  font-weight:850;
+  text-wrap:balance;
+}
+.vip-icons:empty {display:none}
+.vip-icons img {width:48px;height:48px}
+.dns-benefits {margin-top:13px}
+.dns-benefits .dns-includes {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+  list-style:none;
+  border-radius:18px;
+  background:linear-gradient(125deg,var(--dns-from),var(--dns-to));
+  padding:14px;
+}
+.dns-benefits li {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-weight:700;
+  font-size:14px;
+  color:var(--dns-fg);
+  line-height:1.2;
+}
+.dns-benefits li img {width:28px;flex:none}
+.vip-info {
+  font-size:17px;
+  font-weight:800;
+  color:var(--dns-ink);
+  margin:20px 0 10px;
+}
+.zio-plans button {
+  position:relative;
+  padding:12px;
+  color:var(--dns-muted);
+  background:var(--dns-paper);
+  font-weight:650;
+  text-align:left;
+  border:1px solid var(--dns-line);
+}
+.zio-plans strong {color:var(--dns-ink);font-weight:850}
+.zio-plans button[aria-pressed=true] {
+  border-color:var(--dns-green);
+  box-shadow:inset 0 0 0 1px var(--dns-green);
+  background:var(--dns-tint);
+}
+.zio-plans button[aria-pressed=true]::after {
+  content:'';
+  width:18px;
+  height:18px;
+  border-radius:50%;
+  position:absolute;
+  top:11px;
+  right:10px;
+  background:var(--dns-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5 10 3 3 7-7' fill='none' stroke='white' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100%;
+}
+.zio-plans button[aria-pressed=true] :is(strong,span) {color:var(--dns-green)}
+.vip-pay {
+  border-radius:17px;
+  min-height:52px;
+  font-size:17px;
+}
+.vip-panel:has(.vip-review:not([hidden])) .dns-benefits {display:none}
+.vip-panel:has(.vip-review:not([hidden])) .vip-info {text-align:center;font-size:16px;margin:10px 0}
+.vip-status:empty {display:none}
+@media(max-width:540px) {
+  #vip-details {
+    width:100%;
+    margin:auto auto 0;
+    border-radius:26px 26px 0 0;
+    max-height:calc(100dvh - 18px - env(safe-area-inset-top));
+    scroll-padding-bottom:80px;
+  }
+  .vip-panel {padding:20px 18px max(20px,env(safe-area-inset-bottom))}
+  .dns-benefits p {font-size:14px}
+  #vip-details #vip-product-name {font-size:20px}
+  #vip-details .vip-close {right:10px;top:11px}
+}
+@media(max-width:385px) {
+  .vip-panel {padding-inline:13px}
+  .dns-benefits .dns-includes {padding:10px;gap:8px}
+  .dns-benefits li {font-size:13px;gap:5px}
+  .dns-benefits li img {width:24px}
+  .zio-plans button {font-size:13px;padding:10px 8px}
+  .zio-plans button[aria-pressed=true]::after {width:15px;height:15px;right:7px;top:9px}
+}
+
+@media(max-height:650px) and (max-width:540px) {
+  .vip-panel {padding-block:14px}
+  .vip-info {margin:11px 0 7px;font-size:16px}
+  .vip-pay {min-height:45px;margin-top:12px;padding:10px 6px}
+  .dns-benefits {margin-top:9px}
+  .dns-benefits p {line-height:1.36}
+  .dns-benefits .dns-includes {gap:5px 8px;margin-top:10px;padding:9px}
+  .dns-benefits li img {width:23px}
+  .zio-plans {gap:7px}
+  .zio-plans button {padding-block:7px}
+  .zio-plans strong {margin-top:1px}
+  #vip-details #vip-product-name {font-size:18px}
+}

@@ -48,10 +48,10 @@
     <link rel="canonical" href="https://huuanh.shop/" />
     <link rel="preconnect" href="https://kvhqzctzfaukormgtbov.supabase.co" crossorigin />
     <link rel="preconnect" href="https://payment.huuanh.shop" />
-    <link href="/assets/css/storefront.css?v=vipwallet1" rel="stylesheet" />
+    <link href="/assets/css/storefront.css?v=dns2" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/css/checkout.css?v=zalocontact3" />
     <script type="module" src="/assets/js/navigation.js?v=compat1"></script>
-    <script type="module" src="/assets/js/storefront.js?v=ziostop1"></script>
+    <script type="module" src="/assets/js/storefront.js?v=dns2"></script>
     <link href="/assets/logos/flat-yellow.webp" rel="icon" type="image/webp" />
     <link rel="stylesheet" href="/assets/css/hero-season.css?v=brand1" />
     <script defer src="/assets/js/hero-season.js"></script>
@@ -60,6 +60,7 @@
     <link rel="stylesheet" href="/assets/css/home-night.css?v=menu2" />
     <link rel="stylesheet" href="/assets/css/mod-dialog.css?v=history1" />
     <link rel="stylesheet" href="/assets/css/invite.css?v=cleanup1" />
+    <link rel="stylesheet" href="/assets/css/dns-catalog.css?v=dns2" />
   </head>
   <body class="min-h-svh antialiased">
     <div aria-hidden="true" id="opening-screen">
@@ -84,6 +85,7 @@
             <div class="shop-desktop-links">
               <a class="shop-wide" href="/install-guide/">Hướng dẫn</a
               ><a class="shop-wide" href="/#pricing">Bảng giá</a
+              ><a class="shop-wide" href="/#additional-products">Kho DNS VIP</a
               ><a class="shop-wide" href="/tuy-chinh/">Khung viền</a>
             </div>
             <a class="shop-buy shop-receive" href="/?plan=trial#pricing">Nhận Gold</a>
@@ -113,6 +115,9 @@
             ><a href="/#pricing"
               ><svg aria-hidden="true" class="nav-icon"><use href="/assets/menu-icons.svg#tag"></use></svg
               >Bảng giá</a
+            ><a href="/#additional-products"
+              ><svg aria-hidden="true" class="nav-icon"><use href="/assets/menu-icons.svg?v=dns2#apps"></use></svg
+              >Kho DNS VIP</a
             ><a href="/install-guide/#dns-steps"
               ><svg aria-hidden="true" class="nav-icon">
                 <use href="/assets/menu-icons.svg#download"></use></svg
@@ -615,7 +620,12 @@
                       d="M16 24.3438C16.1817 24.3438 16.4414 24.2227 16.6318 24.1103C21.5042 20.9975 24.5938 17.3747 24.5938 13.6912C24.5938 10.6304 22.4907 8.46875 19.7733 8.46875C18.0857 8.46875 16.7875 9.40257 16 10.8292C15.2298 9.41122 13.9143 8.46875 12.2267 8.46875C9.50925 8.46875 7.40625 10.6304 7.40625 13.6912C7.40625 17.3747 10.4958 20.9975 15.3769 24.1103C15.5586 24.2227 15.8183 24.3438 16 24.3438Z"
                       fill="#FFB000"
                     ></path></svg></a
-                ><button
+                ><a class="dns-entry" href="#additional-products">
+                  <span aria-hidden="true"><img src="/assets/logos/mod/spotify.jpg" alt="" width="48" height="48" loading="lazy" /><img src="/assets/logos/mod/youtube.jpg" alt="" width="48" height="48" loading="lazy" /><img src="/assets/logos/mod/duolingo.jpg" alt="" width="48" height="48" loading="lazy" /></span>
+                  Kho DNS VIP
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+                </a>
+                <button
                   aria-label="Cuộn xuống"
                   class="mt-1 p-3 text-[rgba(0,0,0,0.38)] hover:text-[rgba(0,0,0,0.4)] tablet:text-[rgba(0,0,0,0.2)] [@media(max-height:690px)]:hidden hero-reveal"
                   tabindex="0"
@@ -1090,223 +1100,156 @@
             </div>
           </section>
           <section id="additional-products" aria-labelledby="vip-title">
-            <div class="wrap">
-              <div class="sec-head">
-                <p class="kicker">Dành cho iOS</p>
-                <h2 id="vip-title">Ứng dụng VIP</h2>
+            <div class="dns-wrap">
+              <div class="dns-head">
+                <div>
+                  <h2 id="vip-title">Kho DNS VIP<svg viewBox="0 0 38 34" aria-hidden="true"><path fill="#ffb30d" d="M14 2Q15 16 28 17Q15 18 14 32Q13 18 0 17Q13 16 14 2"/><path fill="#ffd85f" d="M30 0Q31 7 38 8Q31 9 30 16Q29 9 22 8Q29 7 30 0"/></svg></h2>
+                  <p><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10.5 18.5h3"/></svg>Chỉ dành cho iPhone và iPad</p>
+                </div>
+                <div class="dns-search">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+                  <input type="search" id="dns-search" aria-label="Tìm ứng dụng hoặc tính năng" placeholder="Tìm ứng dụng, tính năng…" autocomplete="off" enterkeyhint="search" />
+                  <button type="button" aria-label="Xóa từ khóa" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                </div>
               </div>
               <div class="zio-result" role="status"></div>
-              <div class="vip-grid">
-                <article class="vip-card" data-app="all" id="vip-combo" aria-labelledby="vip-combo-title">
-                  <div class="vip-top">
-                    <span class="vip-name">
-                      <span class="vip-logos">
-                        <img src="/assets/logos/flat-yellow.webp" width="24" height="24" alt="" />
-                        <img src="/assets/logos/mod/spotify.jpg" width="24" height="24" alt="" />
-                        <img src="/assets/logos/mod/youtube.jpg" width="24" height="24" alt="" />
-                        <img src="/assets/logos/mod/duolingo.jpg" width="24" height="24" alt="" />
-                      </span>
-                      Combo All-in-One
-                    </span>
-                    <span class="vip-platform">Tất cả DNS</span>
-                  </div>
-                  <h3 id="vip-combo-title">Combo Master All-In-One (Mọi App)</h3>
-                  <p>Một gói cho <strong>toàn bộ hệ sinh thái DNS VIP</strong> gồm Locket Mod 60s, Spotify, YouTube, Duolingo MAX, SoundCloud, PicsArt, CamScanner và 50-in-1.</p>
-                  <div class="vip-bottom">
-                    <strong data-price-pending>Đang tải giá…</strong>
-                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-combo-title">Chọn</button>
-                  </div>
-                </article>
-                <article class="vip-card" data-app="spotify" id="vip-spotify" aria-labelledby="vip-spotify-title">
-                  <div class="vip-top">
-                    <span class="vip-name">
-                      <span class="vip-logos">
-                        <img src="/assets/logos/mod/spotify.jpg" width="24" height="24" alt="" />
-                      </span>
-                      Spotify Premium
-                    </span>
-                    <span class="vip-platform">Chỉ iOS</span>
-                  </div>
-                  <h3 id="vip-spotify-title">Spotify Premium VIP</h3>
-                  <p>DNS riêng cho Spotify giúp chặn quảng cáo âm thanh, bỏ giới hạn trộn bài và chuyển bài không giới hạn.</p>
-                  <div class="vip-bottom">
-                    <strong data-price-pending>Đang tải giá…</strong>
-                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-spotify-title">Chọn</button>
-                  </div>
-                </article>
-                <article class="vip-card" data-app="youtube" id="vip-youtube" aria-labelledby="vip-youtube-title">
-                  <div class="vip-top">
-                    <span class="vip-name">
-                      <span class="vip-logos">
-                        <img src="/assets/logos/mod/youtube.jpg" width="24" height="24" alt="" />
-                      </span>
-                      YouTube Premium
-                    </span>
-                    <span class="vip-platform">Chỉ iOS</span>
-                  </div>
-                  <h3 id="vip-youtube-title">YouTube Premium VIP (NoAds)</h3>
-                  <p>DNS chuyên biệt chặn quảng cáo trên video và Shorts, hỗ trợ nghe nhạc khi tắt màn hình và xem video trong cửa sổ nổi PiP.</p>
-                  <div class="vip-bottom">
-                    <strong data-price-pending>Đang tải giá…</strong>
-                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-youtube-title">Chọn</button>
-                  </div>
-                </article>
-                <article class="vip-card" data-app="duolingo" id="vip-duolingo" aria-labelledby="vip-duolingo-title">
-                  <div class="vip-top">
-                    <span class="vip-name">
-                      <span class="vip-logos">
-                        <img src="/assets/logos/mod/duolingo.jpg" width="24" height="24" alt="" />
-                      </span>
-                      Duolingo MAX
-                    </span>
-                    <span class="vip-platform">Chỉ iOS</span>
-                  </div>
-                  <h3 id="vip-duolingo-title">Duolingo MAX VIP (Lily AI)</h3>
-                  <p>Mở khóa Roleplay và Video Call để luyện nói cùng Lily AI, xem giải thích đáp án và nhận trái tim vô hạn.</p>
-                  <div class="vip-bottom">
-                    <strong data-price-pending>Đang tải giá…</strong>
-                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-duolingo-title">Chọn</button>
-                  </div>
-                </article>
-                <article class="vip-card" data-app="soundcloud" id="vip-soundcloud" aria-labelledby="vip-soundcloud-title">
-                  <div class="vip-top">
-                    <span class="vip-name">
-                      <span class="vip-logos">
-                        <img src="/assets/logos/mod/soundcloud.jpg" width="24" height="24" alt="" />
-                      </span>
-                      SoundCloud Go+
-                    </span>
-                    <span class="vip-platform">Chỉ iOS</span>
-                  </div>
-                  <h3 id="vip-soundcloud-title">SoundCloud Go+ VIP</h3>
-                  <p>Nghe nhạc SoundCloud chất lượng cao HQ mà không bị quảng cáo xen ngang.</p>
-                  <div class="vip-bottom">
-                    <strong data-price-pending>Đang tải giá…</strong>
-                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-soundcloud-title">Chọn</button>
-                  </div>
-                </article>
-                <article class="vip-card" data-app="picsart" id="vip-picsart" aria-labelledby="vip-picsart-title">
-                  <div class="vip-top">
-                    <span class="vip-name">
-                      <span class="vip-logos">
-                        <img src="/assets/logos/mod/picsart.jpg" width="24" height="24" alt="" />
-                      </span>
-                      PicsArt Gold
-                    </span>
-                    <span class="vip-platform">Chỉ iOS</span>
-                  </div>
-                  <h3 id="vip-picsart-title">PicsArt Gold VIP</h3>
-                  <p>Mở trọn bộ lọc màu Pro, xóa vật thể bằng AI và dùng kho sticker, phông chữ thiết kế cao cấp không giới hạn.</p>
-                  <div class="vip-bottom">
-                    <strong data-price-pending>Đang tải giá…</strong>
-                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-picsart-title">Chọn</button>
-                  </div>
-                </article>
-                <article class="vip-card" data-app="camscanner" id="vip-camscanner" aria-labelledby="vip-camscanner-title">
-                  <div class="vip-top">
-                    <span class="vip-name">
-                      <span class="vip-logos">
-                        <img src="/assets/logos/mod/camscanner.jpg" width="24" height="24" alt="" />
-                      </span>
-                      CamScanner SVIP
-                    </span>
-                    <span class="vip-platform">Chỉ iOS</span>
-                  </div>
-                  <h3 id="vip-camscanner-title">CamScanner SVIP</h3>
-                  <p>Quét tài liệu PDF sắc nét không dính watermark, nhận diện văn bản OCR và chuyển sang Word hoặc Excel.</p>
-                  <div class="vip-bottom">
-                    <strong data-price-pending>Đang tải giá…</strong>
-                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-camscanner-title">Chọn</button>
-                  </div>
-                </article>
-                <article class="vip-card" data-app="wink" id="vip-wink" aria-labelledby="vip-wink-title">
-                  <div class="vip-top">
-                    <span class="vip-name">
-                      <span class="vip-logos">
-                        <img src="/assets/logos/mod/wink.jpg" width="24" height="24" alt="" />
-                      </span>
-                      Wink VIP
-                    </span>
-                    <span class="vip-platform">Chỉ iOS</span>
-                  </div>
-                  <h3 id="vip-wink-title">Wink SVIP</h3>
-                  <p>Mở khóa Wink SVIP, làm nét video bằng AI, xóa watermark và chặn quảng cáo trên iPhone, iPad.</p>
-                  <div class="vip-bottom">
-                    <strong data-price-pending>Đang tải giá…</strong>
-                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-wink-title">Chọn</button>
-                  </div>
-                </article>
-                <article class="vip-card" data-app="50in1" id="vip-50in1" aria-labelledby="vip-50in1-title">
-                  <div class="vip-top">
-                    <span class="vip-name">
-                      <span class="vip-logos">
-                        <img src="/assets/logos/mod/picsart.jpg" width="24" height="24" alt="" />
-                        <img src="/assets/logos/mod/camscanner.jpg" width="24" height="24" alt="" />
-                      </span>
-                      Gói 50-in-1 Apps
-                    </span>
-                    <span class="vip-platform">Chỉ iOS</span>
-                  </div>
-                  <h3 id="vip-50in1-title">Gói 50-in-1 Apps VIP</h3>
-                  <p>Mở khóa Alight Motion, Adobe Mobile, PicsArt, CamScanner cùng hơn 50 ứng dụng tiện ích và chỉnh sửa trên iOS.</p>
-                  <div class="vip-bottom">
-                    <strong data-price-pending>Đang tải giá…</strong>
-                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-50in1-title">Chọn</button>
-                  </div>
-                </article>
-                <article class="vip-card" data-app="meitu" id="vip-meitu" aria-labelledby="vip-meitu-title">
-                  <div class="vip-top">
-                    <span class="vip-name">
-                      <span class="vip-logos">
-                        <img src="/assets/logos/mod/meitu.jpg" width="24" height="24" alt="" />
-                      </span>
-                      Meitu VIP
-                    </span>
-                    <span class="vip-platform">Chỉ iOS</span>
-                  </div>
-                  <h3 id="vip-meitu-title">Meitu VIP · Chỉnh sửa ảnh</h3>
-                  <p>Chỉnh màu, làm đẹp chân dung và ghép ảnh với bộ công cụ VIP của Meitu.</p>
-                  <div class="vip-bottom">
-                    <strong data-price-pending>Đang tải giá…</strong>
-                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-meitu-title">Chọn</button>
-                  </div>
-                </article>
-                <article class="vip-card" data-app="hypic" id="vip-hypic" aria-labelledby="vip-hypic-title">
-                  <div class="vip-top">
-                    <span class="vip-name">
-                      <span class="vip-logos">
-                        <img src="/assets/logos/hypic.jpg" width="24" height="24" alt="" />
-                      </span>
-                      Hypic VIP
-                    </span>
-                    <span class="vip-platform">Chỉ iOS</span>
-                  </div>
-                  <h3 id="vip-hypic-title">Hypic VIP · Chỉnh ảnh AI</h3>
-                  <p>Chỉnh sửa ảnh bằng AI, tách nền và áp dụng các bộ lọc màu trên Hypic.</p>
-                  <div class="vip-bottom">
-                    <strong data-price-pending>Đang tải giá…</strong>
-                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-hypic-title">Chọn</button>
-                  </div>
-                </article>
-                <article class="vip-card" data-app="faceu" id="vip-faceu" aria-labelledby="vip-faceu-title">
-                  <div class="vip-top">
-                    <span class="vip-name">
-                      <span class="vip-logos">
-                        <img src="/assets/logos/faceu.jpg" width="24" height="24" alt="" />
-                      </span>
-                      FaceU
-                    </span>
-                    <span class="vip-platform">Chỉ iOS</span>
-                  </div>
-                  <h3 id="vip-faceu-title">FaceU · Camera làm đẹp</h3>
-                  <p>Chụp ảnh và quay video với bộ lọc, hiệu ứng làm đẹp và sticker động trên FaceU.</p>
-                  <div class="vip-bottom">
-                    <strong data-price-pending>Đang tải giá…</strong>
-                    <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-faceu-title">Chọn</button>
-                  </div>
-                </article>
+              <div class="dns-controls">
+                <div class="dns-filters" role="group" aria-label="Loại gói DNS">
+                  <button type="button" data-kind="all" aria-pressed="true">Tất cả</button>
+                  <button type="button" data-kind="single" aria-pressed="false">App riêng</button>
+                  <button type="button" data-kind="bundle" aria-pressed="false">Combo</button>
+                </div>
+                <label class="dns-term">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
+                  <select aria-label="Xem giá theo thời hạn">
+                    <option value="1month">1 tháng</option>
+                    <option value="3month">3 tháng</option>
+                    <option value="6month">6 tháng</option>
+                    <option value="1year">1 năm</option>
+                  </select>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </label>
               </div>
-              <button class="vip-shop" data-app="shop" type="button" aria-haspopup="dialog" aria-controls="vip-details">Gian hàng số →</button>
+              <p class="sr-only" id="dns-results" role="status"></p>
+              <div class="dns-groups">
+                <section data-group="bundle" aria-labelledby="dns-bundles">
+                  <h3 id="dns-bundles">Combo nhiều app</h3>
+                  <div class="vip-grid">
+                  <article class="vip-card" id="vip-combo" data-app="all" data-search="combo master all in one all in app gold 60s locket mod duo yt lily ai pip noads cs" aria-labelledby="vip-combo-title">
+                    <h4 id="vip-combo-title">Combo Master <span>All-In-One (Mọi App)</span></h4>
+                    <p class="dns-description">Mua 1 gói duy nhất mở khóa toàn bộ hệ sinh thái DNS VIP: Locket Mod 60s + Spotify + YouTube + Duolingo MAX + SoundCloud + PicsArt + CamScanner + 50-in-1.</p>
+                    <ul class="dns-includes" aria-label="Ứng dụng trong gói">
+                      <li title="Locket Mod 60s"><img src="/assets/logos/flat-yellow.webp" alt="" width="48" height="48" loading="lazy" /><span>Locket Mod 60s</span></li>
+                      <li title="Spotify"><img src="/assets/logos/mod/spotify.jpg" alt="" width="48" height="48" loading="lazy" /><span>Spotify</span></li>
+                      <li title="YouTube"><img src="/assets/logos/mod/youtube.jpg" alt="" width="48" height="48" loading="lazy" /><span>YouTube</span></li>
+                      <li title="Duolingo MAX"><img src="/assets/logos/mod/duolingo.jpg" alt="" width="48" height="48" loading="lazy" /><span>Duolingo MAX</span></li>
+                      <li title="SoundCloud"><img src="/assets/logos/mod/soundcloud.jpg" alt="" width="48" height="48" loading="lazy" /><span>SoundCloud</span></li>
+                      <li title="PicsArt"><img src="/assets/logos/mod/picsart.jpg" alt="" width="48" height="48" loading="lazy" /><span>PicsArt</span></li>
+                      <li title="CamScanner"><img src="/assets/logos/mod/camscanner.jpg" alt="" width="48" height="48" loading="lazy" /><span>CamScanner</span></li>
+                      <li title="50-in-1"><img src="/assets/logos/mod/apps-50.svg" alt="" width="48" height="48" loading="lazy" /><span>50-in-1</span></li>
+                    </ul>
+                    <div class="vip-bottom">
+                      <div class="dns-price"><strong data-price-pending>Đang tải giá…</strong><span></span></div>
+                      <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-combo-title">Chọn gói</button>
+                    </div>
+                  </article>
+                  <article class="vip-card" id="vip-50in1" data-app="50in1" data-search="combo 50in1 50 in 1 revenuecat chỉnh ảnh adobe mobile" aria-labelledby="vip-50in1-title">
+                    <h4 id="vip-50in1-title">Gói 50-in-1 Apps VIP</h4>
+                    <p class="dns-description">Mở khóa Alight Motion, Adobe Mobile, PicsArt, CamScanner cùng hơn 50+ ứng dụng tiện ích &amp; chỉnh sửa trên iOS.</p>
+                    <ul class="dns-includes" aria-label="Ứng dụng trong gói">
+                      <li title="Alight Motion"><img src="/assets/logos/mod/alight.webp" alt="" width="48" height="48" loading="lazy" /><span>Alight Motion</span></li>
+                      <li title="Adobe Mobile"><img src="/assets/logos/mod/adobe.png" alt="" width="48" height="48" loading="lazy" /><span>Adobe Mobile</span></li>
+                      <li title="PicsArt"><img src="/assets/logos/mod/picsart.jpg" alt="" width="48" height="48" loading="lazy" /><span>PicsArt</span></li>
+                      <li title="CamScanner"><img src="/assets/logos/mod/camscanner.jpg" alt="" width="48" height="48" loading="lazy" /><span>CamScanner</span></li>
+                    </ul>
+                    <div class="vip-bottom">
+                      <div class="dns-price"><strong data-price-pending>Đang tải giá…</strong><span></span></div>
+                      <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-50in1-title">Chọn gói</button>
+                    </div>
+                  </article>
+                  </div>
+                </section>
+                <section data-group="single" aria-labelledby="dns-singles">
+                  <h3 id="dns-singles">App riêng</h3>
+                  <div class="vip-grid">
+                  <article class="vip-card" id="vip-spotify" data-app="spotify" data-search="spot nhạc âm nhạc shuffle" aria-labelledby="vip-spotify-title">
+                    <div class="vip-logos"><img src="/assets/logos/mod/spotify.jpg" alt="" width="48" height="48" loading="lazy" /></div>
+                    <h4 id="vip-spotify-title">Spotify Premium VIP</h4>
+                    <p class="dns-short">Không quảng cáo · Chuyển bài vô hạn</p>
+                    <p class="dns-description">DNS riêng cho Spotify: chặn 100% quảng cáo âm thanh, bỏ giới hạn trộn bài và chuyển bài không giới hạn.</p>
+                    <div class="vip-bottom">
+                      <div class="dns-price"><strong data-price-pending>Đang tải giá…</strong><span></span></div>
+                      <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-spotify-title">Chọn gói</button>
+                    </div>
+                  </article>
+                  <article class="vip-card" id="vip-youtube" data-app="youtube" data-search="yt music phát nền" aria-labelledby="vip-youtube-title">
+                    <div class="vip-logos"><img src="/assets/logos/mod/youtube.jpg" alt="" width="48" height="48" loading="lazy" /></div>
+                    <h4 id="vip-youtube-title">YouTube Premium VIP (NoAds)</h4>
+                    <p class="dns-short">Chặn sạch Ads · Phát nền &amp; PiP</p>
+                    <p class="dns-description">DNS chuyên biệt chặn sạch quảng cáo video &amp; Shorts, hỗ trợ nghe nhạc tắt màn hình và cửa sổ nổi PiP.</p>
+                    <div class="vip-bottom">
+                      <div class="dns-price"><strong data-price-pending>Đang tải giá…</strong><span></span></div>
+                      <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-youtube-title">Chọn gói</button>
+                    </div>
+                  </article>
+                  <article class="vip-card" id="vip-duolingo" data-app="duolingo" data-search="duo học tiếng anh" aria-labelledby="vip-duolingo-title">
+                    <div class="vip-logos"><img src="/assets/logos/mod/duolingo.jpg" alt="" width="48" height="48" loading="lazy" /></div>
+                    <h4 id="vip-duolingo-title">Duolingo MAX VIP (Lily AI)</h4>
+                    <p class="dns-short">Tim vô hạn · Luyện nói AI MAX</p>
+                    <p class="dns-description">Mở khóa Roleplay &amp; Video Call luyện nói cùng Lily AI, giải thích đáp án thông minh và trái tim vô hạn.</p>
+                    <div class="vip-bottom">
+                      <div class="dns-price"><strong data-price-pending>Đang tải giá…</strong><span></span></div>
+                      <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-duolingo-title">Chọn gói</button>
+                    </div>
+                  </article>
+                  <article class="vip-card" id="vip-soundcloud" data-app="soundcloud" data-search="sound cloud âm nhạc" aria-labelledby="vip-soundcloud-title">
+                    <div class="vip-logos"><img src="/assets/logos/mod/soundcloud.jpg" alt="" width="48" height="48" loading="lazy" /></div>
+                    <h4 id="vip-soundcloud-title">SoundCloud Go+ VIP</h4>
+                    <p class="dns-short">Nhạc HQ không quảng cáo</p>
+                    <p class="dns-description">Nghe nhạc SoundCloud chất lượng cao HQ mượt mà, loại bỏ hoàn toàn quảng cáo xen ngang.</p>
+                    <div class="vip-bottom">
+                      <div class="dns-price"><strong data-price-pending>Đang tải giá…</strong><span></span></div>
+                      <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-soundcloud-title">Chọn gói</button>
+                    </div>
+                  </article>
+                  <article class="vip-card" id="vip-picsart" data-app="picsart" data-search="pics art chỉnh sửa ảnh" aria-labelledby="vip-picsart-title">
+                    <div class="vip-logos"><img src="/assets/logos/mod/picsart.jpg" alt="" width="48" height="48" loading="lazy" /></div>
+                    <h4 id="vip-picsart-title">PicsArt Gold VIP</h4>
+                    <p class="dns-short">Mở khóa bộ lọc &amp; AI Pro</p>
+                    <p class="dns-description">Mở trọn bộ lọc màu Pro, xóa vật thể AI, kho sticker, font chữ thiết kế cao cấp không giới hạn.</p>
+                    <div class="vip-bottom">
+                      <div class="dns-price"><strong data-price-pending>Đang tải giá…</strong><span></span></div>
+                      <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-picsart-title">Chọn gói</button>
+                    </div>
+                  </article>
+                  <article class="vip-card" id="vip-camscanner" data-app="camscanner" data-search="cam scanner cs scan quét tài liệu" aria-labelledby="vip-camscanner-title">
+                    <div class="vip-logos"><img src="/assets/logos/mod/camscanner.jpg" alt="" width="48" height="48" loading="lazy" /></div>
+                    <h4 id="vip-camscanner-title">CamScanner SVIP</h4>
+                    <p class="dns-short">Scan PDF không watermark &amp; OCR</p>
+                    <p class="dns-description">Quét tài liệu PDF sắc nét không dính watermark, nhận diện văn bản OCR &amp; chuyển sang Word/Excel.</p>
+                    <div class="vip-bottom">
+                      <div class="dns-price"><strong data-price-pending>Đang tải giá…</strong><span></span></div>
+                      <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-camscanner-title">Chọn gói</button>
+                    </div>
+                  </article>
+                  <article class="vip-card" id="vip-wink" data-app="wink" data-search="chỉnh sửa video" aria-labelledby="vip-wink-title">
+                    <div class="vip-logos"><img src="/assets/logos/mod/wink.jpg" alt="" width="48" height="48" loading="lazy" /></div>
+                    <h4 id="vip-wink-title">Wink SVIP</h4>
+                    <p class="dns-short">SVIP làm nét video AI &amp; không quảng cáo</p>
+                    <p class="dns-description">Mở khóa Wink SVIP, làm nét video AI, xóa watermark &amp; chặn sạch quảng cáo trên iPhone/iPad.</p>
+                    <div class="vip-bottom">
+                      <div class="dns-price"><strong data-price-pending>Đang tải giá…</strong><span></span></div>
+                      <button type="button" aria-haspopup="dialog" aria-controls="vip-details" aria-describedby="vip-wink-title">Chọn gói</button>
+                    </div>
+                  </article>
+                  </div>
+                </section>
+              </div>
+              <div class="dns-empty" hidden>
+                <p>Không tìm thấy gói phù hợp</p>
+                <button type="button">Xem tất cả các gói</button>
+              </div>
+              <a class="dns-help" href="https://zalo.me/0369587039">Hỗ trợ qua Zalo</a>
             </div>
           </section>
         </main>
@@ -1419,6 +1362,7 @@
         </form>
         <div class="vip-icons" aria-hidden="true"></div>
         <h2 id="vip-product-name"></h2>
+        <div class="dns-benefits"></div>
         <p class="vip-info"></p>
         <div class="zio-plans" role="group" aria-label="Lựa chọn gói"></div>
         <input class="vip-input" type="text" maxlength="500" aria-label="Thông tin theo yêu cầu của sản phẩm"

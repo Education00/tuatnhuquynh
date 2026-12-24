@@ -1,5 +1,6 @@
+import { setupDnsCatalog } from './dns-catalog.js?v=dns2'
 import { setupGoldRecipient } from './payment/gold-recipient.js?v=ziostop1'
-import { storefront } from './ziokatz.js?v=ziostop1'
+import { storefront } from './ziokatz.js?v=dns2'
 import { loginForPurchase, purchasePlan, requireBuyer, takePurchaseTarget } from './account/purchase.js?v=compat1'
 import { openModDialog, modCatalog } from './payment/mod-dialog.js?v=compat1'
 import { goldOrderApi } from './payment/gold-order-client.mjs?v=compat1'
@@ -419,4 +420,5 @@ if (widget && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   document.addEventListener('visibilitychange', scheduleWidget)
 }
 
-if (one('#additional-products')) storefront(one('#additional-products'))
+const products = one('#additional-products')
+if (products) storefront(products, setupDnsCatalog(products))
