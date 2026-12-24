@@ -14,6 +14,10 @@ function stopped(row, reason) {
   return { state: row.amount === 0 ? 'closed' : 'refunded', customer_input: null, gold_stop_reason: reason }
 }
 
+function stopZio(row, reason) {
+  return { state: row.amount === 0 ? 'closed' : 'refunded', customer_input: null, zio_stop_reason: reason }
+}
+
 function goldOutcome(row, result) {
   if (result.state !== 'failed') return result
   return { ...stopped(row, 'failed'), job_id: result.job_id }
@@ -118,7 +122,10 @@ async function fulfill(db, api, row) {
       if (cost == null) console.warn('zio_queue: offer_unavailable')
       else if (!Number.isSafeInteger(credit)) console.warn('zio_queue: invalid_balance')
       else if (gold) return change(db, row, stopped(row, 'insufficient'))
-      else console.warn('zio_queue: insufficient_credit')
+      else {
+        console.warn('zio_queue: insufficient_credit')
+        return change(db, row, stopZio(row, 'insufficient'))
+      }
       return row
     }
   } catch {
@@ -149,8 +156,9 @@ async function fulfill(db, api, row) {
   } catch (error) {
     if (gold && error instanceof InsufficientCredit) values = stopped(claimed, 'insufficient')
     else if (gold && !submitted) values = stopped(claimed, 'unlinked')
-    else values = { state: error instanceof InsufficientCredit ? 'queued' : 'review' }
-    if (values.state === 'queued') console.warn('zio_queue: credit_rejected')
+    else if (error instanceof InsufficientCredit) values = stopZio(claimed, 'insufficient')
+    else values = { state: 'review' }
+    if (values.zio_stop_reason === 'insufficient') console.warn('zio_queue: credit_rejected')
     if (row.kind === 'dns' && values.state === 'review') {
       const recovered = await existingDnsDelivery(api, row).catch(() => null)
       if (recovered) values = { state: 'ready', delivery: recovered }

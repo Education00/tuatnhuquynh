@@ -41,7 +41,7 @@ function renderReceipt(box, row) {
     manual: 'Đơn cũ được hỗ trợ qua Zalo.'
   }
   box.replaceChildren(el('strong', states[row.state] || 'Đang kiểm tra'))
-  if (row.kind === 'gold' && row.state === 'closed') box.replaceChildren(el('strong', 'Đã hủy đơn 0đ · Kích hoạt thất bại'))
+  if (row.state === 'closed' && (row.kind === 'gold' || row.method === 'free')) box.replaceChildren(el('strong', 'Đã hủy đơn 0đ · Kích hoạt thất bại'))
   if (row.kind === 'gold' && row.overdue && ['pending','sending'].includes(row.state))
     box.replaceChildren(el('strong', 'Đang đối soát. Hệ thống không gửi lại đơn. Vui lòng liên hệ Zalo.'))
   if (row.order_code) box.append(el('p', row.title + ' · #' + row.order_code + ' · ' + money(row.amount)))

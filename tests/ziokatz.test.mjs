@@ -202,7 +202,7 @@ function storedOrder(initial) {
   }
 }
 
-test('paid DNS waits with zero credit and submits once after top-up despite concurrent checks', async () => {
+test('paid DNS refunds immediately with zero credit and never submits after top-up despite concurrent checks', async () => {
   const db = storedOrder({
     id: 'order',
     state: 'unpaid',
@@ -236,14 +236,16 @@ test('paid DNS waits with zero credit and submits once after top-up despite conc
     }
   }
   const check = () => refresh(db, payos, api, db.current())
-  assert.equal((await check()).state, 'queued')
+  const stopped = await check()
+  assert.equal(stopped.state, 'refunded')
+  assert.equal(stopped.zio_stop_reason, 'insufficient')
+  assert.equal(receipt(stopped).zio_stop_reason, undefined)
   assert.ok(db.current().paid_at)
-  assert.equal((await check()).state, 'queued')
   assert.equal(calls, 0)
   credit = 9000
   await Promise.allSettled([check(), check()])
-  assert.equal((await check()).state, 'ready')
-  assert.equal(calls, 1)
+  assert.equal((await check()).state, 'refunded')
+  assert.equal(calls, 0)
 })
 
 test('paid Gold resolves a server token only after claiming, then polls the same job', async () => {
@@ -282,10 +284,11 @@ test('paid Gold resolves a server token only after claiming, then polls the same
   assert.equal(calls, 1)
 })
 
-test('explicit insufficient credit after preflight returns to queue, ambiguous errors require review', async () => {
-  for (const [code, expected] of [
-    ['INSUFFICIENT_BALANCE', 'queued'],
-    ['UNKNOWN', 'review']
+test('explicit insufficient credit after preflight refunds immediately, ambiguous errors require review', async () => {
+  for (const [code, expected, amount] of [
+    ['INSUFFICIENT_BALANCE', 'refunded', 20000],
+    ['INSUFFICIENT_BALANCE', 'closed', 0],
+    ['UNKNOWN', 'review', 20000]
   ]) {
     const db = storedOrder({
       id: 'order',
@@ -293,7 +296,9 @@ test('explicit insufficient credit after preflight returns to queue, ambiguous e
       paid_at: 'now',
       kind: 'shop',
       product: 'test',
-      amount: 20000
+      customer_input: 'private',
+      list_amount: 20000,
+      amount
     })
     const api = provider('private', async (url) => {
       if (url.endsWith('/me')) return Response.json({ account: { balanceVnd: 20000 } })
@@ -301,7 +306,13 @@ test('explicit insufficient credit after preflight returns to queue, ambiguous e
         return Response.json({ products: [{ id: 'test', priceVnd: 20000, stockCount: 1 }] })
       return Response.json({ success: false, code }, { status: 400 })
     })
-    assert.equal((await refresh(db, null, api, db.current())).state, expected)
+    const result = await refresh(db, null, api, db.current())
+    assert.equal(result.state, expected)
+    if (code === 'INSUFFICIENT_BALANCE') {
+      assert.equal(result.zio_stop_reason, 'insufficient')
+      assert.equal(result.customer_input, null)
+      assert.equal(receipt(result).zio_stop_reason, undefined)
+    }
   }
 })
 
@@ -333,17 +344,21 @@ test('wallet and free orders use the retail snapshot for fulfillment, never payO
 
 test('queued supplier checks log only a fixed reason and never submit when blocked', async t => {
   const log = t.mock.method(console, 'warn', () => {})
-  const row = { kind: 'dns', state: 'queued', paid_at: 'now', product: 'spotify', package: '1month',
+  const row = { id: 'order', kind: 'dns', state: 'queued', paid_at: 'now', product: 'spotify', package: '1month',
     amount: 25000, customer_input: 'private' }
+  const db = storedOrder(row)
   const api = {
     dnsPackages: async app => ({ app, packages: [{ id: '1month', priceVnd: 20000 }] }),
     account: async () => ({ account: { balanceVnd: 0 } })
   }
+  const stopped = await refresh(db, null, api, db.current())
+  assert.equal(stopped.state, 'refunded')
+  assert.equal(stopped.zio_stop_reason, 'insufficient')
+  assert.deepEqual(log.mock.calls.at(-1).arguments, ['zio_queue: insufficient_credit'])
   const check = async reason => {
     assert.equal(await refresh(null, null, api, row), row)
     assert.deepEqual(log.mock.calls.at(-1).arguments, ['zio_queue: ' + reason])
   }
-  await check('insufficient_credit')
   api.account = async () => ({ account: {} })
   await check('invalid_balance')
   api.dnsPackages = async () => ({ app: 'spotify', packages: [] })

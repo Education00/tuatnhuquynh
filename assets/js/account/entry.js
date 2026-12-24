@@ -18,7 +18,7 @@ function destination() {
 }
 
 if (isStorefront()) {
-  import('./auth.js?v=ziostop1')
+  import('./auth.js?v=ziorefund1')
 } else {
   location.replace(destination())
 }
