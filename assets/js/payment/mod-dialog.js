@@ -551,11 +551,30 @@ export function openModDialog(plan, initial = '', { direct, onClose, paid, profi
       const quick = el('a', 'md-action md-dark dns-install', 'Cài đặt hồ sơ DNS ngay')
       quick.href = install
       quick.rel = 'noopener noreferrer'
+      const copyRow = el('div', 'md-dns-copy')
+      const field = Object.assign(el('input', ''), {
+        type: 'url', value: install, readOnly: true, spellcheck: false, autocomplete: 'off'
+      })
+      field.setAttribute('aria-label', 'Link cài DNS')
+      field.onclick = () => field.select()
+      const note = el('small', 'dns-status')
+      note.setAttribute('role', 'status')
+      const copy = button('Sao chép', async () => {
+        try {
+          await navigator.clipboard.writeText(install)
+          note.textContent = 'Đã sao chép liên kết DNS.'
+        } catch {
+          field.focus()
+          field.select()
+          note.textContent = 'Nhấn giữ liên kết rồi chọn Sao chép.'
+        }
+      }, 'md-copy-btn')
+      copyRow.append(field, copy, note)
       const steps = el('a', 'md-guide', '4 bước cài DNS trên iPhone')
       steps.href = 'https://www.huuanh.shop/install-guide/#dns-steps'
       steps.target = '_blank'
       steps.rel = 'noopener noreferrer'
-      card.append(quick, steps)
+      card.append(quick, copyRow, steps)
     }
     if (!install && guide) {
       const help = el('a', 'md-action md-dark', 'Xem hướng dẫn DNS')

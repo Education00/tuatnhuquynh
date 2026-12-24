@@ -860,6 +860,18 @@ with sync_playwright() as pw:
         dialog.locator(".md-target").fill("tester")
         dialog.get_by_text("Kiểm tra link Locket").click()
         expect(dialog.get_by_text("Cài đặt hồ sơ DNS ngay")).to_have_attribute("href", branded_install)
+        expect(dialog.locator(".md-dns-copy input")).to_have_value(branded_install)
+        page.evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async s=>window.copiedMod=s}})")
+        dialog.locator(".md-copy-btn").click()
+        expect(dialog.locator(".md-dns-copy .dns-status")).to_contain_text("Đã sao chép")
+        assert page.evaluate("window.copiedMod") == branded_install
+        page.evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:null})")
+        dialog.locator(".md-copy-btn").click()
+        expect(dialog.locator(".md-dns-copy .dns-status")).to_contain_text("Nhấn giữ")
+        for width in (320, 390):
+            page.set_viewport_size({"width": width, "height": 844})
+            assert dialog.evaluate("e => e.scrollWidth <= e.clientWidth && document.documentElement.scrollWidth <= innerWidth")
+        page.set_viewport_size({"width": 390, "height": 844})
         expect(dialog.locator(".md-receipt")).to_contain_text("Locket Mod 1 tháng")
         expect(dialog.locator(".md-receipt")).to_contain_text("123")
         expect(dialog.locator(".md-receipt")).not_to_contain_text("Free 3 Days")

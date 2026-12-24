@@ -1,5 +1,5 @@
 import { ordersUrl } from './dns-links.js?v=dnsfix1'
-import { openModDialog, modRefundNotice, modRefundReason } from './mod-dialog.js?v=compat1'
+import { openModDialog, modRefundNotice, modRefundReason } from './mod-dialog.js?v=dnscopy1'
 import { showReceiptActions } from './receipt.js'
 import { money } from '../format.js'
 import { checkoutSkeleton } from '../loading.js'
