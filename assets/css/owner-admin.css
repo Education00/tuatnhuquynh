@@ -148,6 +148,10 @@
   outline: 2px solid #b56522;
   outline-offset: 2px;
 }
+.ha-admin h1[tabindex='-1']:focus,
+.ha-admin h1[tabindex='-1']:focus-visible {
+  outline: none;
+}
 .ha-admin .ha-admin-status {
   color: var(--ha-a-primary);
   font-size: 13px;
@@ -780,19 +784,41 @@
     display: none;
   }
   .ha-admin .ha-admin-nav {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 3px;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 4px;
+  }
+  .ha-admin .ha-admin-nav::-webkit-scrollbar,
+  .ha-admin .ha-admin-filters::-webkit-scrollbar {
+    display: none;
   }
   .ha-admin .ha-admin-tab {
-    min-height: 41px;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 40px;
     font-size: 13px;
-    padding: 5px 1px;
+    padding: 6px 12px;
     justify-content: center;
-    gap: 5px;
+    gap: 6px;
   }
   .ha-admin .ha-admin-tab svg {
     width: 16px;
     height: 16px;
+    flex-shrink: 0;
+  }
+  .ha-admin .ha-admin-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .ha-admin .ha-admin-filters button {
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
   .ha-admin .ha-admin-main,
   .ha-admin .ha-admin-pane,
@@ -912,6 +938,20 @@
   }
 }
 
+.ha-admin .ha-admin-notice:not(:has(a, button, .ha-admin-status:not(:empty))) {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.ha-admin .ha-order-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.ha-admin .ha-order-state .ha-admin-muted {
+  flex-basis: 100%;
+}
 .ha-admin .ha-order-table .ha-admin-muted {
   white-space: normal;
   overflow-wrap: anywhere;
@@ -937,10 +977,11 @@
   }
   .ha-admin .ha-order-table td {
     display: grid;
-    grid-template-columns: 75px minmax(0, 1fr);
+    grid-template-columns: minmax(108px, auto) minmax(0, 1fr);
+    align-items: start;
     justify-items: end;
-    gap: 6px;
-    padding: 4px 10px;
+    gap: 8px;
+    padding: 5px 10px;
     white-space: normal;
     text-align: right;
     border: none;
@@ -949,7 +990,12 @@
   .ha-admin .ha-order-table td::before {
     content: attr(data-label);
     justify-self: start;
+    text-align: left;
+    white-space: nowrap;
     font-weight: 600;
+  }
+  .ha-admin .ha-order-table .ha-order-state {
+    justify-content: flex-end;
   }
 }
 

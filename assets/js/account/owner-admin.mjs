@@ -350,7 +350,7 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     }
     if (o.zio_state === 'closed') return pill('Đã hủy đơn 0đ')
     if (refunded(o)) {
-      const state = el('div')
+      const state = el('div', 'ha-order-state')
       state.append(
         pill('Đã hoàn vào ví'),
         el('div', 'ha-admin-muted', o.wallet_paid_at ? 'Thanh toán bằng ví' : 'Thanh toán bằng QR'),
@@ -369,13 +369,13 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     }
     if (!Object.hasOwn(zioLabels, o.zio_state)) {
       if (o.granted_months === 1 && !o.renewal_done && !['gold-1', 'month'].includes(o.plan)) {
-        const state = el('div')
+        const state = el('div', 'ha-order-state')
         state.append(base, pill('Cần gia hạn · mới cấp 1T', 'wait'))
         return state
       }
       return base
     }
-    const state = el('div')
+    const state = el('div', 'ha-order-state')
     state.append(base, el('div', 'ha-admin-muted', zioLabels[o.zio_state]))
     if (o.granted_months === 1 && !o.renewal_done && !['gold-1', 'month'].includes(o.plan)) {
       state.append(pill('Cần gia hạn · mới cấp 1T', 'wait'))
@@ -1587,7 +1587,10 @@ export async function launchAdmin({ invoke, email, onClose, standalone = false }
     const parent = choices?.[0][0] ?? dest
     heading.textContent = pages.find(([id]) => id === parent)[1]
     resultMessage(refreshStatus, 'Cập nhật ' + date(loaded))
-    for (const [id, b] of tabs) b.setAttribute('aria-current', id === parent ? 'page' : 'false')
+    for (const [id, b] of tabs) {
+      b.setAttribute('aria-current', id === parent ? 'page' : 'false')
+      if (id === parent && nav.scrollWidth > nav.clientWidth) b.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
+    }
     filters.replaceChildren()
     for (const [id, label] of choices ?? []) {
       if ((id === 'dns' || id === 'referrals') && !canManagePrivateData()) continue
